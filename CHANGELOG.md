@@ -7,6 +7,15 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Reviewed all 103 desktop differences. The checklist now records 79,
+  including repeated routes. Added side-by-side panes, live row previews,
+  custom layout keyboard controls, optional loan logs and collision previews.
+- Added script draft debugging, persistent watches and lookup settings,
+  WMF chart export, report field recovery and XML export of draft properties.
+- Added reviewed multi-movie custom field and Extra paste, explicit Windows
+  AMC 4.2 clipboard exchange, inline column assignment, duplicate controls,
+  independent Extra artwork mode and live database clauses.
+
 - Added explicit Save, Stretch List, floating artwork, search without filtering, loan navigation and collision-aware movie numbering.
 - Added in-app report page navigation and zoom, dual-list sorting, chart options, template preview controls and independent Extra export sizes.
 - Expanded script editing and debugging, database and media previews, field display, color choices and Extra editing.

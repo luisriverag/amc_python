@@ -348,11 +348,16 @@ class CatalogWindow(ttk.Frame):
         self._bound_keys: list[tuple[str, str]] = []
         self._use_preferences()
         self._clipboard: list[Movie] = []
+        self._copied_custom: dict[str, str] = {}
         self._clipboard_dir = path.resolve().parent
         self._typed = ""
         self._typed_at = 0.0
         self.results_only = tk.BooleanVar(self, value=True)
-        self.stretched = tk.BooleanVar(self)
+        self.stretched = tk.BooleanVar(
+            self,
+            value=self._preferences.layout == "Thumbnails"
+            and self._preferences.options.expand_thumbnails,
+        )
         self.last_pane_layout = self._preferences.layout
         self.saved_sash = 0
         self.picture_visible = tk.BooleanVar(
@@ -656,7 +661,9 @@ class CatalogWindow(ttk.Frame):
             name: tk.BooleanVar(self, value=name not in self._preferences.hidden_movie_columns)
             for name, _, _ in MOVIE_TABLE_COLUMNS
         }
-        self.catalog_panes = ttk.Panedwindow(self, orient="vertical")
+        self.catalog_panes = ttk.Panedwindow(
+            self, orient="horizontal" if self._preferences.options.side_by_side else "vertical"
+        )
         self.catalog_panes.pack(fill="both", expand=True)
         table_frame = ttk.Frame(self.catalog_panes)
         table_frame.columnconfigure(0, weight=1)
@@ -871,8 +878,8 @@ class CatalogWindow(ttk.Frame):
         path = str(self.path.resolve())
         panes = self.catalog_panes
         divider = 0
-        if len(panes.panes()) == 2 and panes.winfo_height() > 1:
-            divider = round(1000 * panes.sashpos(0) / panes.winfo_height())
+        if len(panes.panes()) == 2 and gui_layout.pane_extent(self) > 1:
+            divider = round(1000 * panes.sashpos(0) / gui_layout.pane_extent(self))
         target = self.thumbnail_canvas if self.layout.get() == "Thumbnails" else self.table
         rows = self.table.selection()
         if len(rows) > MAX_HISTORY_LIMIT:
@@ -902,7 +909,7 @@ class CatalogWindow(ttk.Frame):
         self.details_tabs.select(0)
         self.apply_layout()
         self.update_idletasks()
-        self.catalog_panes.sashpos(0, self.catalog_panes.winfo_height() // 2)
+        self.catalog_panes.sashpos(0, gui_layout.pane_extent(self) // 2)
         self._keep_results_visible()
         self._save_preferences()
 
@@ -934,7 +941,7 @@ class CatalogWindow(ttk.Frame):
         if len(self.catalog_panes.panes()) == 2:
             ratio = view.divider if view and view.divider else 500
             self.catalog_panes.sashpos(
-                0, round(self.catalog_panes.winfo_height() * max(100, min(900, ratio)) / 1000)
+                0, round(gui_layout.pane_extent(self) * max(100, min(900, ratio)) / 1000)
             )
             self._keep_results_visible()
             self.update_idletasks()
@@ -1154,9 +1161,22 @@ class CatalogWindow(ttk.Frame):
     def copy_movies(self) -> None:
         selected = self.selected_movies()
         if selected:
+            self._remember_custom(selected)
             self._clipboard = [Movie.from_dict(m.to_dict()) for m in selected]
             self._clipboard_dir = self.path.resolve().parent
             self.update_action_states()
+
+    def _remember_custom(self, selected: list[Movie]) -> None:
+        from .custom_fields import editable_custom_fields
+
+        self._copied_custom = (
+            {
+                f.tag: f.value
+                for f in editable_custom_fields(selected[0], self.service.catalog.metadata)
+            }
+            if len(selected) == 1
+            else {}
+        )
 
     def cut_movies(self) -> None:
         movies = self.selected_movies()
@@ -1181,20 +1201,19 @@ class CatalogWindow(ttk.Frame):
                 local(self, "Could not cut movies"), local_error(self, error), parent=self
             )
             return
+        self._remember_custom(copies)
         self._clipboard = copies
         self._clipboard_dir = self.path.resolve().parent
         self.refresh()
 
     def paste_movies(self) -> None:
-        movies = []
-        for m in self._clipboard:
-            if (
-                m.picture
-                and self._clipboard_dir != self.path.resolve().parent
-                and not Path(m.picture).is_absolute()
-            ):
-                m = replace(m, picture=str(self._clipboard_dir / m.picture.replace(chr(92), "/")))
-            movies.append(m)
+        from .movie_clipboard import expand_links
+
+        movies = self._clipboard
+        if not movies:
+            return
+        if self._clipboard_dir != self.path.resolve().parent:
+            movies = [expand_links(movie, self._clipboard_dir) for movie in movies]
         self._insert_movies(movies)
 
     def duplicate_movies(self) -> None:
@@ -1626,7 +1645,7 @@ class CatalogWindow(ttk.Frame):
             str(number)
         ):
             self._reveal_movie_row(str(number))
-            self.run_catalog_script()
+            self.run_catalog_script(lookup=True)
 
     def _double_click(self) -> None:
         """Do what Preferences sets for a double-click on a movie."""
@@ -1922,16 +1941,19 @@ class CatalogWindow(ttk.Frame):
         answer = gui_commands.ask_number(self, initialvalue=movie.number, current=movie.number)
         if not answer or answer[0] == movie.number:
             return
-        number, shift = answer
         try:
-            self.service.change_number(movie.number, number, swap=not shift, shift=shift)
+            if len(answer) == 3:
+                self.service.change_number(movie.number, answer[0], displace_to=answer[2])
+            else:
+                number, shift = answer
+                self.service.change_number(movie.number, number, swap=not shift, shift=shift)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(title, local_error(self, error), parent=self)
             return
         self._discard_untracked_selection()
         self.refresh()
-        if self.table.exists(str(number)):
-            self._reveal_movie_row(str(number))
+        if self.table.exists(str(answer[0])):
+            self._reveal_movie_row(str(answer[0]))
 
     def sort(self, field: str) -> None:
         reverse = self.sort_field == field and not self.sort_reverse

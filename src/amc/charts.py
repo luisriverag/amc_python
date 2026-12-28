@@ -506,3 +506,97 @@ def hint_at(drawing: Drawing, x: float, y: float) -> str:
             if left <= x < right and top <= y < bottom:
                 return shape.hint
     return ""
+
+
+def render_wmf(drawing: Drawing) -> bytes:
+    """Aldus placeable WMF at 96 logical units/inch, using only generated records.
+
+    Classic WMF's TextOut uses an ANSI code page. Embed the chart as a DIB
+    instead when converting its labels to ANSI would lose characters.
+    """
+    from struct import pack, unpack
+
+    width, height = drawing.width, drawing.height
+    if not (0 < width <= 32767 and 0 < height <= 32767):
+        raise ValueError("Chart dimensions exceed the Windows metafile limit.")
+    records: list[bytes] = []
+
+    def record(code: int, payload: bytes = b"") -> None:
+        records.append(pack("<IH", 3 + len(payload) // 2, code) + payload)
+
+    def color(value: str) -> bytes:
+        return bytes.fromhex(value[1:]) + b"\0"
+
+    record(0x0103, pack("<H", 8))  # MM_ANISOTROPIC
+    record(0x020B, pack("<hh", 0, 0))
+    record(0x020C, pack("<hh", height, width))
+    objects = 0
+    try:
+        labels = [word.text.encode("cp1252") for word in drawing.words]
+    except UnicodeEncodeError:
+        bmp = io.BytesIO()
+        render_image(drawing).save(bmp, format="BMP")
+        record(
+            0x0F43,
+            pack("<IH8h", 0x00CC0020, 0, height, width, 0, 0, height, width, 0, 0)
+            + bmp.getvalue()[14:],
+        )
+    else:
+        # Keep a null pen in slot zero. Reuse brushes and fonts via object indexes.
+        record(0x02FA, pack("<HhhI", 5, 0, 0, 0))
+        record(0x012D, pack("<H", 0))
+        objects = 1
+        brushes: dict[str, int] = {}
+        for shape in (Shape((0, 0, width, height), _SURFACE), *drawing.shapes):
+            if shape.color not in brushes:
+                record(0x02FC, b"\0\0" + color(shape.color) + b"\0\0")
+                brushes[shape.color] = objects
+                objects += 1
+            record(0x012D, pack("<H", brushes[shape.color]))
+            left, top, right, bottom = map(round, shape.box)
+            if shape.angles:
+                start, end = shape.angles
+                cx, cy = (left + right) / 2, (top + bottom) / 2
+                n = max(1, math.ceil((end - start) / 2))
+                points = [(round(cx), round(cy))]
+                for step in range(n + 1):
+                    theta = math.radians(start + (end - start) * step / n)
+                    points.append(
+                        (
+                            round(cx + (right - cx) * math.cos(theta)),
+                            round(cy + (bottom - cy) * math.sin(theta)),
+                        )
+                    )
+                record(0x0324, pack("<H", len(points)) + b"".join(pack("<hh", *p) for p in points))
+            else:
+                record(0x041B, pack("<hhhh", bottom, right, top, left))
+        record(0x0102, pack("<H", 1))  # Transparent text background.
+        fonts: dict[int, int] = {}
+        for word, data in zip(drawing.words, labels, strict=True):
+            if word.size not in fonts:
+                record(
+                    0x02FB,
+                    pack("<5h8B32s", -word.size, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0x22, b"Arial"),
+                )
+                fonts[word.size] = objects
+                objects += 1
+            record(0x012D, pack("<H", fonts[word.size]))
+            record(0x0209, color(word.color))
+            record(0x012E, pack("<H", 24 + {"start": 0, "middle": 6, "end": 2}[word.anchor]))
+            record(
+                0x0521,
+                pack("<H", len(data))
+                + data
+                + b"\0" * (len(data) % 2)
+                + pack("<hh", round(word.y), round(word.x)),
+            )
+    record(0)
+    payload = b"".join(records)
+    header = pack(
+        "<HHHIHIH", 1, 9, 0x0300, 9 + len(payload) // 2, objects, max(map(len, records)) // 2, 0
+    )
+    placeable = pack("<IH4hHI", 0x9AC6CDD7, 0, 0, 0, width, height, 96, 0)
+    checksum = 0
+    for part in unpack("<10H", placeable):
+        checksum ^= part
+    return placeable + pack("<H", checksum) + header + payload

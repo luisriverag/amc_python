@@ -236,6 +236,15 @@ def fitted_columns(
     return {heading: targets.get(heading.casefold(), old) for heading, old in headers.items()}
 
 
+def _mapping_labels(window: CatalogWindow) -> dict[str, str]:
+    names = ("number", *UPDATE_FIELDS)
+    labels = {name: name.replace("_", " ").capitalize() for name in names}
+    labels |= {name: extra_label(name) for name in EXTRA_COLUMNS}
+    custom = CustomColumns(window.service.catalog.metadata).fields
+    labels |= {name: f"{item.label} [{item.tag}]" for name, item in custom.items()}
+    return labels
+
+
 class ColumnMapDialog:
     """Choose the movie field for each heading, or load a saved map."""
 
@@ -245,11 +254,7 @@ class ColumnMapDialog:
         self.dialog = dialog = tk.Toplevel(review.dialog)
         dialog.title(local(window, "CSV Columns"))
         dialog.transient(review.dialog)
-        names = ("number", *UPDATE_FIELDS)
-        self.labels = {name: name.replace("_", " ").capitalize() for name in names}
-        self.labels |= {name: extra_label(name) for name in EXTRA_COLUMNS}
-        custom = CustomColumns(window.service.catalog.metadata).fields
-        self.labels |= {name: f"{item.label} [{item.tag}]" for name, item in custom.items()}
+        self.labels = _mapping_labels(window)
         self.targets = {label: name for name, label in self.labels.items()}
         self.targets |= {_IGNORE: "", _KEEP: "extras"}
         self.boxes: dict[str, ttk.Combobox] = {}
@@ -420,15 +425,27 @@ class ImportReview:
         ttk.Label(self.body, text=local(self.window, "Matching movies")).grid(
             row=1, column=0, sticky="w", pady=(8, 0)
         )
+        policy_row = ttk.Frame(self.body)
+        policy_row.grid(row=1, column=1, sticky="w", padx=6, pady=(8, 0))
         self.policy_box = ttk.Combobox(
-            self.body,
+            policy_row,
             textvariable=self.policy,
             values=tuple(MODES.values()),
             state="readonly",
             width=34,
         )
         translate_choices(self.window, self.policy_box, self.policy)
-        self.policy_box.grid(row=1, column=1, sticky="w", padx=6, pady=(8, 0))
+        self.policy_box.pack(side="left")
+        self.allow_duplicates = tk.BooleanVar(self.dialog)
+        self.duplicates = ttk.Checkbutton(
+            policy_row,
+            text=local(self.window, "Allow duplicates"),
+            variable=self.allow_duplicates,
+            command=lambda: self.policy.set(
+                MODES["renumber" if self.allow_duplicates.get() else "skip"]
+            ),
+        )
+        self.duplicates.pack(side="left", padx=6)
         ttk.Label(self.body, text=local(self.window, "Match by")).grid(row=2, column=0, sticky="w")
         # A custom field of the catalog has its own name in every language.
         custom = CustomColumns(self.window.service.catalog.metadata).fields
@@ -513,7 +530,43 @@ class ImportReview:
         self.set_checked(self.checked | matched if checked else self.checked - matched)
         return "break"
 
+    def _inline_mapping(self, holder: ttk.Frame) -> None:
+        bar = ttk.Frame(holder)
+        bar.pack(side="top", anchor="w", pady=(0, 5))
+        self.heading = ttk.Combobox(bar, state="readonly", values=tuple(self.headers), width=20)
+        self.heading.pack(side="left")
+        self.heading.current(0)
+        ttk.Label(bar, text=" → ").pack(side="left")
+        labels = _mapping_labels(self.window)
+        targets = ["", "extras", *labels]
+        self.destination = ttk.Combobox(
+            bar,
+            state="readonly",
+            width=23,
+            values=[local(self.window, _IGNORE), local(self.window, _KEEP), *labels.values()],
+        )
+        self.destination.pack(side="left")
+
+        def sync(*_args: object) -> None:
+            key = self.headers.get(self.heading.get(), "")
+            self.destination.current(targets.index(key) if key in targets else 0)
+
+        self.sync_mapping = sync
+        self.heading.bind("<<ComboboxSelected>>", sync)
+        sync()
+
+        def apply() -> None:
+            proposed = {**self.headers, self.heading.get(): targets[self.destination.current()]}
+            self.use_columns(proposed, parent=self.dialog)
+            sync()
+
+        ttk.Button(bar, text=local(self.window, "Assign field"), command=apply).pack(
+            side="left", padx=6
+        )
+
     def _build_row_tools(self, holder: ttk.Frame) -> None:
+        if self.headers and self.reload is not None:
+            self._inline_mapping(holder)
         tools = ttk.Frame(holder)
         tools.pack(side="top", anchor="w", pady=(0, 5))
         self.filter_text = tk.StringVar(self.dialog)
@@ -754,6 +807,8 @@ class ImportReview:
         )
 
     def update_counts(self, *_args: str) -> None:
+        self.allow_duplicates.set(self.mode() == "renumber")
+        self.duplicates.state(["!disabled" if self.mode() in ("renumber", "skip") else "disabled"])
         if self.headers and not any(self.headers.values()):
             self.counts.configure(text=local(self.window, "Choose columns to import."))
             self.accept.state(["disabled"])
@@ -866,6 +921,8 @@ class ImportReview:
             )
             return False
         self.headers = headers
+        if hasattr(self, "sync_mapping"):
+            self.sync_mapping()
         self.show_file(incoming)
         return True
 

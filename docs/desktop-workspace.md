@@ -57,12 +57,21 @@ view preferences. Use **Save As** for a separate copy.
 
 To reuse fields, copy one movie, select the target movies and press
 Ctrl+Shift+V. Review the differences and apply the fields you need.
-The movie clipboard belongs to the running application. It cannot exchange
-Delphi movie records with an original AMC process.
+Choose **Select matching fields** to extend a selection to the same fields
+across the target movies. Custom fields match by tag. Selected Extras are
+appended. Undo reverses the batch together. Ordinary copies stay in this window.
+
+On Windows, **Edit → Copy for AMC 4.2** puts one movie on the system clipboard
+in AMC's MOVIE_AMC42 format. Other programs can read the entire record,
+including borrower details and embedded pictures. To review a record copied
+from AMC, select the target movies and choose **Paste from AMC 4.2**.
+Protected fields stay unchanged and Extra pictures are omitted on this path.
+Exchange uses the Windows system code page and a 64 MiB limit. Verify text
+and fields on a disposable catalog before using this with an installed AMC.
 
 In **Movie → Change Number**, **Find free number** uses your first-free
 preference or the next number after the highest. If another movie has the
-requested number, choose **Swap numbers** or **Shift numbers to the next
+requested number, choose **Swap numbers**, give the other movie a free number of your choice, or **Shift numbers to the next
 free number**. Shifting moves consecutive occupied numbers up by one and
 stops at the first gap. Undo reverses the entire change. New movies need a
 unique number. If prompted on Add, **Use automatic numbering next time**
@@ -104,7 +113,9 @@ Use Tab to bring each setting into view.
 fails, the current settings stay in place. Check scope and sorting separately
 on each device. Desktop layout files carry design and paper settings and omit
 movie records, selection and sort order. The web app resets its sort when it
-loads a layout. Native FreeReport templates require the original application.
+loads a layout. For older templates, [recover report fields](desktop-reports.md)
+from a FreeReport file and format the resulting columns in the designer.
+Native FreeReport rendering requires the original application.
 
 For troubleshooting, open **About AMC Python → Component versions** and
 include the relevant dependency versions with your report.

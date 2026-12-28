@@ -98,10 +98,13 @@ the files that survive a round trip. Each answers a different question.
 After grouping repeated commands and excluding inapplicable entries and
 upstream stubs, **0 of 941 distinct controls are missing on the desktop and 0 on the web**
 according to the [checklist definitions](docs/ROADMAP.md#original-amc-42-interface-parity).
-The desktop column has **1,262 Available**, **103 Different**, **0 Partial**
-and **395 N/A** entries. The [desktop review](docs/ROADMAP.md#original-amc-42-interface-parity)
-covered all 243 entries previously marked Different, including repeated
-menu, toolbar and shortcut routes. Of these, 140 now have equivalent controls.
+The desktop column has **1,286 Available**, **79 Different**, **0 Partial**
+and **395 N/A** entries. The [latest desktop review](docs/ROADMAP.md#original-amc-42-interface-parity)
+checked the previous 103 differences. Another 24 now have equivalent controls.
+The remaining 79 include repeated menu, toolbar and shortcut routes.
+You can now [dock details beside the list](docs/desktop-editor.md),
+[debug unsaved script edits](docs/desktop-debugger.md) and
+[review a multi-movie paste](docs/desktop-workspace.md#save-paste-and-renumber).
 Try [floating artwork and search without filtering](docs/desktop-workspace.md),
 [page previews, charts and sorting](docs/desktop-reports.md),
 [import review](docs/desktop-wizards.md), [template previews](docs/desktop-templates.md)

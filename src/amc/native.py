@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import configparser
 import errno
+import io
 import math
 import os
 import shutil
@@ -730,6 +731,8 @@ def _read_movie(
     properties: NativeCatalogProperties,
     encoding: str,
     limits: NativeReadLimits,
+    *,
+    standalone: bool = False,
 ) -> tuple["Movie", tuple[NativeExtra, ...], int]:
     from .model import Movie
 
@@ -784,11 +787,27 @@ def _read_movie(
             f"invalid native picture size: {picture_size}", offset=stream.tell() - 4
         )
     picture_data = _read_exact(stream, picture_size, "picture data")
-    custom_value_items = (
-        [(field.tag, _read_string(stream, encoding)) for field in properties.custom_fields]
-        if version >= "4.0"
-        else []
-    )
+    if standalone:
+        from .custom_fields import check_tag
+
+        count = _read_count(stream, "custom field")
+        if count > limits.max_custom_fields:
+            raise CorruptCatalogError("Too many clipboard fields", offset=stream.tell() - 4)
+        custom_value_items = []
+        seen = set()
+        for _ in range(count):
+            tag = _read_string(stream, encoding)
+            check_tag(tag)
+            if tag.casefold() in seen:
+                raise CorruptCatalogError("Duplicate clipboard field", offset=stream.tell())
+            seen.add(tag.casefold())
+            custom_value_items.append((tag, _read_string(stream, encoding)))
+    else:
+        custom_value_items = (
+            [(field.tag, _read_string(stream, encoding)) for field in properties.custom_fields]
+            if version >= "4.0"
+            else []
+        )
     custom_values = dict(custom_value_items)
     native_extras = _read_movie_extras(stream, encoding, limits) if version >= "4.2" else ()
     extras: dict[str, object] = dict(custom_values)
@@ -1245,7 +1264,13 @@ def _picture_bytes(extras: dict[str, object], key: str) -> bytes:
 
 
 def _write_movie_42(
-    stream: _BinaryWriter, movie: "Movie", tags: list[str], encoding: str, source_version: object
+    stream: _BinaryWriter,
+    movie: "Movie",
+    tags: list[str],
+    encoding: str,
+    source_version: object,
+    *,
+    standalone: bool = False,
 ) -> None:
     extras = movie.extras
     rating = -1 if movie.rating is None else round(movie.rating * 10)
@@ -1334,7 +1359,11 @@ def _write_movie_42(
         )
     ):
         ordered_values = [item.get("value", "") for item in ordered]
+    if standalone:
+        _write_int(stream, len(tags))
     for index, tag in enumerate(tags):
+        if standalone:
+            _write_string(stream, tag, encoding, "custom field tag")
         custom_value = ordered_values[index] if ordered_values is not None else extras.get(tag, "")
         _write_string(stream, custom_value, encoding, f"custom value {tag}")
     records = extras.get("native_supplementary_records", [])
@@ -1359,3 +1388,34 @@ def _write_movie_42(
         picture = _picture_bytes(record, "picture_base64")
         _write_int(stream, len(picture))
         stream.write(picture)
+
+
+# TMovie.SaveToMemory passes Version=99 and Standalone=True. This is a
+# single 4.2 record with counted tag/value pairs and no catalog header.
+CLIPBOARD_LIMIT = 64 * 1024 * 1024
+
+
+def encode_clipboard_movie(movie: Movie, fields: dict[str, str], encoding: str = "cp1252") -> bytes:
+    from dataclasses import replace
+
+    from .custom_fields import check_tag
+
+    data = io.BytesIO()
+    for tag in fields:
+        check_tag(tag)
+    extras = dict(movie.extras)
+    extras["native_custom_values"] = [{"tag": tag, "value": value} for tag, value in fields.items()]
+    writer = _BoundedWriter(data, CLIPBOARD_LIMIT, CLIPBOARD_LIMIT)
+    _write_movie_42(
+        writer, replace(movie, extras=extras), list(fields), encoding, None, standalone=True
+    )
+    return data.getvalue()
+
+
+def decode_clipboard_movie(payload: bytes, encoding: str = "cp1252") -> Movie:
+    if len(payload) > CLIPBOARD_LIMIT:
+        raise CorruptCatalogError("Clipboard record too large", offset=0)
+    data = io.BytesIO(payload)
+    props = NativeCatalogProperties("4.2", "", "", "", "", 0)
+    movie, _, _ = _read_movie(data, props, encoding, NativeReadLimits(), standalone=True)
+    return movie

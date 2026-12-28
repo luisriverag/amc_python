@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import tkinter as tk
 from collections.abc import Callable, Mapping
 from functools import partial
@@ -232,7 +233,11 @@ def preview_pages(document: str, capacity: int) -> list[str]:
     ]
 
 
-def page_viewer(dialog: tk.Toplevel, render: Callable[[], tuple[str, int, int, int]]) -> None:
+def page_viewer(
+    dialog: tk.Toplevel,
+    render: Callable[[], tuple[str, int, int, int]],
+    export_rtf: Callable[[tk.Toplevel], None] | None = None,
+) -> None:
     """Browse a fresh rendering of the selected movies without writing a file."""
     from tkinterweb import HtmlFrame
 
@@ -359,8 +364,35 @@ def page_viewer(dialog: tk.Toplevel, render: Callable[[], tuple[str, int, int, i
     zoom.bind("<Return>", lambda event: magnify())
     zoom.bind("<<ComboboxSelected>>", lambda event: magnify())
     button(views, "+", partial(adjust, 10), "<Control-Prior>")
+    if export_rtf:
+        button(views, "Export to RTF", partial(export_rtf, panel))
     panes[0].pack(side="left", fill="both", expand=True, padx=3)
     area.bind("<Configure>", resize)
     panel.protocol("WM_DELETE_WINDOW", close)
     make_modal(panel)
     refresh()
+
+
+def recover_fields(path: Path, fields: list[str]) -> list[str]:
+    """Recover literal AMC field references only. Never interpret FreeReport code."""
+    limit = 4 * 1024 * 1024
+    with path.open("rb") as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("File exceeds 4 MiB.")
+    names = {"formattedtitle": "title", "disks": "media_count", "size": "file_size"}
+    for field in fields:
+        name = field[7:] if field.startswith("custom:") else field.replace("_", "")
+        names.setdefault(name.casefold(), field)
+    selected: list[str] = []
+    pattern = re.compile(r"\[(?:label:)?([a-z_][a-z0-9_]{0,99})\]", re.I | re.ASCII)
+    for data, codec in ((raw, "cp1252"), (raw, "utf-16-le"), (raw[1:], "utf-16-le")):
+        for match in pattern.finditer(data.decode(codec, errors="replace")):
+            key = names.get(match[1].casefold())
+            if key and key in fields and key not in selected:
+                selected.append(key)
+                if len(selected) == len(SLOTS):
+                    return selected
+    if not selected:
+        raise ValueError("No matching fields.")
+    return selected

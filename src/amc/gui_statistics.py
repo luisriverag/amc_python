@@ -3,12 +3,22 @@
 from __future__ import annotations
 
 import io
+import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING, Literal
 
-from .charts import CHARTS, Drawing, draw_chart, hint_at, render_image, render_png, render_svg
+from .charts import (
+    CHARTS,
+    Drawing,
+    draw_chart,
+    hint_at,
+    render_image,
+    render_png,
+    render_svg,
+    render_wmf,
+)
 from .collection_stats import (
     Breakdown,
     count_by,
@@ -108,7 +118,15 @@ class StatisticsWindow:
             ttk.Checkbutton(
                 options, text=self.say(label), variable=variable, command=self.changed
             ).pack(anchor="w")
-        ttk.Button(options, text=self.say("Copy SVG"), command=self.copy_svg).pack(anchor="w")
+        copies = ttk.Frame(options)
+        copies.pack(anchor="w")
+        self.svg = ttk.Button(copies, text=self.say("Copy SVG"), width=-5, command=self.copy_svg)
+        self.svg.pack(side="left")
+        self.metafile = ttk.Button(
+            copies, text=self.say("Copy WMF"), width=-5, command=self.copy_metafile
+        )
+        if sys.platform == "win32":
+            self.metafile.pack(side="left", padx=4)
         ttk.Label(side, text=self.say("Count by")).pack(anchor="w")
         self.field_list = tk.Listbox(side, width=30, exportselection=False, activestyle="dotbox")
         scroll = ttk.Scrollbar(side, orient="vertical", command=self.field_list.yview)
@@ -192,6 +210,8 @@ class StatisticsWindow:
             self.draw()
         self._enable(self.chart, field is not None)
         self._enable(self.copy_picture, field is not None)
+        self._enable(self.svg, field is not None)
+        self._enable(self.metafile, field is not None)
         self._enable(self.group_box, field is not None and field.kind != "date")
         self._enable(self.months_box, field is not None and field.kind == "date")
         self.status.configure(text="")
@@ -271,7 +291,7 @@ class StatisticsWindow:
         """Save the chart as a picture, or the numbers as CSV."""
         types = [("CSV", "*.csv")]
         if self.breakdown is not None:
-            types = [("PNG", "*.png"), ("SVG", "*.svg"), ("BMP", "*.bmp"), *types]
+            types = [("PNG", "*.png"), ("SVG", "*.svg"), ("BMP", "*.bmp"), ("WMF", "*.wmf"), *types]
         name = pick(
             self.window,
             "export",
@@ -293,6 +313,8 @@ class StatisticsWindow:
                 output = io.BytesIO()
                 render_image(self.drawing).save(output, format="BMP")
                 data = output.getvalue()
+            elif self.drawing is not None and suffix == ".wmf":
+                data = render_wmf(self.drawing)
             elif self.drawing is not None and suffix == ".svg":
                 data = render_svg(self.drawing).encode()
             elif self.drawing is not None and suffix == ".png":
@@ -311,6 +333,17 @@ class StatisticsWindow:
             )
             return
         self.status.configure(text=self.say("Saved: {path}").format(path=path))
+
+    def copy_metafile(self) -> None:
+        if self.drawing is None:
+            return
+        try:
+            copied = _copy_metafile(self.dialog.winfo_id(), self.drawing)
+        except _SERVICE_ERRORS:
+            copied = False
+        self.status.configure(
+            text=self.say("Chart copied" if copied else "Clipboard unavailable. Use Save As.")
+        )
 
     def copy_svg(self) -> None:
         if self.drawing:
@@ -331,3 +364,47 @@ class StatisticsWindow:
         self.dialog.clipboard_clear()
         self.dialog.clipboard_append(rows_text(self.rows))
         self.status.configure(text=self.say("Numbers copied"))
+
+
+def _copy_metafile(hwnd: int, drawing: Drawing) -> bool:
+    """Publish a Windows enhanced metafile converted from our own WMF drawing."""
+    import ctypes as c
+
+    library = getattr(c, "windll", None)
+    if library is None:
+        return False
+    user, gdi = library.user32, library.gdi32
+
+    # METAFILEPICT dimensions are hundredths of a millimeter in MM_ANISOTROPIC.
+    class Picture(c.Structure):
+        _fields_ = [
+            ("mapping", c.c_int),
+            ("width", c.c_int),
+            ("height", c.c_int),
+            ("handle", c.c_void_p),
+        ]
+
+    info = Picture(8, round(drawing.width * 2540 / 96), round(drawing.height * 2540 / 96), None)
+    gdi.SetWinMetaFileBits.argtypes = [c.c_uint, c.c_void_p, c.c_void_p, c.POINTER(Picture)]
+    gdi.SetWinMetaFileBits.restype = c.c_void_p
+    gdi.DeleteEnhMetaFile.argtypes = [c.c_void_p]
+    user.OpenClipboard.argtypes = [c.c_void_p]
+    user.SetClipboardData.argtypes = [c.c_uint, c.c_void_p]
+    user.SetClipboardData.restype = c.c_void_p
+    data = render_wmf(drawing)[22:]
+    handle = gdi.SetWinMetaFileBits(len(data), data, None, c.byref(info))
+    if not handle:
+        return False
+    try:
+        if not user.OpenClipboard(hwnd):
+            return False
+        try:
+            if user.EmptyClipboard() and user.SetClipboardData(14, handle):
+                handle = None
+                return True
+        finally:
+            user.CloseClipboard()
+    finally:
+        if handle:
+            gdi.DeleteEnhMetaFile(handle)
+    return False

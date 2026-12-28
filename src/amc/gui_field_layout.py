@@ -197,6 +197,10 @@ class ArrangeFields:
         self.columns = picker("Columns", tuple(map(str, range(1, 5))))
         self.width = picker("Width", (local(d, "Automatic"), *map(str, range(4, 101))))
         self.height = picker("Height", (local(d, "Fit text"), *map(str, range(1, 21))))
+        self.list.bind("<Alt-Left>", lambda _: self.adjust(self.width, -1))
+        self.list.bind("<Alt-Right>", lambda _: self.adjust(self.width, 1))
+        self.list.bind("<Control-Up>", lambda _: self.adjust(self.height, -1))
+        self.list.bind("<Control-Down>", lambda _: self.adjust(self.height, 1))
         ttk.Label(
             body,
             text=local(
@@ -237,6 +241,13 @@ class ArrangeFields:
         if self.drag and target and self.drag != target:
             self.move(self.list.index(target) - self.list.index(self.drag), self.drag)
         self.drag = ""
+
+    def adjust(self, box: ttk.Combobox, delta: int) -> str:
+        index = box.current() + delta
+        if self.list.selection() and box.instate(["!disabled"]) and 0 <= index < len(box["values"]):
+            box.current(index)
+            self.update()
+        return "break"
 
     def move(self, delta: int, tag: str = "") -> str:
         tag = tag or self.list.selection()[0]

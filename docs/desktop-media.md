@@ -14,7 +14,27 @@ leaves the movie tabs alone. Save inside this dialog updates the current
 catalog independently of the Preferences window. Cancel leaves the stored
 defaults alone. Existing records keep their values.
 
+## Keep a separate loan log
+
+Open **Preferences → Loans**, enable **Append new loans and returns to a
+file** and choose a file in a writable folder. Use a new file to start
+with the next loan, or export the existing loan history first and select
+that file. The desktop app appends seven tab-separated columns in AMC
+order after a successful save. Choose a private location because the log
+includes borrower names. Undo leaves this external record intact.
+
+An incompatible file or write error triggers a warning. The catalog
+still contains the saved loan. To rebuild a missing log, export loan
+history to a new file and select it in Preferences.
+
 ## Drop a video
+
+Enable **Preferences → Drag and drop → Volume label** to review the
+first dropped file’s volume name as the movie’s media label. Windows
+uses the drive label, macOS uses the name under /Volumes and Linux
+looks up the device under /dev/disk/by-label. If the name is unavailable
+the existing label stays unchanged. This option is separate from using
+the filename as a media label in Import Media.
 
 Under **Preferences → Drag and drop**, select Languages, Subtitles and Audio channels independently. Review the proposed changes before applying them. Only values found by the media reader are offered. Turning off Audio channels keeps the codec alone in Audio format and omits the corresponding mapped channel field.
 

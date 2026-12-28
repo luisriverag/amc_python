@@ -70,7 +70,7 @@ def link_action(window: CatalogWindow, *, browse: bool) -> None:
 def get_information(window: CatalogWindow) -> None:
     """Start a selected-movie lookup, creating a record first when needed."""
     if window.selected_movies():
-        window.run_catalog_script()
+        window.run_catalog_script(lookup=True)
     elif window.service.is_writable:
         window.add(get_information=True)
 
@@ -126,6 +126,7 @@ def stretch_list(window: CatalogWindow) -> None:
         window.saved_sash = panes.sashpos(0)
     window.apply_layout()
     if not window.stretched.get() and len(panes.panes()) > 1 and window.saved_sash:
+        window.update_idletasks()
         panes.sashpos(0, window.saved_sash)
         window._keep_results_visible()
 
@@ -166,7 +167,7 @@ def toggle_picture(window: CatalogWindow) -> None:
 
 def ask_number(
     window: CatalogWindow, *, initialvalue: int, current: int | None = None
-) -> tuple[int, bool] | None:
+) -> tuple[int, bool] | tuple[int, bool, int] | None:
     """Choose a free number or an explicit collision policy, before writing anything."""
     from tkinter import ttk
 
@@ -182,15 +183,16 @@ def ask_number(
     value = tk.StringVar(dialog, str(initialvalue))
     automatic = tk.BooleanVar(dialog)
     shift = tk.StringVar(dialog)
-    result = None
+    result: tuple[int, bool] | tuple[int, bool, int] | None = None
+
+    maximum = 2147483647
+    suggested = max(used, default=0) + 1
+    if window._preferences.options.first_free_number or suggested > maximum:
+        suggested = next(i for i in range(1, len(used) + 2) if i not in used)
+    destination = tk.StringVar(dialog, str(suggested))
 
     def free() -> None:
-        number = (
-            next(i for i in range(1, len(used) + 2) if i not in used)
-            if window._preferences.options.first_free_number
-            else max(used, default=0) + 1
-        )
-        value.set(str(number))
+        value.set(str(suggested))
         field.focus_set()
         field.selection_range(0, tk.END)
 
@@ -209,6 +211,7 @@ def ask_number(
     if current:
         for key, label in (
             ("swap", "Swap numbers"),
+            ("move", "Give the other movie a free number"),
             ("shift", "Shift numbers to the next free number"),
         ):
             ttk.Radiobutton(options, text=local(window, label), variable=shift, value=key).pack(
@@ -219,17 +222,25 @@ def ask_number(
             body, text=local(window, "Use automatic numbering next time"), variable=automatic
         ).grid(row=4, columnspan=3, sticky="w")
 
+    alternate = ttk.Spinbox(body, from_=1, to=maximum, textvariable=destination, width=12)
+    alternate.grid(row=4, columnspan=3, sticky="w", padx=20)
+    changes = ttk.Label(body, wraplength=390)
+    changes.grid(row=5, columnspan=3, sticky="w", pady=4)
+
     def accept() -> None:
         nonlocal result
         if ok.instate(["disabled"]):
             return
-        result = (int(value.get()), shift.get() == "shift")
+        if shift.get() == "move":
+            result = (int(value.get()), False, int(destination.get()))
+        else:
+            result = (int(value.get()), shift.get() == "shift")
         if automatic.get():
             window._set_options(ask_number=False)
         dialog.destroy()
 
     actions = ttk.Frame(body)
-    actions.grid(row=5, columnspan=3, sticky="e", pady=(10, 0))
+    actions.grid(row=6, columnspan=3, sticky="e", pady=(10, 0))
     ttk.Button(actions, text=local(window, "Cancel"), command=dialog.destroy).pack(
         side="left", padx=6
     )
@@ -251,9 +262,43 @@ def ask_number(
             options.grid()
         else:
             options.grid_remove()
-        allowed = 0 < number <= 2147483647 and (not collision or bool(current and shift.get()))
+        allowed = 0 < number <= maximum and (not collision or bool(current and shift.get()))
+        alternate.grid_remove()
+        rows = []
+
+        def move(old: int, new: int) -> None:
+            title = shown_title(used[old]).replace("\n", " ")
+            rows.append(f"#{old} → #{new}  {title[:48]}")
+
+        if current and number != current and allowed:
+            move(current, number)
+            if shift.get() == "swap":
+                move(number, current)
+            elif shift.get() == "move":
+                alternate.grid()
+                try:
+                    other = int(destination.get())
+                except ValueError:
+                    other = 0
+                allowed = 0 < other <= maximum and other not in used
+                if allowed:
+                    move(number, other)
+                elif other in used:
+                    rows.append(local(window, "Another movie has this number."))
+            elif shift.get() == "shift":
+                target = number
+                while target in used and target != current:
+                    if target - number < 4:
+                        move(target, target + 1)
+                    target += 1
+                if target - number > 4:
+                    rows.append("…")
+                    move(target - 1, target)
+                allowed = target <= maximum
+        changes.configure(text="\n".join(rows))
         ok.configure(state="normal" if allowed else "disabled")
 
+    destination.trace_add("write", validate)
     value.trace_add("write", lambda *_: shift.set(""))
     shift.trace_add("write", validate)
     validate()

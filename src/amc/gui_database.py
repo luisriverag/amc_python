@@ -141,6 +141,19 @@ class DatabaseImport:
         d.bind("<Escape>", lambda _: d.destroy())
         d.bind("<F5>", lambda _: self.reload())
         d.bind("<Control-Return>", lambda _: self.run.invoke())
+        self._clause_inputs: list[tk.StringVar] = []
+        self.clauses: dict[str, tk.StringVar] = {}
+        for i, name in enumerate(("FROM", "WHERE"), 4):
+            self.clauses[name] = tk.StringVar(d)
+            ttk.Label(body, text=name).grid(row=i, column=0, sticky="w")
+            ttk.Entry(
+                body, state="readonly", textvariable=self.clauses[name], font="TkFixedFont"
+            ).grid(row=i, column=1, columnspan=2, sticky="ew", pady=1)
+        for widget in (self.match, *(w for row in self.filters for w in row)):
+            var = tk.StringVar(d, value=widget.get())
+            widget.configure(textvariable=var)
+            var.trace_add("write", self.refresh_clauses)
+            self._clause_inputs.append(var)
         self.set_source()
         make_modal(d, focus=self.source)
         if path:
@@ -173,6 +186,8 @@ class DatabaseImport:
         self.alias = self.sources[self.source.current()]
         self.run.state(["disabled"])
         self.sql.state(["disabled"])
+        for var in self.clauses.values():
+            var.set("")
         self.tables = {}
         self.data = b""
         old = self.table.get()
@@ -218,6 +233,7 @@ class DatabaseImport:
         self.sort.current(0)
         self.run.state(["!disabled"])
         self.sql.state(["!disabled"])
+        self.refresh_clauses()
 
     def clear_filters(self) -> None:
         for field, op, value in self.filters:
@@ -229,6 +245,24 @@ class DatabaseImport:
         self.order.current(0)
         self.sort.set("")
         self.limit.delete(0, "end")
+
+    def refresh_clauses(self, *_args: str) -> None:
+        table = self.table.get()
+        parts: dict[str, str] = {}
+        if table in self.tables:
+            try:
+                options = self.options()
+                web_sqlite.select_query(
+                    table,
+                    self.tables[table],
+                    options,
+                    postgres_schema="…" if self.alias.startswith(web_postgres.PREFIX) else "",
+                    clauses=parts,
+                )
+            except _SERVICE_ERRORS:
+                parts.clear()
+        for key, var in self.clauses.items():
+            var.set(parts.get(key, ""))
 
     def preview(self) -> None:
         """Show placeholders only. Resolve provider names on the server at execution."""

@@ -154,4 +154,4 @@ def test_lookup_shortcut_uses_the_selected_movie(window: CatalogWindow):
     window.selection_changed()
     with patch.object(window, "run_catalog_script") as lookup:
         _press(window, window.table, "<Control-F6>")
-        lookup.assert_called_once_with()
+        lookup.assert_called_once_with(lookup=True)

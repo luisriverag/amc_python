@@ -1,0 +1,156 @@
+"""AMC 4.2 single-record exchange and reviewed multi-movie pastes."""
+
+import ctypes
+import struct
+from tkinter import ttk
+from unittest.mock import MagicMock, patch
+
+import pytest
+from test_gui_display import _buttons, _descendants, _open_window, _toplevels, real_root
+
+from amc.custom_fields import editable_custom_fields, with_custom_values
+from amc.model import Movie
+from amc.movie_clipboard import _read_windows_bytes, expand_links
+from amc.native import (
+    CLIPBOARD_LIMIT,
+    CorruptCatalogError,
+    decode_clipboard_movie,
+    encode_clipboard_movie,
+)
+from amc.review import paste_fields_window
+from amc.supplementary import paste_extras, supplementary_rows
+
+__all__ = ["real_root"]
+
+
+def test_standalone_record():
+    # AMC 4.2 standalone stream has no catalog header. Each field includes its tag.
+    raw = (
+        struct.pack("<11i?", 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, 0, False)
+        + bytes(16)
+        + struct.pack("<i", 4)
+        + b"Test"
+        + bytes(22 * 4)
+        + struct.pack("<ii", 1, 5)
+        + b"Shelf"
+        + struct.pack("<i", 1)
+        + b"A"
+        + bytes(4)
+    )
+    assert encode_clipboard_movie(Movie(1, title="Test"), {"Shelf": "A"}) == raw
+    movie = decode_clipboard_movie(raw)
+    assert movie.original_title == "Test"
+    assert movie.extras["native_custom_values"] == [{"tag": "Shelf", "value": "A"}]
+    with pytest.raises(CorruptCatalogError):
+        decode_clipboard_movie(raw[:-2])
+    with pytest.raises(CorruptCatalogError):
+        decode_clipboard_movie(raw[:-22] + struct.pack("<i", 2) + raw[-18:-4] * 2 + bytes(4))
+
+
+def test_windows_handles():
+    win = MagicMock()
+    buffer = ctypes.create_string_buffer(b"data")
+    kernel = win.kernel32
+    kernel.GlobalLock.return_value = ctypes.addressof(buffer)
+    kernel.GlobalSize.return_value = 4
+    with patch.object(ctypes, "windll", win, create=True):
+        assert _read_windows_bytes(9, 11) == b"data"
+        kernel.GlobalUnlock.assert_called_once()
+        kernel.GlobalSize.return_value = CLIPBOARD_LIMIT + 1
+        assert not _read_windows_bytes(9, 11)
+        kernel.GlobalLock.assert_called_once()
+        assert win.user32.CloseClipboard.call_count == 2
+
+
+def test_links(tmp_path):
+    movie = paste_extras(
+        Movie(1, title="Film", picture="cover.jpg"),
+        [{"title": "Map", "picture_path": "pics/map.png"}],
+        xml=False,
+    )
+    moved = expand_links(movie, tmp_path)
+    assert moved.picture == str(tmp_path / "cover.jpg")
+    assert supplementary_rows(moved)[0].picture == str(tmp_path / "pics/map.png")
+    assert supplementary_rows(movie)[0].picture == "pics/map.png"
+
+
+def test_selected_fields_and_extras(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    service = w.service
+    service.add_custom_field_definition(
+        namespace="native", tag="Shelf", label="Shelf", field_type="ftString"
+    )
+    source = with_custom_values(service.catalog.get(1), service.catalog.metadata, {"Shelf": "A"})
+    service.replace(1, paste_extras(source, [{"title": "Map"}], xml=False))
+    service.add_many([Movie(title="B"), Movie(title="C")])
+    w.refresh()
+    w.table.selection_set("1")
+    w.selection_changed()
+    w.copy_movies()
+    w.table.selection_set("2", "3")
+    w.selection_changed()
+    paste_fields_window(w)
+    real_root.update()
+    dialog = _toplevels(w)[-1]
+    tree = next(t for t in _descendants(dialog) if isinstance(t, ttk.Treeview))
+    tree.selection_set(
+        [
+            i
+            for i in tree.get_children()
+            if tree.item(i, "values")[0] == "2"
+            and tree.item(i, "values")[1] in ("custom:Shelf", "Extra #1")
+        ]
+    )
+    _buttons(dialog)["Select matching fields"].invoke()
+    assert len(tree.selection()) == 4
+    with (
+        patch("tkinter.messagebox.askokcancel", return_value=True),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        _buttons(dialog)["Apply Selected"].invoke()
+        error.assert_not_called()
+    for number in (2, 3):
+        target = service.catalog.get(number)
+        assert editable_custom_fields(target, service.catalog.metadata)[0].value == "A"
+        assert supplementary_rows(target)[0].title == "Map"
+        assert target.title in ("B", "C")
+    service.undo()
+    assert not supplementary_rows(service.catalog.get(2))
+    assert not supplementary_rows(service.catalog.get(3))
+
+
+def test_external_paste_preserves_private_copy_and_protected_fields(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.table.selection_set("1")
+    w.selection_changed()
+    w.copy_movies()
+    private = w._clipboard[0]
+    movie = paste_extras(
+        Movie(
+            8,
+            title="External",
+            director="Director",
+            borrower="Reader",
+            checked=True,
+            picture="poster.jpg",
+        ),
+        [{"title": "External extra", "picture_path": "remote.jpg"}],
+        xml=False,
+    )
+    paste_fields_window(w, external=decode_clipboard_movie(encode_clipboard_movie(movie, {})))
+    dialog = _toplevels(w)[-1]
+    tree = next(t for t in _descendants(dialog) if isinstance(t, ttk.Treeview))
+    fields = {tree.item(i, "values")[1]: i for i in tree.get_children()}
+    assert {"number", "checked", "borrower", "picture", "extras"}.isdisjoint(fields)
+    tree.selection_set(fields["director"], fields["Extra #1"])
+    with (
+        patch("tkinter.messagebox.askokcancel", return_value=True),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        _buttons(dialog)["Apply Selected"].invoke()
+        error.assert_not_called()
+    target = w.service.catalog.get(1)
+    assert target.director == "Director"
+    assert not supplementary_rows(target)[0].picture
+    assert target.title == private.title and target.borrower == private.borrower
+    assert w._clipboard == [private]

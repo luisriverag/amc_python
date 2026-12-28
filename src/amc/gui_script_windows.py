@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from .dialog_keys import keep_tab
 from .gui_common import _SERVICE_ERRORS, make_modal, suggestion_box
+from .gui_script_debug import watch_name
 from .gui_script_tools import ask_script_name
 from .script_choices import script_choices
 from .script_properties import (
@@ -28,7 +29,7 @@ from .script_properties import (
     rewrite_script_header,
     show_text,
 )
-from .script_runtime import _pinned_units, _read_source, decode_script_source
+from .script_runtime import ScriptDraft, _pinned_units, _read_source, decode_script_source
 from .scripts import (
     ScriptInfo,
     ScriptMergePreview,
@@ -268,6 +269,14 @@ class ScriptEditor:
             actions.add_command(label=say(label), accelerator=key, command=callback)
             self.dialog.bind(f"<{key}>", partial(lambda action, _: action(), callback))
         actions.add_command(label=say("Clear breakpoints"), command=self.clear_stops)
+        actions.add_command(label=say("Add watch"), accelerator="Ctrl+F5", command=self.watch)
+        self.dialog.bind("<Control-F5>", self.watch)
+        actions.add_separator()
+        actions.add_command(
+            label=say("Save Script"),
+            accelerator=key_text("Mod+S"),
+            command=lambda: self.save(close=False),
+        )
 
         def popup(event: tk.Event) -> str:
             self.code.mark_set("insert", f"@{event.x},{event.y}")
@@ -283,7 +292,7 @@ class ScriptEditor:
             save_key = key_text("Mod+S")
             messagebox.showinfo(
                 say("Help"),
-                say("Preview uses the saved script.")
+                say("Preview a draft without saving. Save and run again to apply changes.")
                 + "\n"
                 + "\n".join(
                     f"{key}  {say(label)}"
@@ -292,6 +301,7 @@ class ScriptEditor:
                         ("F8", "Step"),
                         ("F4", "Run to cursor"),
                         ("F5", "Breakpoint"),
+                        ("Ctrl+F5", "Add watch"),
                         (save_key, "Save Script"),
                     )
                 ),
@@ -301,9 +311,24 @@ class ScriptEditor:
         menu.add_command(label=say("Help"), command=help_text)
         self.dialog.bind("<F1>", lambda _: help_text())
 
+    def watch(self, _event: tk.Event | None = None) -> str:
+        name = watch_name(self.code)
+        watches = self.manager.watches.setdefault(self.path, [])
+        if not name:
+            self.found.set(self.manager.say("Use non-sensitive variable names only."))
+        elif name not in watches and len(watches) >= 24:
+            self.found.set(self.manager.say("Use up to 24 breakpoints or watches."))
+        else:
+            if name not in watches:
+                watches.append(name)
+            self.found.set(self.manager.say("Watches") + " · " + ", ".join(watches))
+        return "break"
+
     def browse(self) -> None:
-        self.cancel()
-        if not self.dialog.winfo_exists():
+        if self.original != self.code.get("1.0", "end-1c") or self.on_disk is None:
+            ScriptBrowser(self.manager, editor=self)
+        else:
+            self.close()
             ScriptBrowser(self.manager)
 
     def gutter_stop(self, event: tk.Event) -> str:
@@ -326,16 +351,34 @@ class ScriptEditor:
         self.schedule_paint()
 
     def run(self, *, cursor: bool = False, step: bool = False) -> None:
+        source = self.code.get("1.0", "end-1c")
+        line = int(self.code.index("insert").split(".")[0]) if cursor else 0
         if (
             self.on_disk is None
-            or self.original != self.code.get("1.0", "end-1c")
+            or self.original != source
             or self.manager.selected_path() != self.path
         ):
-            messagebox.showinfo(
-                self.dialog.title(),
-                self.manager.say("Preview uses the saved script."),
-                parent=self.dialog,
-            )
+            draft = ScriptDraft(self.path, source.encode("utf-8"), self.units.copy())
+            self.dialog.withdraw()
+            self.manager.take_grab()
+            self.manager.show("")
+            try:
+                self.manager.run_saved(cursor=line, step=step, draft=draft)
+                summary = self.manager.results.get("1.0", "end-1c")
+            finally:
+                # The editor can change again immediately. Never leave an
+                # applicable snapshot under the selected file's name.
+                self.manager.select_script()
+                self.dialog.deiconify()
+                self.dialog.grab_set()
+                self.code.focus_set()
+                self.schedule_paint()
+            if summary:
+                messagebox.showinfo(
+                    self.manager.say("Unsaved preview"),
+                    summary if len(summary) <= 4096 else summary[:4096] + "…",
+                    parent=self.dialog,
+                )
             return
         try:
             if read_script(self.path) != self.on_disk:
@@ -345,7 +388,6 @@ class ScriptEditor:
                 self.dialog.title(), local_error(self.dialog, error), parent=self.dialog
             )
             return
-        line = int(self.code.index("insert").split(".")[0]) if cursor else 0
         self.close()
         self.manager.run_saved(cursor=line, step=step)
 
@@ -579,9 +621,12 @@ class ScriptEditor:
         payload = self.code.get("1.0", "end-1c").encode("utf-8")
         if self.manager.save_copy(path, payload, self.units, self.dialog):
             self.path = self.manager.copy_path(path)
-            if close or self.path != path:
+            if close:
                 self.close()
             else:
+                if self.path != path:
+                    self.stops = self.manager.breakpoints[self.path] = self.stops.copy()
+                    self.manager.watches[self.path] = self.manager.watches.get(path, []).copy()
                 self.on_disk = payload
                 self.original = self.code.get("1.0", "end-1c")
                 self.found.set(local(self.window, "Saved"))
@@ -952,12 +997,14 @@ class ScriptPropertiesForm:
 class ScriptBrowser:
     """Search the current language selection without executing any script."""
 
-    def __init__(self, manager: ScriptManager) -> None:
+    def __init__(self, manager: ScriptManager, editor: ScriptEditor | None = None) -> None:
         self.manager = manager
+        self.editor = editor
         say = manager.say
-        dialog = self.dialog = tk.Toplevel(manager.dialog)
+        parent = editor.dialog if editor else manager.dialog
+        dialog = self.dialog = tk.Toplevel(parent)
         dialog.title(say("Scripts"))
-        dialog.transient(manager.dialog)
+        dialog.transient(parent)
         dialog.columnconfigure(0, weight=1)
         dialog.rowconfigure(1, weight=1)
         bar = ttk.Frame(dialog, padding=8)
@@ -1077,13 +1124,23 @@ class ScriptBrowser:
     def open(self, *, edit: bool = False) -> None:
         if selection := self.table.selection():
             index = int(selection[0])
+            self.close()
+            if self.editor:
+                if self.manager.listed[index] == self.editor.path:
+                    return
+                self.editor.cancel()
+                if self.editor.dialog.winfo_exists():
+                    return
             if index != self.manager.script_choice.current():
                 self.manager.script_choice.current(index)
                 self.manager.select_script()
-            self.close()
             if edit:
                 self.manager.edit_script()
 
     def close(self) -> None:
         self.dialog.destroy()
-        self.manager.take_grab()
+        if self.editor:
+            self.editor.dialog.grab_set()
+            self.editor.code.focus_set()
+        else:
+            self.manager.take_grab()

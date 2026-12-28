@@ -107,6 +107,18 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         owner, mail, site = (entry.get() for entry in entries)
         return CatalogProperties(owner, mail, site, description.get("1.0", "end-1c"))
 
+    initial_encoding: str
+
+    def remember_encoding() -> None:
+        nonlocal initial_encoding
+        initial_encoding = encoding.get()
+        prefs = self._preferences
+        last = make_setting("xml_copy", "", {"encoding": encoding.get()})
+        self._preferences = replace(
+            prefs, export_settings=with_setting(prefs.export_settings, last)
+        )
+        self._save_preferences()
+
     def save_edit() -> None:
         replacement = read_properties()
         try:
@@ -119,16 +131,18 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
                 parent=dialog,
             )
             return
+        if encoding.get() != initial_encoding:
+            remember_encoding()
         self.update_action_states()
         dialog.destroy()
 
-    def export_copy() -> None:
+    def export_copy(draft: bool = False) -> None:
         destination = pick(
             self,
             "export",
             filedialog.asksaveasfilename,
             parent=dialog,
-            title=local(self, "Export saved XML..."),
+            title=local(self, "Export draft XML..." if draft else "Export saved XML..."),
             defaultextension=".xml",
             filetypes=(("AMC XML", "*.xml"),),
         )
@@ -137,18 +151,18 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         try:
             if Path(destination).suffix.casefold() != ".xml":
                 raise ValueError("Choose an XML file.")
-            self.service.export(destination, format="xml", xml_encoding=encoding.get())
+            self.service.export(
+                destination,
+                format="xml",
+                xml_encoding=encoding.get(),
+                xml_properties=read_properties() if draft else None,
+            )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
                 local(self, "Could not export catalog"), local_error(dialog, error), parent=dialog
             )
             return
-        prefs = self._preferences
-        last = make_setting("xml_copy", "", {"encoding": encoding.get()})
-        self._preferences = replace(
-            prefs, export_settings=with_setting(prefs.export_settings, last)
-        )
-        self._save_preferences()
+        remember_encoding()
         messagebox.showinfo(local(self, "Export complete"), destination, parent=dialog)
 
     export_row = 4 + len(details)
@@ -165,10 +179,15 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
     )
     previous = find_setting(self._preferences.export_settings, "xml_copy", "")
     encoding.set(dict(previous.values).get("encoding", "utf-8") if previous else "utf-8")
+    initial_encoding = encoding.get()
     encoding.pack(side="left")
     ttk.Button(xml, text=local(self, "Export saved XML..."), command=export_copy).pack(
         side="left", padx=6
     )
+    if editable:
+        ttk.Button(
+            xml, text=local(self, "Export draft XML..."), command=lambda: export_copy(True)
+        ).pack(side="left")
     buttons = ttk.Frame(dialog)
     buttons.grid(row=export_row + 1, column=0, columnspan=2, sticky="e", padx=8, pady=8)
     close = ttk.Button(buttons, text="Cancel" if editable else "Close", command=dialog.destroy)

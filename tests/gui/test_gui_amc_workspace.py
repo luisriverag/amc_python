@@ -168,3 +168,40 @@ def test_field_paste_shortcut_and_html_copy(real_root, tmp_path):  # noqa:F811
     with patch.object(w.html_view.html.selection_manager, "copy_selection") as copy:
         w.html_menu.invoke("Copy")
         copy.assert_called_once()
+
+
+def test_number_collision_preview_and_reassign(real_root, tmp_path):  # noqa:F811
+    window = _open_window(real_root, tmp_path)
+    window.service.add_many([Movie(title="Moon"), Movie(title="Aliens")])
+    window.refresh()
+    window._reveal_movie_row("1")
+    previews = []
+
+    def answer():
+        dialog = _toplevels(real_root)[0]
+        widgets = list(_descendants(dialog))
+        field, other = (c for c in widgets if isinstance(c, ttk.Spinbox))
+        ok = _buttons(dialog)["OK"]
+        field.set("2")
+        for policy in ("swap", "shift", "move"):
+            next(
+                c for c in widgets if isinstance(c, ttk.Radiobutton) and c.cget("value") == policy
+            ).invoke()
+            previews.append(
+                " ".join(str(c.cget("text")) for c in widgets if isinstance(c, ttk.Label))
+            )
+        other.set("3")
+        assert ok.instate(["disabled"])
+        other.set("8")
+        ok.invoke()
+
+    timer = window.after(2000, lambda: [d.destroy() for d in _toplevels(real_root)])
+    window.after(50, answer)
+    window.change_number()
+    window.after_cancel(timer)
+    assert "#2 → #1  Moon" in previews[0]
+    assert "#3 → #4  Aliens" in previews[1]
+    assert "#2 → #4  Moon" in previews[2]
+    assert window.service.catalog.get(8).title == "Moon"
+    window.undo()
+    assert window.service.catalog.get(2).title == "Moon"

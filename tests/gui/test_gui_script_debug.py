@@ -60,7 +60,7 @@ def test_debug_breakpoint_watch_cursor_and_protected_fields(real_root, tmp_path,
     next(
         c
         for c in descendants(manager)
-        if isinstance(c, ttk.Checkbutton) and "Protect non-empty" in c.cget("text")
+        if isinstance(c, ttk.Checkbutton) and "Allow clearing fields" in c.cget("text")
     ).invoke()
     with patch.object(tk.Toplevel, "wait_variable", pause):
         _buttons(manager)["Debugger"].invoke()

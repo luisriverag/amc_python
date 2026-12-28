@@ -218,14 +218,9 @@ class MediaImportDialog:
         folder = not self.files
         for widget in (self.recursive, self.extensions, self.common):
             widget.state(["!disabled" if folder else "disabled"])
-        box, texts = self.boxes["pictures"]
-        self.extra_destination.state(["!disabled" if texts.get(box.get()) else "disabled"])
+
         self.boxes["extra_mode"][0].state(
-            [
-                "!disabled"
-                if texts.get(box.get()) and self.flags["pictures_as_extras"].get()
-                else "disabled"
-            ]
+            ["!disabled" if self.flags["pictures_as_extras"].get() else "disabled"]
         )
         deep = folder and self.flags["recursive"].get()
         self.depth.state(["!disabled" if deep else "disabled"])
@@ -303,7 +298,7 @@ class MediaImportDialog:
     def check(self) -> MediaChoices:
         values = self.read()
         choices = choices_from_text(values)
-        if choices.pictures and choices.pictures_as_extras and values["extra_mode"]:
+        if choices.pictures_as_extras and values["extra_mode"]:
             return replace(choices, pictures=values["extra_mode"])
         return choices
 

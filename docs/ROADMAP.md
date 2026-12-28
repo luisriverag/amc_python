@@ -67,20 +67,23 @@ the review began, 422 were missing on the desktop. The latest review matched
 the remaining 49 distinct desktop controls to commands and regression tests.
 The review of 99 partial desktop rows brought the Different count to 243.
 The next pass checked all 243 against the forms, handlers and desktop
-workflows. **140 moved to Available and 103 remain Different**. There are
-0 Partial desktop entries. Counts include each menu, toolbar and action row.
+workflows, leaving 103 differences. The latest review covered all 103 and
+moved 24 more to Available. The desktop now has **1,286 Available, 79 Different,
+0 Partial and 395 N/A**. Counts include each menu, toolbar and action row.
 
-| Desktop area | Reviewed | Available after review | Still different |
+| Latest review by workflow | Reviewed | Moved to Available | Still different |
 | --- | ---: | ---: | ---: |
-| [Workspace, About, Loans and numbering](desktop-workspace.md) | 43 | 27 | 16 |
-| [Scripts and script properties](desktop-debugger.md) | 51 | 18 | 33 |
-| [Reports, statistics and sorting](desktop-reports.md), [templates and exports](desktop-templates.md) | 68 | 48 | 20 |
-| [Preferences, movie fields, Extras and artwork](desktop-media.md) | 67 | 43 | 24 |
-| [Imports and catalog properties](desktop-wizards.md) | 14 | 4 | 10 |
+| [Script Manager, lookup and related commands](desktop-debugger.md) | 40 | 3 | 37 |
+| [List layout, preferences, movie fields and pictures](desktop-editor.md) | 23 | 8 | 15 |
+| [Reports and charts](desktop-reports.md), [templates](desktop-templates.md), exports and catalog properties | 23 | 12 | 11 |
+| [Movie clipboard and numbering](desktop-workspace.md) | 9 | 0 | 9 |
+| [File, media and database import](desktop-wizards.md) | 8 | 1 | 7 |
 
-The remaining differences include the script interpreter and debugger,
-native FreeReport and WMF formats, the Delphi clipboard format, grid-based
-field placement, unique movie numbers and structured database queries.
+The largest remaining group is scripting. Test the original scripts against
+the supported interpreter and compare stepping, result selection and Apply.
+Other differences include native FreeReport rendering, grid-based field
+placement, unique movie numbers and structured database queries.
+Verify movie and chart clipboard exchange with an installed Windows build.
 The checklist records the specific behavior and test for each entry.
 Prioritize direct comparisons on installed builds, particularly debugger
 stepping, custom layouts, import and printed pagination. See the [desktop

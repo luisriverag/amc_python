@@ -21,11 +21,19 @@ Enter. The plus and minus buttons adjust the zoom by ten percentage points.
 Preview pagination estimates row heights from paper, margins, type size and
 content. It respects requested group breaks. Wide columns and long descriptions
 can wrap differently in the browser or on paper. Use **Save and Preview** and
-check the browser's print preview before printing.
+check the browser's print preview before printing. Choose **Export to RTF**
+in the viewer to save the complete report without losing your current page.
 
 In the settings dialog press Ctrl+O to load a JSON layout or F4 to open the
 designer. See [report design and layout exchange](desktop-workspace.md#design-and-exchange-reports)
-for supported options and limits. FreeReport files still require the original app.
+for supported options and limits.
+
+For an older report, choose **Load layout** and select a local `.frf` or
+`.txt` file up to 4 MiB. Check the detected fields before replacing the
+columns. Confirming clears their previous formatting. Only literal references
+such as `[Year]` and `[Label:Year]` are recognized. Repeated fields appear
+once. Layout geometry, scripts and formulas are skipped. The original
+application is required for native FreeReport rendering.
 
 ## Choose a sort order
 
@@ -46,5 +54,7 @@ below the chart retains the numerical breakdown.
 **Show legend** controls category names and **Show labels** toggles value
 annotations. These settings carry over to saved images and the next session.
 **Copy Chart** copies a bitmap. **Copy SVG** copies vector source as text.
-Use **Save As** for an SVG, PNG, BMP or CSV file. Windows metafiles are
-unsupported.
+Use **Save As** for SVG, PNG, BMP, WMF or CSV. Windows also offers **Copy WMF**
+for pasting a chart as an enhanced metafile into compatible applications.
+WMF charts use vector objects when their labels fit Windows-1252. For other
+labels the metafile embeds a bitmap. Choose SVG for scalable Unicode labels.

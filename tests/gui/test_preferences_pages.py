@@ -222,7 +222,7 @@ def test_a_new_movie_can_open_the_script_manager(window: CatalogWindow):
         run.assert_not_called()
         _use(window, script_after_add=True)
         window._movie_added(movie.number)
-    run.assert_called_once_with()
+    run.assert_called_once_with(lookup=True)
 
 
 @pytest.mark.parametrize(

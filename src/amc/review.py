@@ -955,18 +955,46 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     make_modal(dialog, focus=tag)
 
 
-def paste_fields_window(parent: CatalogWindow) -> None:
+def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None) -> None:
+    from .custom_fields import editable_custom_fields, with_custom_values
     from .maintenance import apply_differences
+    from .movie_clipboard import expand_links
+    from .supplementary import copy_extras, paste_extras, supplementary_rows
 
-    if len(parent._clipboard) != 1:
+    if external is None and len(parent._clipboard) != 1:
         return
-    source = parent._clipboard[0].to_dict()
-    rows = [
-        (movie.number, key, getattr(movie, key), value)
-        for movie in parent.selected_movies()
-        for key, value in source.items()
-        if key not in PROTECTED and getattr(movie, key) != value
-    ]
+    movie_copy = external or parent._clipboard[0]
+    if external is None and parent._clipboard_dir != parent.path.resolve().parent:
+        movie_copy = expand_links(movie_copy, parent._clipboard_dir)
+    source = movie_copy.to_dict()
+    targets = {movie.number: movie for movie in parent.selected_movies()}
+    metadata = parent.service.catalog.metadata
+    custom = (
+        parent._copied_custom
+        if external is None
+        else {
+            record["tag"]: record["value"]
+            for record in external.extras.get("native_custom_values", [])
+        }
+    )
+    records = copy_extras(movie_copy, range(len(supplementary_rows(movie_copy))))
+    if external is not None:
+        # Never follow filesystem references supplied by a system clipboard.
+        records = [{**record, "picture_path": "", "picture_base64": ""} for record in records]
+    rows: list[tuple[int, str, object, object]] = []
+    for number, movie in targets.items():
+        rows.extend(
+            (number, key, getattr(movie, key), value)
+            for key, value in source.items()
+            if key not in PROTECTED and getattr(movie, key) != value
+        )
+        for field in editable_custom_fields(movie, metadata):
+            if field.tag in custom and field.value != custom[field.tag]:
+                rows.append((number, "custom:" + field.tag, field.value, custom[field.tag]))
+        for index, record in enumerate(records):
+            rows.append(
+                (number, f"Extra #{index + 1}", "", record.get("title") or record.get("url") or "…")
+            )
     dialog, tree = review_table(
         parent,
         local(parent, "Paste Selected Fields — {count} differences").format(count=len(rows)),
@@ -975,7 +1003,11 @@ def paste_fields_window(parent: CatalogWindow) -> None:
     )
     tree.configure(selectmode="extended")
 
-    def apply():
+    def select_field() -> None:
+        chosen = {rows[int(i)][1] for i in tree.selection()}
+        tree.selection_set([str(i) for i, row in enumerate(rows) if row[1] in chosen])
+
+    def apply() -> None:
         selected = [rows[int(i)] for i in tree.selection()]
         if not selected or not messagebox.askokcancel(
             local(dialog, "Paste Selected Fields"),
@@ -987,8 +1019,33 @@ def paste_fields_window(parent: CatalogWindow) -> None:
         ):
             return
         try:
-            parent.service.replace_many(apply_differences(parent.service.catalog, selected))
-        except (CatalogError, ValueError, OSError) as exc:
+            standard = []
+            changes: dict[int, dict[str, str]] = {}
+            additions: dict[int, list[int]] = {}
+            for row in selected:
+                number, key, _, value = row
+                if parent.service.catalog.get(number) != targets[number]:
+                    raise ValueError("Fields changed. Review the differences again.")
+                if key.startswith("custom:"):
+                    changes.setdefault(number, {})[key[7:]] = str(value)
+                elif key.startswith("Extra #"):
+                    additions.setdefault(number, []).append(int(key[7:]) - 1)
+                else:
+                    standard.append(row)
+            changed = {m.number: m for m in apply_differences(parent.service.catalog, standard)}
+            for number, fields in changes.items():
+                target = changed.get(number, targets[number])
+                definitions = {f.tag: f for f in editable_custom_fields(target, metadata)}
+                values = {tag: definitions[tag].validate(text) for tag, text in fields.items()}
+                changed[number] = with_custom_values(target, metadata, values)
+            for number, indexes in additions.items():
+                changed[number] = paste_extras(
+                    changed.get(number, targets[number]),
+                    [records[i] for i in sorted(indexes)],
+                    xml="amc_xml" in metadata,
+                )
+            parent.service.replace_many(changed.values())
+        except (CatalogError, KeyError, TypeError, ValueError, OSError) as exc:
             messagebox.showerror(
                 local(dialog, "Paste Selected Fields"), local_error(dialog, exc), parent=dialog
             )
@@ -996,4 +1053,17 @@ def paste_fields_window(parent: CatalogWindow) -> None:
         dialog.destroy()
         parent.refresh()
 
-    ttk.Button(dialog, text=local(dialog, "Apply Selected"), command=apply).pack(pady=6)
+    actions = ttk.Frame(dialog)
+    actions.pack(fill="x", padx=6, pady=6)
+    for label, callback in (
+        ("Select All", lambda: tree.selection_set(tree.get_children())),
+        ("Select matching fields", select_field),
+        ("Clear selection", lambda: tree.selection_remove(*tree.selection())),
+    ):
+        ttk.Button(actions, text=local(dialog, label), command=callback, width=-5).pack(
+            side="left", padx=2
+        )
+    ttk.Button(actions, text=local(dialog, "Apply Selected"), command=apply).pack(side="right")
+    ttk.Button(actions, text=local(dialog, "Cancel"), command=dialog.destroy).pack(
+        side="right", padx=4
+    )

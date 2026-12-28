@@ -18,7 +18,7 @@ from .gui_export import flag_text, open_exported, remember_export
 from .gui_folders import pick
 from .gui_saved_choices import SettingsBar
 from .html_template import FilesExistError, TemplateDraft, _read_template, template_tags
-from .template_editor import DEFAULT, LIMIT, insert_tag, number_lines, write_html
+from .template_editor import DEFAULT, LIMIT, highlight_source, insert_tag, number_lines, write_html
 from .template_files import recent_templates, remember_templates
 from .texts import local_error
 from .translations import local
@@ -180,7 +180,9 @@ class HtmlTemplateDialog:
                 Catalog(movies, metadata=catalog.metadata),
                 movies[0],
                 whole_catalog=full,
-                source_name=self.window.path.name,
+                source_name=str(self.window.path.resolve())
+                if self.include_path.get()
+                else self.window.path.name,
                 individual_filename=self.pattern() if self.individual.get() else "{number}.html",
             )
         except _SERVICE_ERRORS as error:
@@ -291,6 +293,7 @@ class HtmlTemplateDialog:
         source = self.drafts[full]
         if source.edit_modified():
             source.edit_modified(False)
+            highlight_source(source)
             self.use_draft[full].set(True)
             self.enable(full)
 
@@ -303,6 +306,7 @@ class HtmlTemplateDialog:
         source = self.drafts[full]
         source.delete("1.0", "end")
         source.insert("1.0", draft.text)
+        highlight_source(source)
         source.edit_reset()
         source.edit_modified(False)
         self.baseline[full] = self.text(full)
@@ -473,7 +477,21 @@ class HtmlTemplateDialog:
         filename_entry = ttk.Entry(dialog, textvariable=self.individual_filename, width=40)
         filename_entry.grid(row=5, column=1, sticky="we", pady=(4, 8))
         self._follow(self.individual, [page_entry, page_browse, dir_entry, dir_browse])
-        self._follow(self.individual, [filename_entry])
+        extension = ttk.Combobox(dialog, values=(".html", ".htm", ""), state="readonly", width=7)
+        extension.grid(row=5, column=2, padx=8, pady=(4, 8))
+
+        def update_extension(*_args: str) -> None:
+            suffix = Path(self.individual_filename.get()).suffix
+            extension.set(suffix if suffix in (".html", ".htm") else "")
+
+        def set_extension(_event: tk.Event) -> None:
+            current = self.individual_filename.get() or "{number}"
+            self.individual_filename.set(re.sub(r"(?i)\.html?$", "", current) + extension.get())
+
+        update_extension()
+        extension.bind("<<ComboboxSelected>>", set_extension)
+        self.individual_filename.trace_add("write", update_extension)
+        self._follow(self.individual, [filename_entry, extension])
         self._follow(self.full, [full_entry, full_browse])
         return full_entry
 

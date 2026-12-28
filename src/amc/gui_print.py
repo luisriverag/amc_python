@@ -389,13 +389,33 @@ def print_preview(self: CatalogWindow) -> None:
             filedialog.asksaveasfilename if save else filedialog.askopenfilename,
             title=title,
             defaultextension=".json",
-            filetypes=(("JSON", "*.json"),),
+            filetypes=(("JSON", "*.json"),)
+            if save
+            else (("JSON", "*.json"), (local(dialog, "FreeReport file"), "*.frf *.txt")),
             parent=dialog,
         )
         if not target:
             return
         try:
             path = Path(target)
+            if (
+                not save
+                and path.suffix.casefold() in {".frf", ".txt"}
+                and path.resolve() != self.path.resolve()
+            ):
+                recovered = layouts.recover_fields(path, keys)
+                if messagebox.askyesno(
+                    local(dialog, "Recover AMC report fields"),
+                    "\n".join(labels[f] for f in recovered)
+                    + "\n\n"
+                    + local(dialog, "Replace report columns?"),
+                    parent=dialog,
+                ):
+                    columns[:] = recovered
+                    styles.clear()
+                    refresh()
+                    preset_box.set("")
+                return
             if path.suffix.casefold() != ".json" or path.resolve() == self.path.resolve():
                 raise ValueError("Invalid report layout or format")
             aliases = {
@@ -473,7 +493,7 @@ def print_preview(self: CatalogWindow) -> None:
         except (*_SERVICE_ERRORS, RuntimeError) as error:
             messagebox.showerror(title, local_error(dialog, error), parent=dialog)
 
-    def render(rtf: bool = False) -> None:
+    def render(rtf: bool = False, viewer: tk.Toplevel | None = None) -> None:
         try:
             document = content(layout["layout"], layout["accent"], rtf=rtf)
             target = pick(
@@ -483,7 +503,7 @@ def print_preview(self: CatalogWindow) -> None:
                 title=local(dialog, "Export to RTF" if rtf else "Save printable preview"),
                 defaultextension=".rtf" if rtf else ".html",
                 filetypes=(("RTF", "*.rtf"),) if rtf else (("HTML", "*.html"),),
-                parent=dialog,
+                parent=viewer or dialog,
             )
             if not target:
                 return
@@ -499,9 +519,12 @@ def print_preview(self: CatalogWindow) -> None:
                 stream.write(document)
             if not rtf:
                 webbrowser.open(dest.resolve().as_uri())
-            dialog.destroy()
+            if viewer is None:
+                dialog.destroy()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(dialog, "Report"), local_error(dialog, error), parent=dialog)
+            messagebox.showerror(
+                local(dialog, "Report"), local_error(dialog, error), parent=viewer or dialog
+            )
 
     def pages() -> tuple[str, int, int, int]:
         width, height = {"A5": (148, 210), "Letter": (216, 279)}.get(paper.get(), (210, 297))
@@ -538,12 +561,16 @@ def print_preview(self: CatalogWindow) -> None:
             side="left", padx=2
         )
     ttk.Button(
-        actions, text=local(dialog, "Preview"), command=lambda: layouts.page_viewer(dialog, pages)
+        actions,
+        text=local(dialog, "Preview"),
+        command=lambda: layouts.page_viewer(dialog, pages, lambda panel: render(True, panel)),
     ).grid(row=0, column=2, padx=5)
     ttk.Button(
         actions, text=local(dialog, "Help"), width=-4, command=lambda: dialog.event_generate("<F1>")
     ).grid(row=0, column=3)
     dialog.bind("<Control-o>", lambda event: transfer(False))
     dialog.bind("<F4>", lambda event: preview())
-    dialog.bind("<F5>", lambda event: layouts.page_viewer(dialog, pages))
+    dialog.bind(
+        "<F5>", lambda event: layouts.page_viewer(dialog, pages, lambda panel: render(True, panel))
+    )
     make_modal(dialog)

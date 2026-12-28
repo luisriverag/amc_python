@@ -31,12 +31,13 @@ from .gui_shortcuts import ShortcutEditor
 from .gui_suggestions import SuggestionsPage
 from .gui_titles import TitlesPage
 from .picture_tools import STORAGE, PictureJob
-from .preferences import MAX_HISTORY_LIMIT, MIN_HISTORY_LIMIT, GuiPreferences
+from .preferences import ICON_THEMES, MAX_HISTORY_LIMIT, MIN_HISTORY_LIMIT, GuiPreferences
 from .texts import local_error
 from .title_display import use_title_style
 from .translations import local
 
 if TYPE_CHECKING:
+    from .catalog import Catalog
     from .gui import CatalogWindow
 
 LANGUAGES = {"en": "English", "es": "Español", "fr": "Français"}
@@ -70,7 +71,7 @@ class GeneralPage(Page):
             "Remember searches, selection and layout per catalog", self.preferences.remember_views
         )
         self.whole = self.check(
-            "Show ratings without decimals in the movie details", options.whole_ratings
+            "Show ratings without decimals in details and the editor", options.whole_ratings
         )
 
     def save(self, preferences: GuiPreferences) -> GuiPreferences:
@@ -129,6 +130,10 @@ class DisplayPage(Page):
     title = "Movie list"
 
     def build(self) -> None:
+        self.icon_set = self.choice(
+            "Toolbar Icon Theme", {key: key for key in ICON_THEMES}, self.preferences.icon_theme
+        )
+        self.live = self.check("Refresh the row while editing", self.options.live_movie_row)
         self.heading("Movie Columns")
         self.checked = self.check(
             "Show checkboxes", "checked" not in self.preferences.hidden_movie_columns
@@ -138,8 +143,14 @@ class DisplayPage(Page):
             "Text limit per cell (0 for all)", self.options.cell_text_limit, 0, 10000
         )
         self.heading("Movie details")
+        self.side_by_side = self.check(
+            "List and details side by side at startup", self.options.side_by_side
+        )
         self.details_background = _background(self, "Background", self.options.details_background)
         self.heading("Thumbnails")
+        self.expand = self.check(
+            "Stretch the list in thumbnail view", self.options.expand_thumbnails
+        )
         self.thumbs = self.check(
             "Spread thumbnails across the list", self.options.stretch_thumbnails
         )
@@ -152,12 +163,61 @@ class DisplayPage(Page):
         return replace(
             preferences,
             hidden_movie_columns=tuple(hidden),
+            icon_theme=self.icon_set.value(),
             options=replace(
                 preferences.options,
                 stretch_columns=self.stretch.get(),
+                live_movie_row=self.live.get(),
+                expand_thumbnails=self.expand.get(),
+                side_by_side=self.side_by_side.get(),
                 details_background=self.details_background.value(),
                 stretch_thumbnails=self.thumbs.get(),
                 cell_text_limit=limit,
+            ),
+        )
+
+
+class LoanPage(Page):
+    title = "Loans"
+
+    def build(self) -> None:
+        self.heading("Loan history")
+        self.enabled = self.check("Append new loans and returns to a file", self.options.log_loans)
+        row = self.row("File")
+        self.path = self.file(
+            row,
+            self.options.loan_file,
+            lambda: filedialog.asksaveasfilename(
+                parent=self.frame.winfo_toplevel(),
+                confirmoverwrite=False,
+                defaultextension=".tsv",
+                filetypes=(("TSV", "*.tsv"), ("Text", "*.txt"), ("All files", "*")),
+            ),
+        )
+
+        def sync(*args: object) -> None:
+            for widget in row.winfo_children():
+                if isinstance(widget, (ttk.Entry, ttk.Button)):
+                    widget.state(["!disabled" if self.enabled.get() else "disabled"])
+
+        self.enabled.trace_add("write", sync)
+        sync()
+        self.note("The log includes borrower names. Undo does not erase the file.")
+
+    def save(self, preferences: GuiPreferences) -> GuiPreferences:
+        path = Path(self.path.get().strip())
+        if self.enabled.get() and (
+            not path.is_absolute()
+            or path.resolve() == self.window.path.resolve()
+            or not path.parent.is_dir()
+            or path.is_symlink()
+            or (path.exists() and not path.is_file())
+        ):
+            raise ValueError("Choose a separate file for the export.")
+        return replace(
+            preferences,
+            options=replace(
+                preferences.options, log_loans=self.enabled.get(), loan_file=self.path.get().strip()
             ),
         )
 
@@ -324,6 +384,7 @@ class DropPage(Page):
     def build(self) -> None:
         prefs = self.preferences
         self.heading("Get information from files")
+        self.volume_label = self.check("Volume label", self.options.drop_volume_label)
         self.languages = self.check("Languages", self.options.drop_languages)
         self.subtitles = self.check("Subtitles", self.options.drop_subtitles)
         self.channels = self.check("Audio channels", self.options.drop_channels)
@@ -349,6 +410,7 @@ class DropPage(Page):
             extra_storage=self.storage.value(),
             options=replace(
                 preferences.options,
+                drop_volume_label=self.volume_label.get(),
                 drop_languages=self.languages.get(),
                 drop_subtitles=self.subtitles.get(),
                 drop_channels=self.channels.get(),
@@ -495,7 +557,7 @@ class NetworkPage(Page):
         )
         self.heading("Scripts")
         self.run_last = self.check(
-            "Select and preview the last script when the Script Manager opens",
+            "Preview the last script when looking up movie information",
             self.options.run_last_script,
         )
         self.enable()
@@ -540,6 +602,7 @@ PAGES: tuple[type[Page], ...] = (
     FoldersPage,
     ShortcutsPage,
     NetworkPage,
+    LoanPage,
 )
 
 
@@ -582,6 +645,7 @@ class PreferencesWindow:
         )
         self.save_button = ttk.Button(buttons, text=local(window, "Save"), command=self.accept)
         self.save_button.pack(side="left")
+        self.page_list.bind("<KeyPress>", self.jump)
         self.page_list.bind("<<ListboxSelect>>", lambda _event: self.show())
         dialog.bind("<Control-Next>", lambda _event: self.step(1))
         dialog.bind("<Control-Prior>", lambda _event: self.step(-1))
@@ -590,6 +654,17 @@ class PreferencesWindow:
         self.open([kind.title for kind in PAGES].index(page) if page else 0)
         dialog.resizable(False, False)
         make_modal(dialog, focus=self.page_list)
+
+    def jump(self, event: tk.Event) -> str | None:
+        """Cycle among categories starting with the typed letter."""
+        if event.char.isalpha():
+            for offset in range(1, len(self.pages) + 1):
+                index = (self.page_list.index("active") + offset) % len(self.pages)
+                if self.page_list.get(index).casefold().startswith(event.char.casefold()):
+                    self.open(index)
+                    break
+            return "break"
+        return None
 
     def open(self, index: int) -> None:
         self.page_list.selection_clear(0, "end")
@@ -644,6 +719,15 @@ class PreferencesWindow:
         title_changed = preferences.title_style != window._preferences.title_style
         window._preferences = preferences
         window._use_preferences()
+        if old.icon_theme != preferences.icon_theme:
+            window.icon_theme.set(preferences.icon_theme)
+            window._change_icon_theme()
+        if (
+            window.layout.get() == "Thumbnails"
+            and old.options.expand_thumbnails != preferences.options.expand_thumbnails
+        ):
+            window.stretched.set(preferences.options.expand_thumbnails)
+            window.apply_layout()
         if (
             preferences.hidden_movie_columns != old.hidden_movie_columns
             or preferences.options.stretch_columns != old.options.stretch_columns
@@ -680,6 +764,20 @@ def _use_preferences(self: CatalogWindow) -> None:
     preferences = self._preferences
     options = preferences.options
     use_title_style(preferences.title_style)
+
+    def log(previous: Catalog, current: Catalog) -> None:
+        from .loans import append_legacy_history
+
+        try:
+            append_legacy_history(previous, current, Path(options.loan_file), self.service.path)
+        except (OSError, ValueError, TypeError, RuntimeError) as error:
+            messagebox.showwarning(
+                local(self, "The catalog was saved but the loan log could not be updated."),
+                local_error(self, error),
+                parent=self,
+            )
+
+    self.service.loan_listener = log if options.log_loans else None
     self.service.history_limit = preferences.history_limit
     self.service.backup_limit = preferences.backup_limit
     width, height = options.picture_width, options.picture_height

@@ -114,6 +114,14 @@ _PNG_PADDING = " " * 4_000
 
 def _copy_dib(hwnd: int, picture: Image.Image) -> bool:
     """Pass a movable CF_DIB block to Windows, which owns it on success."""
+    stream = io.BytesIO()
+    picture.convert("RGB").save(stream, format="BMP")
+    data = stream.getvalue()[14:]
+    return _copy_windows_bytes(hwnd, 8, data)
+
+
+def _copy_windows_bytes(hwnd: int, format_id: int, data: bytes) -> bool:
+    """Transfer a movable block to Windows, retaining ownership on failure."""
     import ctypes as c
 
     library = getattr(c, "windll", None)
@@ -130,9 +138,6 @@ def _copy_dib(hwnd: int, picture: Image.Image) -> bool:
     user.OpenClipboard.argtypes = [c.c_void_p]
     user.SetClipboardData.argtypes = [c.c_uint, c.c_void_p]
     user.SetClipboardData.restype = c.c_void_p
-    stream = io.BytesIO()
-    picture.convert("RGB").save(stream, format="BMP")
-    data = stream.getvalue()[14:]
     handle = kernel.GlobalAlloc(0x0002, len(data))
     if not handle:
         return False
@@ -147,7 +152,7 @@ def _copy_dib(hwnd: int, picture: Image.Image) -> bool:
         if not user.OpenClipboard(hwnd):
             return False
         try:
-            if user.EmptyClipboard() and user.SetClipboardData(8, handle):
+            if user.EmptyClipboard() and user.SetClipboardData(format_id, handle):
                 handle = None
                 return True
         finally:

@@ -75,6 +75,23 @@ XML_COPY_ENCODINGS = (
     "cp1253",
     "cp1254",
     "iso-8859-15",
+    "us-ascii",
+    "windows-1250",
+    "windows-1251",
+    "windows-1252",
+    "windows-1255",
+    "windows-1256",
+    "iso-8859-1",
+    "iso-8859-2",
+    "iso-8859-6",
+    "iso-8859-8",
+    "iso-8859-9",
+    "koi8-r",
+    "koi8-u",
+    "shift_jis",
+    "big5",
+    "gb2312",
+    "tis-620",
 )
 _FLAG = _one_of("0", "1")
 _COMMON: dict[str, _Check] = {

@@ -17,6 +17,17 @@ if TYPE_CHECKING:
     from .gui_scripts import ScriptManager
 
 
+def watch_name(code: tk.Text, fallback: str = "") -> str:
+    if code.tag_ranges("sel"):
+        name = code.get("sel.first", "sel.last")
+    else:
+        name = fallback.strip() or code.get("insert wordstart", "insert wordend")
+    name = name.strip().casefold()
+    if not re.fullmatch("[a-z_][a-z0-9_]{0,63}", name) or sensitive_parameter(name):
+        return ""
+    return name
+
+
 class Debugger:
     """One paused batch. Execution stays on Tk's thread and owns no extra permissions."""
 
@@ -28,6 +39,7 @@ class Debugger:
         self.depth: int | None = None
         self.cursor = manager.debug_cursor
         self.lines = manager.breakpoints.setdefault(path, set())
+        self.watches = manager.watches.setdefault(path, [])
         self.dialog: tk.Toplevel | None = None
         self.number = 0
 
@@ -121,6 +133,8 @@ class Debugger:
             ],
         )
         self.table = ttk.Treeview(dialog, columns=("name", "value"), show="headings", height=4)
+        for name_id in self.watches:
+            self.table.insert("", "end", iid=name_id, values=(name_id, "—"))
         self.table.heading("name", text=say("Watches"), anchor="w")
         self.table.heading("value", text=say("Value"), anchor="w")
         self.table.column("name", width=175, stretch=False)
@@ -208,11 +222,9 @@ class Debugger:
         return "—" if value is None else value
 
     def inspect(self, add: bool = False) -> None:
-        name = self.name.get().strip().casefold()
-        if self.code.tag_ranges("sel"):
-            name = self.code.get("sel.first", "sel.last").strip().casefold()
-            self.code.tag_remove("sel", "1.0", "end")
-        if not re.fullmatch("[a-z_][a-z0-9_]{0,63}", name) or sensitive_parameter(name):
+        name = watch_name(self.code, self.name.get())
+        self.code.tag_remove("sel", "1.0", "end")
+        if not name:
             self.feedback.set(self.manager.say("Use non-sensitive variable names only."))
             return
         self.name.set(name)
@@ -223,11 +235,13 @@ class Debugger:
                 self.feedback.set(self.manager.say("Use up to 24 breakpoints or watches."))
                 return
             self.table.insert("", "end", iid=name, values=(name, value))
+            self.watches.append(name)
             self.table.selection_set(name)
             self.table.see(name)
 
     def remove(self, all_rows: bool) -> None:
         self.table.delete(*(self.table.get_children() if all_rows else self.table.selection()))
+        self.watches[:] = self.table.get_children()
         self.feedback.set("")
 
     def trace(self, unit: str, line: int, token: str) -> None:
@@ -249,7 +263,11 @@ class Debugger:
             self.code.see("insert")
         for name in self.table.get_children():
             self.table.set(name, "value", self.read(name))
-        self.feedback.set(self.manager.say("Preview uses the saved script."))
+        self.feedback.set(
+            self.manager.say(
+                "Unsaved preview" if self.manager.draft else "Preview uses the saved script."
+            )
+        )
         dialog.deiconify()
         dialog.update_idletasks()
         self.arrange()

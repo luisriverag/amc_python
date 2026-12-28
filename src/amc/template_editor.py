@@ -150,10 +150,39 @@ def insert_tag(text: tk.Text, tag: str) -> None:
     text.see("insert")
 
 
+def highlight_source(source: tk.Text) -> None:
+    # Keep syntax feedback bounded even for generated HTML.
+    for tag in ("html_tag", "amc_field"):
+        source.tag_remove(tag, "1.0", "end")
+    text = source.get("1.0", "1.0+100000c")
+    for tag, pattern in (
+        ("html_tag", r"</?[a-zA-Z][^<>]{0,255}>"),
+        ("amc_field", r"\$\$[\w_]+"),
+    ):
+        ranges: list[str] = []
+        for n, m in enumerate(re.finditer(pattern, text)):
+            if n >= 1500:
+                break
+            ranges.extend((f"1.0+{m.start()}c", f"1.0+{m.end()}c"))
+        if ranges:
+            source.tag_add(tag, *ranges)
+
+
 def number_lines(panel: ttk.Frame, source: tk.Text) -> tk.Canvas:
     """Number logical lines, skipping wrapped continuations and off-screen rows."""
+    from tkinter import font
+
+    source.tag_configure("html_tag", foreground="#245494")
+    source.tag_configure("amc_field", foreground="#a13512")
+    source.tag_raise("sel")
+    face = font.nametofont("TkFixedFont", root=source)
     gutter = tk.Canvas(
-        panel, width=48, borderwidth=0, highlightthickness=0, background="#e9eef4", takefocus=False
+        panel,
+        width=face.measure("000000") + 8,
+        borderwidth=0,
+        highlightthickness=0,
+        background="#e9eef4",
+        takefocus=False,
     )
     gutter.pack(side="left", fill="y")
     scroll = ttk.Scrollbar(panel, orient="vertical", command=source.yview)
@@ -168,7 +197,7 @@ def number_lines(panel: ttk.Frame, source: tk.Text) -> tk.Canvas:
             index = source.index(index + "+1line")
         while info := source.dlineinfo(index):
             gutter.create_text(
-                45,
+                gutter.winfo_width() - 4,
                 info[1],
                 text=index.split(".")[0],
                 anchor="ne",
@@ -179,7 +208,31 @@ def number_lines(panel: ttk.Frame, source: tk.Text) -> tk.Canvas:
             if source.compare(index, ">=", "end"):
                 break
 
-    source.configure(yscrollcommand=draw)
+    def select_line(event: tk.Event) -> None:
+        start = source.index(f"@0,{event.y} linestart")
+        source.tag_remove("sel", "1.0", "end")
+        source.tag_add("sel", start, start + " lineend +1c")
+        source.mark_set("insert", start)
+        source.focus_set()
+
+    def indent_line(event: tk.Event) -> str | None:
+        if source.tag_ranges("sel") or source.cget("state") != "normal":
+            return None
+        before = source.get("insert linestart", "insert")
+        if event.keysym == "BackSpace":
+            if not before or before.strip():
+                return None
+            count = 2 if before.endswith("  ") and len(before.expandtabs(2)) % 2 == 0 else 1
+            source.delete(f"insert-{count}c", "insert")
+        else:
+            source.insert("insert", "\n" + before[: len(before) - len(before.lstrip(" \t"))])
+        source.see("insert")
+        return "break"
+
+    gutter.bind("<Button-1>", select_line)
+    source.bind("<Return>", indent_line)
+    source.bind("<BackSpace>", indent_line)
+    source.configure(tabs=(face.measure("00"),), yscrollcommand=draw)
     return gutter
 
 
@@ -222,8 +275,6 @@ class TemplateEditor:
         self.source = tk.Text(
             text_panel, undo=True, wrap="word", width=42, padx=6, pady=10, font="TkFixedFont"
         )
-        self.source.tag_configure("html_tag", foreground="#245494")
-        self.source.tag_configure("amc_field", foreground="#a13512")
         self.source.tag_configure("match", background="#ffe299", foreground="#192633")
         self.source.tag_raise("sel")
         self.dialog.bind("<F3>", self.find_next)
@@ -357,21 +408,7 @@ class TemplateEditor:
         self.find_next()
 
     def highlight(self) -> None:
-        # Keep syntax feedback bounded even for generated HTML.
-        for tag in ("html_tag", "amc_field"):
-            self.source.tag_remove(tag, "1.0", "end")
-        text = self.source.get("1.0", "1.0+100000c")
-        for tag, pattern in (
-            ("html_tag", r"</?[a-zA-Z][^<>]{0,255}>"),
-            ("amc_field", r"\$\$[\w_]+"),
-        ):
-            ranges: list[str] = []
-            for n, m in enumerate(re.finditer(pattern, text)):
-                if n >= 1500:
-                    break
-                ranges.extend((f"1.0+{m.start()}c", f"1.0+{m.end()}c"))
-            if ranges:
-                self.source.tag_add(tag, *ranges)
+        highlight_source(self.source)
 
     def text(self) -> str:
         return self.source.get("1.0", "end-1c")

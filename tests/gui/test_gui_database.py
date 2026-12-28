@@ -39,6 +39,8 @@ def test_query_review_reload_and_merge(real_root, tmp_path):  # noqa: F811
     field.set("year")
     op.set(">=")
     value.insert(0, "1979")
+    assert query.clauses["FROM"].get() == 'main."movies"'
+    assert query.clauses["WHERE"].get() == '"year" >= ?'
     query.sort.set("year")
     query.order.current(1)
     query.limit.insert(0, "2")
@@ -109,8 +111,8 @@ def test_import_media_pictures_as_extras(real_root, tmp_path):  # noqa: F811
     movie.write_bytes(b"")
     Image.new("RGB", (5, 5), "red").save(movie.with_suffix(".jpg"))
     dialog.files = [movie]
-    assert dialog.extra_destination.instate(["disabled"])
-    box, texts = dialog.boxes["pictures"]
+    assert dialog.extra_destination.instate(["!disabled"])
+    box, texts = dialog.boxes["extra_mode"]
     box.set(next(name for name, key in texts.items() if key == "relative"))
     box.event_generate("<<ComboboxSelected>>")
     dialog.extra_destination.invoke()

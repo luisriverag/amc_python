@@ -54,6 +54,7 @@ from .scripts import (
     inspect_script,
     load_script_configuration,
     preview_script_merge,
+    script_metadata,
 )
 from .storage import _atomic_binary
 
@@ -2651,6 +2652,15 @@ def extra_revision(movie: Movie) -> str:
     return hashlib.sha256(json.dumps(movie.to_dict(), sort_keys=True).encode()).hexdigest()
 
 
+@dataclass(frozen=True)
+class ScriptDraft:
+    """Snapshot the editor source and its pinned dependencies for a batch."""
+
+    path: Path
+    payload: bytes
+    units: dict[str, str]
+
+
 def preview_catalog_script(
     path: Path,
     movie: Movie,
@@ -2682,6 +2692,7 @@ def preview_catalog_script(
     file_outputs: tuple[str, ...] = (),
     catalog_name: str = "",
     session: ScriptSession | None = None,
+    draft: ScriptDraft | None = None,
 ) -> ScriptMergePreview:
     """Run a script against one movie and return its proposed changes.
 
@@ -2693,13 +2704,13 @@ def preview_catalog_script(
         raise ScriptCancelled()
     if responses is not None and web_hosts:
         raise ValueError("choose a response recording or live web access, not both")
-    source = _read_source(path)
+    source = _read_source(path) if draft is None else decode_script_source(draft.payload)
     selections = []
     for field in selected_fields:
         if field not in _FIELD_IDS:
             raise ValueError(f"unsupported field choice: {field!r}")
         selections.append(str(_FIELD_IDS[field]))
-    script = inspect_script(path)
+    script = inspect_script(path) if draft is None else script_metadata(draft.payload, path)
     if settings is not None:
         script = load_script_configuration(script, settings)
     script = configure_script(script, options=options, parameters=parameters)
@@ -2745,7 +2756,7 @@ def preview_catalog_script(
                 notify,
                 cancelled,
                 fallback_units_dir.resolve() if fallback_units_dir is not None else None,
-                _pinned_units(path, source),
+                _pinned_units(path, source) if draft is None else draft.units,
                 ScriptFiles(file_inputs or {}, file_outputs),
                 catalog_name,
                 session.trace if session is not None else None,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import sys
 import time
 import tkinter as tk
 import webbrowser
@@ -92,6 +93,14 @@ def _selection_menu(self: CatalogWindow, menu: tk.Menu) -> None:
         ("Edit Selected Movies...", self.edit_selection),
     ):
         self._add_tracked_menu_command(menu, label, label, fn)
+
+    if sys.platform == "win32":
+        from .movie_clipboard import exchange
+
+        for caption, copy in (("Copy for AMC 4.2", True), ("Paste from AMC 4.2...", False)):
+            self._add_tracked_menu_command(
+                menu, caption, caption, functools.partial(exchange, self, copy=copy)
+            )
 
 
 def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
@@ -596,6 +605,9 @@ def update_action_states(self: CatalogWindow) -> None:
     self._set_menu_state("Paste System Image", writable and selected == 1)
     self._set_menu_state("Repair Missing Links...", writable)
     self._set_menu_state("Manage Pictures...", writable)
+    if sys.platform == "win32":
+        self._set_menu_state("Copy for AMC 4.2", selected == 1)
+        self._set_menu_state("Paste from AMC 4.2...", writable and bool(selected))
     for command, enabled in (
         ("Copy Movies", bool(selected)),
         ("Paste Movies", writable and bool(getattr(self, "_clipboard", []))),

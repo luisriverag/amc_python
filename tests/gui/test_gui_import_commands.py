@@ -121,3 +121,21 @@ def test_properties_remember_export(real_root, tmp_path):
     w.edit_catalog_properties()
     dialog = _toplevels(real_root)[0]
     assert next(c for c in _descendants(dialog) if isinstance(c, ttk.Combobox)).get() == "utf-16"
+
+
+def test_inline_assignment_and_duplicate_policy(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+
+    def reload(headers):
+        return Catalog([Movie(1, **{headers["Name"]: "Alien"})])
+
+    review = ImportReview(w, Catalog([Movie(1, title="Alien")]), {"Name": "title"}, reload)
+    assert review.allow_duplicates.get()
+    review.duplicates.invoke()
+    assert review.mode() == "skip"
+    review.row_menu.invoke("Keep both (renumber incoming)")
+    assert review.allow_duplicates.get()
+    review.destination.set("Director")
+    _buttons(review.dialog)["Assign field"].invoke()
+    assert review.incoming.get(1).director == "Alien"
+    assert review.headers == {"Name": "director"}

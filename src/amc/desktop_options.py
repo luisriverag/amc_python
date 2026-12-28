@@ -75,6 +75,11 @@ class DesktopOptions:
     script_after_add: bool = False
     file_after_add: bool = False
     whole_ratings: bool = False
+    live_movie_row: bool = False
+    expand_thumbnails: bool = True
+    side_by_side: bool = False
+    log_loans: bool = False
+    loan_file: str = ""
     picture_background: str = ""
     details_background: str = ""
     # Limits for pictures that are stored or copied. 0 keeps the size.
@@ -84,10 +89,15 @@ class DesktopOptions:
     extra_width: int = 0
     extra_height: int = 0
     extra_jpeg: bool = False
+    drop_volume_label: bool = False
     drop_languages: bool = True
     drop_subtitles: bool = True
     drop_channels: bool = True
     # Open the Script Manager with the last script, and preview it.
+    script_show_results: bool = True
+    lookup_show_results: bool = True
+    script_allow_clear: bool = True
+    lookup_allow_clear: bool = True
     run_last_script: bool = False
     last_script: str = ""
     # How pictures that a script adds are kept, and whether Apply closes the Script Manager.

@@ -10,6 +10,7 @@ import sys
 import tkinter as tk
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -403,6 +404,13 @@ class MovieEditor:
             )
             for name in field_names
         }
+        self.whole_originals: dict[str, float] = {}
+        if window._preferences.options.whole_ratings:
+            for field in ("rating", "user_rating"):
+                original = getattr(movie, field)
+                if original is not None and math.isfinite(original):
+                    self.whole_originals[field] = original
+                    self.values[field].set(str(int(original)))
         self.checked = tk.BooleanVar(value=self.movie.checked)
         self.multiline_widgets: dict[str, tk.Text] = {}
         raw_embedded = self.movie.extras.get("native_picture_base64")
@@ -428,6 +436,58 @@ class MovieEditor:
         self._build_shortcuts()
         self._build_buttons()
         self._bind_keys()
+        if not is_new and window._preferences.options.live_movie_row:
+            self._watch_row()
+
+    def _watch_row(self) -> None:
+        """Show draft values in the list without changing the catalog or sort order."""
+        table = self.window.table
+        row = str(self.movie.number)
+        if not table.exists(row):
+            return
+        initial = table.item(row, "values")
+        catalog = self.window.service.catalog
+        limit = self.window._preferences.options.cell_text_limit
+        titles = ("title", "original_title", "translated_title")
+
+        def preview(*args: object) -> None:
+            if not table.exists(row):
+                return
+            movie = replace(
+                self.movie,
+                title=self.values["title"].get(),
+                original_title=self.values["original_title"].get(),
+                translated_title=self.values["translated_title"].get(),
+            )
+            values = [
+                shown_title(movie),
+                self.values["year"].get(),
+                self.values["director"].get(),
+                "☑" if self.checked.get() else "☐",
+                self.values["borrower"].get(),
+            ]
+            table.item(
+                row, values=(initial[0], *(v[:limit] if limit else v for v in values), *initial[6:])
+            )
+
+        watched: list[tk.Variable] = [
+            self.checked,
+            *(self.values[k] for k in (*titles, "year", "director", "borrower")),
+        ]
+        traces = [(v, v.trace_add("write", preview)) for v in watched]
+
+        def restore(event: tk.Event) -> None:
+            if event.widget is self.dialog:
+                for variable, token in traces:
+                    variable.trace_remove("write", token)
+                if (
+                    self.window.service.catalog is catalog
+                    and table.winfo_exists()
+                    and table.exists(row)
+                ):
+                    table.item(row, values=initial)
+
+        self.dialog.bind("<Destroy>", restore, add="+")
 
     def _read_default_picture(self) -> None:
         """Load the default picture, so that it can be stored or copied like a chosen one."""
@@ -992,9 +1052,13 @@ class MovieEditor:
     def read_form(self) -> Movie | None:
         """Return the edited movie, or None after showing what is wrong."""
         try:
+            values = {name: value.get() for name, value in self.values.items()}
+            for name, original in self.whole_originals.items():
+                if values[name] == str(int(original)):
+                    values[name] = str(original)
             replacement = movie_from_form(
                 self.movie,
-                {name: value.get() for name, value in self.values.items()},
+                values,
                 checked=self.checked.get(),
             )
             storage = self.read_storage()

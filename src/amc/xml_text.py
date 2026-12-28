@@ -57,4 +57,10 @@ class CleanXmlStream:
         self.encoding = stream.encoding
 
     def write(self, text: str) -> int:
-        return self._stream.write(clean_xml(text))
+        cleaned = clean_xml(text)
+        # Some legacy encodings silently conflate distinct characters, e.g.
+        # Shift JIS writes both a yen sign and a backslash as byte 0x5C.
+        if self.encoding.lower() in {"shift_jis", "big5", "gb2312"} and not cleaned.isascii():
+            if cleaned.encode(self.encoding).decode(self.encoding) != cleaned:
+                raise ValueError("Use UTF-8 to preserve all characters.")
+        return self._stream.write(cleaned)

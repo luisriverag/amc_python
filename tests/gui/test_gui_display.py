@@ -1393,7 +1393,7 @@ def test_import_preview_cancel_and_confirm(
 
     window._show_import_preview(incoming)
     dialog = _toplevels(real_root)[0]
-    widgets = dialog.winfo_children()[0].winfo_children()
+    widgets = list(_descendants(dialog))
     next(widget for widget in widgets if isinstance(widget, ttk.Combobox)).set(policy)
     assert any(
         isinstance(widget, ttk.Label) and widget.cget("text") == counts for widget in widgets

@@ -178,7 +178,12 @@ def read_file(path: Path) -> bytes:
 
 
 def select_query(
-    table: str, available: list[str], options: Mapping[str, str], *, postgres_schema: str = ""
+    table: str,
+    available: list[str],
+    options: Mapping[str, str],
+    *,
+    postgres_schema: str = "",
+    clauses: dict[str, str] | None = None,
 ) -> tuple[str, list[str | int], list[str], bool]:
     """Build the query from validated column names and fixed SQL fragments only."""
 
@@ -228,8 +233,11 @@ def select_query(
             conditions.append(key + (" IS NULL" if operation == "null" else " IS NOT NULL"))
         else:
             raise ValueError("Choose a listed SQLite comparison or order.")
+    where = (" AND " if match == "all" else " OR ").join(conditions)
+    if clauses is not None:
+        clauses.update({"FROM": target, "WHERE": where})
     if conditions:
-        query += " WHERE " + (" AND " if match == "all" else " OR ").join(conditions)
+        query += " WHERE " + where
     if order := options.get("sqlite_sort"):
         query += " ORDER BY " + column(order) + (" DESC" if direction == "desc" else " ASC")
     limit = options.get("sqlite_limit", "")

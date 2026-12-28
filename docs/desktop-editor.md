@@ -15,13 +15,34 @@ record and the counter shows its position in the current results.
   on macOS. A web address cannot open a folder. The URL and the media
   **File Path** remain independent. Choose **Save** to keep changes.
 
+## List and details
+
+In **Preferences**, focus the category list and type a letter to cycle
+through matching names. **Ctrl+Page Up** and **Ctrl+Page Down** change
+categories from inside a page.
+
+- Open **Movie list** to choose a toolbar icon theme. Turn on **List and
+  details side by side at startup** and reopen the app to place the list
+  to the left of the details. Drag the divider to adjust the split.
+  **Stretch List** hides the details and restores the split when toggled
+  again. Clear **Stretch the list in thumbnail view** to see details
+  alongside thumbnails.
+- Turn on **Refresh the row while editing** to preview title, year,
+  director, borrower and check mark changes in the list. Cancel restores
+  the saved row. Filtering and sorting wait until Save.
+- In **General**, showing ratings without decimals hides the fractional
+  part of both ratings in details and the editor. Editing other fields
+  preserves the original rating precision.
+
 ## Arrange custom fields
 
 Choose **Custom Fields → Arrange fields**. The editor previews the layout
 without replacing your inputs or changing the AMC field definitions.
 
 1. Drag a field to another position in the list or use **Move up** and
-   **Move down** (Alt+Up and Alt+Down).
+   **Move down** (Alt+Up and Alt+Down). With the field list focused,
+   Alt+Left and Alt+Right adjust width. Ctrl+Up and Ctrl+Down adjust
+   the height of multiline fields. Changes appear in the preview.
 2. Choose one to four columns. The grid reduces the number when space
    is tight. **Start new row** starts a line. **Full width** reserves it
    for just that field.

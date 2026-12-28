@@ -415,7 +415,7 @@ def apply_layout(self: CatalogWindow) -> None:
     mode = self.layout.get()
     if self.last_pane_layout != mode:
         self.last_pane_layout = mode
-        self.stretched.set(False)
+        self.stretched.set(mode == "Thumbnails" and self._preferences.options.expand_thumbnails)
         if not self.undocked.get():
             self.picture_visible.set(mode in {"Details", "Poster"})
     if mode == "Thumbnails":
@@ -432,7 +432,7 @@ def apply_layout(self: CatalogWindow) -> None:
     self.html_view.pack_forget()
     details_visible = str(self.details_frame) in self.catalog_panes.panes()
     docked = self.picture_visible.get() and not self.undocked.get()
-    show_details = mode in {"Details", "HTML"}
+    show_details = mode in {"Details", "HTML", "Thumbnails"}
     hidden = self.stretched.get() or not (docked or show_details)
     if hidden:
         if details_visible:
@@ -449,7 +449,7 @@ def apply_layout(self: CatalogWindow) -> None:
             )
         if mode == "HTML":
             self.html_view.pack(fill="both", expand=True)
-        elif mode == "Details":
+        elif mode in {"Details", "Thumbnails"}:
             self.details_tabs.pack(side="left", fill="both", expand=True)
     self._keep_results_visible()
     self.show_selected()
@@ -464,6 +464,12 @@ def _view_filter_changed(self: CatalogWindow) -> None:
     self._save_preferences()
 
 
+def pane_extent(self: CatalogWindow) -> int:
+    """Use the active split axis even if a different startup layout was just saved."""
+    panes = self.catalog_panes
+    return panes.winfo_width() if str(panes["orient"]) == "horizontal" else panes.winfo_height()
+
+
 def _keep_results_visible(self: CatalogWindow, _event=None) -> None:
     """Reserve room for headings, a movie row and scrolling at large text sizes."""
     panes = self.catalog_panes
@@ -473,6 +479,10 @@ def _keep_results_visible(self: CatalogWindow, _event=None) -> None:
         panes.winfo_height() * 2 // 3,
         self._grid_font.metrics("linespace") * 3 + self._table_widgets[2].winfo_reqheight(),
     )
+    if str(panes["orient"]) == "horizontal":
+        minimum = min(panes.winfo_width() // 3, self._grid_font.measure("0" * 20))
+        if panes.sashpos(0) > panes.winfo_width() - minimum:
+            panes.sashpos(0, panes.winfo_width() - minimum)
     if panes.sashpos(0) < minimum:
         panes.sashpos(0, minimum)
 
@@ -482,9 +492,7 @@ def _resize_catalog_list(self: CatalogWindow, direction: int) -> None:
         return
     step = round(self.winfo_fpixels("0.5i"))
     position = self.catalog_panes.sashpos(0) + direction * step
-    self.catalog_panes.sashpos(
-        0, max(step, min(position, self.catalog_panes.winfo_height() - step))
-    )
+    self.catalog_panes.sashpos(0, max(step, min(position, pane_extent(self) - step)))
     self._keep_results_visible()
 
 

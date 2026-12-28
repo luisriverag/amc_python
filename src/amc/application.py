@@ -147,6 +147,7 @@ class CatalogService:
         # New pictures that are stored or copied follow this job. None keeps them as they are.
         self.picture_job: PictureJob | None = None
         self.extra_picture_job: PictureJob | None = None
+        self.loan_listener: Callable[[Catalog, Catalog], None] | None = None
         # Folders outside the catalog folder that the web server may read pictures from.
         self.picture_folders: tuple[Path, ...] = ()
 
@@ -801,15 +802,26 @@ class CatalogService:
         self._persist(update)
 
     def change_number(
-        self, number: int, new_number: int, *, swap: bool = False, shift: bool = False
+        self,
+        number: int,
+        new_number: int,
+        *,
+        swap: bool = False,
+        shift: bool = False,
+        displace_to: int | None = None,
     ) -> None:
-        """Move, swap or shift a contiguous run of occupied numbers as one edit."""
-        if shift and swap:
+        """Resolve a number collision and persist all affected movies as one edit."""
+        if sum((shift, swap, displace_to is not None)) > 1:
             raise ValueError("Choose either swap or shift.")
         self.catalog.get(number)
         numbers = {number: new_number}
         occupied = {movie.number for movie in self.catalog if movie.number != number}
-        if shift:
+        if displace_to is not None:
+            self.catalog.get(new_number)
+            if new_number == number or displace_to in occupied:
+                raise ValueError("Two movies would have the same number. Nothing was changed.")
+            numbers[new_number] = displace_to
+        elif shift:
             target = new_number
             while target in occupied:
                 numbers[target] = target + 1
@@ -1856,6 +1868,7 @@ class CatalogService:
         native_encoding: str = "cp1252",
         native_limits: NativeWriteLimits | None = None,
         xml_encoding: str = "utf-8",
+        xml_properties: CatalogProperties | None = None,
         csv_amc_compatible: bool = False,
         csv_layout: CsvLayout | None = None,
         sql_layout: SqlLayout | None = None,
@@ -1877,6 +1890,12 @@ class CatalogService:
         if format == "amc":
             protect(Path(destination))
         export_catalog = self._scoped_export_catalog(movies, sort_by, sort_reverse)
+        if xml_properties is not None:
+            if format != "xml":
+                raise ValueError("XML properties require XML export")
+            # Leave both the live catalog and its undo history untouched.
+            export_catalog = export_catalog.subset(export_catalog)
+            export_catalog.set_properties(xml_properties)
         if pictures is not None:
             if pictures.action == "store" and format not in {"json", "amc"}:
                 raise ValueError("Only JSON and AMC exports can store pictures.")
@@ -2050,6 +2069,8 @@ class CatalogService:
         self._undo.append(previous)
         del self._undo[: -self.history_limit]
         self._redo.clear()
+        if self.loan_listener is not None:
+            self.loan_listener(previous, persisted)
         return result
 
     @staticmethod

@@ -34,6 +34,12 @@ Enable **Auto size columns** to fit the headings and current values after
 each reload or match change. Turn it off to restore the starting widths.
 The next review remembers the setting from your last import.
 
+For CSV and database rows, choose a source heading and destination above
+the table. **Assign field** rereads the data with that mapping. Check the
+rows again before importing. **Columns** opens the full mapping editor.
+
+**Allow duplicates** keeps both movies and renumbers incoming conflicts.
+Clear it to skip matches. Update policies disable this switch.
 Right-click the table for **Skip incoming duplicates** or **Keep both
 (renumber incoming)**. The latter keeps unique movie numbers. Use **Matching
 movies** for replacement or selective updates. **Help** or F1 explains the review.
@@ -41,7 +47,8 @@ movies** for replacement or selective updates. **Help** or F1 explains the revie
 ## Inspect a database query
 
 In **File → Import Database**, choose the source, table, columns and filters.
-**Preview SQL** shows a read-only query with placeholders for filter values
+The live **FROM** and **WHERE** boxes show the table and filters as you edit.
+They are read-only. **Preview SQL** shows a read-only query with placeholders for filter values
 and limits. PostgreSQL uses a source alias and a placeholder schema in this
 preview. **Clear filters** resets the conditions, sort and limit while keeping
 your columns. Ctrl+Enter runs the query. F5 reloads the table definitions.
@@ -56,15 +63,17 @@ Reload shows that same list. **Import** in the list inspects only the selection.
 Cancel returns to the choices. **Import** in the main dialog still imports all
 matches directly.
 
-To use artwork as Extras, choose a picture mode and enable **Use matching
+To use artwork as Extras, enable **Use matching
 pictures as Extras instead of covers**. Under **Extra pictures**, Automatic
-uses the current picture mode. A different mode overrides it for Extras.
+uses the current picture mode. You can choose a separate mode even when covers are off.
 The dialog remembers the two choices independently.
 
 ## Catalog properties
 
 In **File → Catalog Properties**, Ctrl+Enter in the Email or Website field
 opens the corresponding contact link. **Export saved XML** writes the saved
-catalog to a separate file. Save property edits first to include them.
-The dialog remembers the encoding after a successful export. This does
-not change the original catalog's format.
+catalog to a separate file. **Export draft XML** includes the current
+property edits in that copy while leaving the catalog untouched. **Save**
+applies the edits and remembers the chosen XML encoding for separate copies.
+Successful XML exports also remember the encoding. The original catalog
+retains its format.

@@ -6,14 +6,24 @@ Turn off **Detailed list** to show file names only. Press Down to move to
 the list and Enter to choose a script. Click a column heading to sort, then click again to reverse the order. The
 manager remembers the list mode until it closes. **Edit Script** opens the
 selected file directly. Ctrl+Tab switches between the list and the editor.
-Save changes first to avoid the discard prompt. Opening a script checks its syntax.
+Returning to the same draft keeps your edits. Opening another file asks before discarding them. Opening a script checks its syntax.
 At large system font sizes, the **Scripts** menu groups editing, field locks,
 defaults and update commands to keep preview actions in reach.
 
 In **Edit Script…**, **Copy script** copies the entire source, including its
 properties, to the system clipboard. Check the source for private values
 before sharing it. **Paste script** asks before replacing the editor contents.
-Undo or cancel to keep your old source. Save explicitly before debugging.
+Undo or cancel to keep your old source. F4, F8 and F9 can run an unsaved
+draft. The editor keeps the source in memory and shows a short preview when
+the run finishes. Saving preferences for script options and applying changes
+are disabled for drafts. Save the script and run it again to review and
+apply the proposed changes.
+
+**Movie → Get Information from Script** opens a separate lookup mode.
+**Preferences → Network and scripts** can automatically preview the last
+script for the selected movies on lookup. Opening the regular manager
+always waits for a manual preview. Each mode remembers its own **Show
+results** and **Allow clearing fields** settings.
 
 ## Edit option values
 
@@ -25,15 +35,15 @@ first remaining value. Choose **OK**, then save the script properties.
 
 ## Follow an execution
 
-Start with one movie. Turn on **Protect non-empty fields from clearing**
+Start with one movie. Clear **Allow clearing fields**
 to exclude proposed changes from a populated value to empty text. Changing
 this setting clears an existing preview. Clear **Show results** to see a
 summary instead of full change text. The checkboxes and Apply remain available.
 Failures and file exports always show the complete results.
 
-In the saved script editor, F5 marks a line with a red dot. F9 starts a preview,
+In the script editor, F5 marks a line with a red dot. F9 starts a preview,
 F4 runs to the cursor and F8 starts at the first statement. Ctrl+S saves a user
-script in place before running it. F1 lists the keys. Right-click a paused
+script in place. Ctrl+F5 adds the name at the cursor to your watches. F1 lists the keys. Right-click a paused
 statement to evaluate a name, add a watch, step or change breakpoints.
 Right-click the watch list to remove or clear entries.
 
@@ -53,7 +63,7 @@ movie number, script or shared unit, source line and statement.
 | Add watch | Ctrl+F5 | Watch a variable at subsequent stops. |
 | Stop | Ctrl+F2 or Esc | Discard the batch preview. |
 
-The source pane shows the saved main script. Stepping into a shared unit
+The source pane shows the main script as it was when preview started. Stepping into a shared unit
 shows its location in the heading. Breakpoints and cursor targets apply to
 the main script only. Blank lines and comments have no statement to stop on.
 Use **Clear breakpoints** to remove all stops set with F5.
@@ -64,8 +74,8 @@ functions or property access. A dash means no readable value is available.
 Names suggesting credentials are rejected. Keep the display private because
 regular variables can also contain sensitive values. Use **Remove** or Delete
 on selected watches, or **Clear list** to remove them all. The debugger holds
-up to 24 watches per preview. Each script can have 24 breakpoint line numbers
-until the manager closes. Check them again after inserting or removing lines.
+up to 24 watch names and 24 breakpoint line numbers per script until the
+manager closes. The debugger reads fresh values at every stop. Check them again after inserting or removing lines.
 
 At completion, review the proposed changes in the manager. **Apply** saves
 the checked changes. Network requests already approved and sent cannot be

@@ -195,6 +195,40 @@ def open_crop_dialog(
     make_modal(dialog, focus=cancel_button)
 
 
+def _volume_label(file: Path) -> str | None:
+    """Return a known volume name, an empty label, or None when unavailable."""
+    import sys
+
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            buffer = ctypes.create_unicode_buffer(261)
+            if ctypes.windll.kernel32.GetVolumeInformationW(
+                file.resolve().anchor, buffer, len(buffer), None, None, None, None, 0
+            ):
+                return buffer.value
+        elif sys.platform == "darwin":
+            path = file.resolve()
+            if path.is_relative_to("/Volumes") and len(path.parts) > 3:
+                return path.parts[2]
+        elif sys.platform.startswith("linux"):
+            import re
+
+            device = file.stat().st_dev
+            for label in Path("/dev/disk/by-label").iterdir():
+                if label.stat().st_rdev == device:
+                    decoded = re.sub(
+                        rb"\\x([0-9a-fA-F]{2})",
+                        lambda m: bytes([int(m[1], 16)]),
+                        label.name.encode(),
+                    )
+                    return decoded.decode()
+    except (OSError, UnicodeError):
+        return None
+    return None
+
+
 def _review_media(window: CatalogWindow, movie: Movie, files: list[Path]) -> bool:
     """Preview a single update for all the dropped parts of a movie."""
     infos = [inspect_media(file) for file in files]
@@ -224,6 +258,9 @@ def _review_media(window: CatalogWindow, movie: Movie, files: list[Path]) -> boo
     from .field_options import convert_value
 
     options = prefs.options
+    volume = _volume_label(files[0]) if options.drop_volume_label else None
+    if volume is not None:
+        changes["media_label"] = volume
     if not options.drop_languages:
         del changes["languages"]
     if not options.drop_subtitles:
@@ -243,6 +280,7 @@ def _review_media(window: CatalogWindow, movie: Movie, files: list[Path]) -> boo
         "languages": changes.get("languages"),
         "subtitles": changes.get("subtitles"),
         "sizestr": "+".join(str(i.size) for i in infos),
+        "volumelabel": volume,
     }
     for field in editable_custom_fields(movie, metadata):
         raw = properties.get(field.options.media_info.casefold())

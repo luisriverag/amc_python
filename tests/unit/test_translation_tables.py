@@ -20,7 +20,7 @@ ENGLISH |= {"cli_sync.py", "mcp_server.py"}
 # Messages of the other modules that windows and pages still show in English. Most are about
 # damaged files, about the source of a script, or cannot be reached from a window or a page.
 # Make this number smaller when you translate more. Never make it larger.
-STILL_ENGLISH = 386
+STILL_ENGLISH = 383
 # Fixed texts in the modules of the windows that nobody reads as a sentence.
 NAMES = re.compile(
     r"Catalog\.Treeview|Treeview\.Heading|Mac Roman|Ant Movie Catalog|Kodi NFO|AMC .*"

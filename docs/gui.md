@@ -81,6 +81,8 @@ catalog. Search and text controls keep their own editing keys.
   new movie numbers. Undo reverses each change separately. Paste before
   closing the window. Copying movies does not transfer catalog-level field
   definitions, file contents of linked posters or loan history.
+  See [reviewed field paste and Windows exchange](desktop-workspace.md#save-paste-and-renumber)
+  for matching custom fields, appending Extras and sharing one record with AMC.
 - With **Group by** active, choose a movie and **Edit → Select Whole Group** to
   select all movies of its group.
 - **Edit Selected Movies** replaces one shared field on the selected rows.
@@ -454,8 +456,8 @@ all pages at once. If a value is wrong, its page opens and nothing is saved.
   used, or a fixed folder, for each kind of window or for all. If a folder is gone, the
   system chooses one.
 - **Shortcuts**: see below.
-- **Network and scripts**: the proxy, and whether the Script Manager starts by
-  previewing the last script. Requests to websites still ask first, and nothing is applied
+- **Network and scripts**: the proxy and whether **Get Information from Script**
+  previews the last lookup automatically. Opening Script Manager waits for your choice. Requests to websites still ask first, and nothing is applied
   until you choose it.
 
 ### Choose the displayed title
@@ -689,8 +691,11 @@ file. Edit the first four in a writable AMC or JSON catalog.
 Changes can be undone and carry through native AMC and XML export.
 
 **Movie → Change Number** gives the selected movie another number. If a movie
-already has it, swap the two numbers or shift the occupied sequence to the
-next free number. Undo restores the original numbers in one step. See
+already has it, swap the two numbers, give the other movie a free number
+of your choice or shift the occupied sequence to the next gap. Check the
+preview before choosing **OK**. Long shifts show the first few moves and the
+last one. New movies need a free number. Undo restores the original numbers
+in one step. See
 [numbering options](desktop-workspace.md#save-paste-and-renumber).
 
 **File → Default Values** sets what new movies and Extras start with, including a

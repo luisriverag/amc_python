@@ -1,6 +1,49 @@
 """Spanish and French sentences of the desktop windows."""
 
 DESKTOP_TEXTS = {
+    "Copy for AMC 4.2": ("Copiar para AMC 4.2", "Copier pour AMC 4.2"),
+    "Paste from AMC 4.2": ("Pegar desde AMC 4.2", "Coller depuis AMC 4.2"),
+    "Paste from AMC 4.2...": ("Pegar desde AMC 4.2...", "Coller depuis AMC 4.2..."),
+    "Movie copied.": ("Película copiada.", "Film copié."),
+    "AMC movie clipboard unavailable.": (
+        "Portapapeles de películas de AMC no disponible.",
+        "Presse-papiers de films AMC indisponible.",
+    ),
+    "Select matching fields": (
+        "Seleccionar campos coincidentes",
+        "Sélectionner les champs correspondants",
+    ),
+    "Clear selection": ("Borrar selección", "Effacer la sélection"),
+    "Assign field": ("Asignar campo", "Affecter le champ"),
+    "Allow duplicates": ("Permitir duplicados", "Autoriser les doublons"),
+    "List and details side by side at startup": (
+        "Abrir la lista junto a los detalles",
+        "Afficher la liste à côté des détails au démarrage",
+    ),
+    "Show ratings without decimals in details and the editor": (
+        "Mostrar puntuaciones sin decimales en detalles y en el editor",
+        "Afficher les notes sans décimales dans les détails et l’éditeur",
+    ),
+    "Refresh the row while editing": (
+        "Actualizar la fila al editar",
+        "Actualiser la ligne pendant la saisie",
+    ),
+    "Stretch the list in thumbnail view": (
+        "Ampliar la lista al mostrar miniaturas",
+        "Agrandir la liste en vue miniatures",
+    ),
+    "Append new loans and returns to a file": (
+        "Añadir préstamos y devoluciones a un archivo",
+        "Ajouter les prêts et retours à un fichier",
+    ),
+    "The log includes borrower names. Undo does not erase the file.": (
+        "El registro incluye los nombres de los prestatarios. Deshacer no borra el archivo.",
+        "Le journal contient les noms des emprunteurs. Annuler ne supprime pas le fichier.",
+    ),
+    "The catalog was saved but the loan log could not be updated.": (
+        "El catálogo se guardó pero no se pudo actualizar el registro de préstamos.",
+        "Le catalogue a été enregistré mais le journal des prêts reste inchangé.",
+    ),
     "Remember the last export filename": (
         "Recordar el nombre del último archivo exportado",
         "Mémoriser le nom du dernier fichier exporté",
@@ -332,6 +375,16 @@ DESKTOP_TEXTS = {
     ),
     "Show legend": ("Mostrar leyenda", "Afficher la légende"),
     "Show labels": ("Mostrar etiquetas", "Afficher les étiquettes"),
+    "Chart dimensions exceed the Windows metafile limit.": (
+        "El gráfico supera el tamaño máximo del metarchivo de Windows.",
+        "Le graphique dépasse la taille maximale du métafichier Windows.",
+    ),
+    "Use UTF-8 to preserve all characters.": (
+        "Usa UTF-8 para conservar todos los caracteres.",
+        "Utilisez UTF-8 pour conserver tous les caractères.",
+    ),
+    "Export draft XML...": ("Exportar borrador XML...", "Exporter le brouillon XML..."),
+    "Copy WMF": ("Copiar WMF", "Copier WMF"),
     "Copy SVG": ("Copiar SVG", "Copier le SVG"),
     "Pie chart": ("Gráfico circular", "Diagramme circulaire"),
     "Full page": ("Página completa", "Page entière"),
@@ -346,4 +399,19 @@ DESKTOP_TEXTS = {
         "Edite cada plantilla en su pestaña. La vista previa muestra la selección o la primera película. Exportar selección guarda solo la pestaña actual.",
         "Modifiez chaque modèle dans son onglet. L’aperçu affiche la sélection ou le premier film. Exporter la sélection enregistre uniquement l’onglet actif.",
     ),
+    "Ctrl+F5": ("Ctrl+F5", "Ctrl+F5"),
+    "Give the other movie a free number": (
+        "Asignar un número libre a la otra película",
+        "Attribuer un numéro libre à l’autre film",
+    ),
+    "Preview a draft without saving. Save and run again to apply changes.": (
+        "Vista previa del borrador sin guardar. Guarda y vuelve a ejecutar para aplicar los cambios.",
+        "Affichez un aperçu du brouillon sans enregistrer. Enregistrez puis relancez pour appliquer les modifications.",
+    ),
+    "Unsaved preview": ("Vista previa sin guardar", "Aperçu sans enregistrement"),
+    "Preview the last script when looking up movie information": (
+        "Vista previa del último script al buscar datos de películas",
+        "Afficher un aperçu du dernier script lors de la recherche d’informations sur un film",
+    ),
+    "Allow clearing fields": ("Permitir borrar campos", "Autoriser l’effacement des champs"),
 }

@@ -1,6 +1,18 @@
 """Spanish and French versions of the messages that people meet most."""
 
 ERROR_TEXTS = {
+    "Too many clipboard fields": (
+        "Demasiados campos en el portapapeles",
+        "Trop de champs dans le presse-papiers",
+    ),
+    "Duplicate clipboard field": (
+        "Campo duplicado en el portapapeles",
+        "Champ en double dans le presse-papiers",
+    ),
+    "Clipboard record too large": (
+        "El registro del portapapeles es demasiado grande",
+        "Enregistrement du presse-papiers trop volumineux",
+    ),
     # Files and folders of the computer.
     "The file or folder does not exist.": (
         "El archivo o la carpeta no existe.",
@@ -497,6 +509,22 @@ ERROR_TEXTS = {
         "son chemin.",
     ),
     # Loans.
+    "catalog borrower names must be strings": (
+        "Los nombres de los prestatarios deben ser texto.",
+        "Les noms des emprunteurs doivent être du texte.",
+    ),
+    "catalog borrower names must not be empty": (
+        "Los nombres de los prestatarios no pueden estar vacíos.",
+        "Les noms des emprunteurs ne peuvent pas être vides.",
+    ),
+    "catalog borrowers must be an array": (
+        "Los prestatarios deben formar una lista.",
+        "Les emprunteurs doivent former une liste.",
+    ),
+    "catalog loan history must be an array": (
+        "El historial de préstamos debe formar una lista.",
+        "L’historique des prêts doit former une liste.",
+    ),
     "borrower must not be empty": (
         "Escribe el nombre del prestatario",
         "Saisissez le nom de l’emprunteur",

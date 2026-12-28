@@ -9,7 +9,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
 
-from .gui_common import _SERVICE_ERRORS, BUNDLED_SCRIPTS, make_modal
+from .gui_common import _SERVICE_ERRORS, BUNDLED_SCRIPTS, make_modal, show_context_help
 from .gui_folders import pick
 from .gui_layout import _wrap_toolbar
 from .gui_preferences import proxy_ready
@@ -33,6 +33,7 @@ from .script_properties import (
 from .script_questions import ScriptMovieSkipped
 from .script_runtime import (
     ScriptCancelled,
+    ScriptDraft,
     ScriptSession,
     preview_catalog_script,
     save_catalog_script,
@@ -47,6 +48,7 @@ from .scripts import (
     inspect_script,
     load_script_configuration,
     save_script_configuration,
+    script_metadata,
     sensitive_parameter,
 )
 from .texts import local_error
@@ -66,14 +68,15 @@ _SCOPES = {
 }
 
 
-def run_catalog_script(self: CatalogWindow) -> None:
-    ScriptManager(self)
+def run_catalog_script(self: CatalogWindow, *, lookup: bool = False) -> None:
+    ScriptManager(self, lookup=lookup)
 
 
 class ScriptManager:
     """Choose a script and the movies for it, preview the changes and apply them."""
 
-    def __init__(self, window: CatalogWindow) -> None:
+    def __init__(self, window: CatalogWindow, *, lookup: bool = False) -> None:
+        self.lookup = lookup
         self.window = window
         self.movies = window.selected_movies()
         self.paths: list[Path] = []
@@ -94,9 +97,16 @@ class ScriptManager:
         self.approved_hosts: tuple[str, ...] = ()
 
         self.dialog = tk.Toplevel(self.window.winfo_toplevel())
-        self.protect_fields = tk.BooleanVar(self.dialog)
+        options = window._preferences.options
+        self.allow_clear = tk.BooleanVar(
+            self.dialog, options.lookup_allow_clear if lookup else options.script_allow_clear
+        )
+        self.watches: dict[Path, list[str]] = {}
+        self.draft: ScriptDraft | None = None
         self.detailed = tk.BooleanVar(self.dialog, True)
-        self.show_results = tk.BooleanVar(self.dialog, True)
+        self.show_results = tk.BooleanVar(
+            self.dialog, options.lookup_show_results if lookup else options.script_show_results
+        )
         self.breakpoints: dict[Path, set[int]] = {}
         self.debug_cursor = 0
         self.debug_run = False
@@ -117,6 +127,12 @@ class ScriptManager:
             chooser, text=self.say("List") + "…", command=lambda: ScriptBrowser(self)
         )
         self.list_button.grid(row=0, column=3, padx=(6, 0))
+        ttk.Button(
+            chooser,
+            text=self.say("Help"),
+            width=-1,
+            command=lambda: show_context_help(self.dialog, _TITLE),
+        ).grid(row=0, column=4, padx=(6, 0))
         self._build_scope()
         self.sources = ttk.Frame(self.dialog)
         self.sources.grid(row=2, column=0, sticky="ew", padx=12, pady=4)
@@ -261,9 +277,9 @@ class ScriptManager:
         self.arrange_sources = _wrap_toolbar(self.sources, sources)
         self.protect_button = ttk.Checkbutton(
             self.recording,
-            text=self.say("Protect non-empty fields from clearing"),
-            variable=self.protect_fields,
-            command=self.clear_preview,
+            text=self.say("Allow clearing fields"),
+            variable=self.allow_clear,
+            command=self.change_clear,
         )
         self.arrange_recording = _wrap_toolbar(
             self.recording,
@@ -274,7 +290,7 @@ class ScriptManager:
                     self.recording,
                     text=self.say("Show results"),
                     variable=self.show_results,
-                    command=self.toggle_results,
+                    command=self.change_results,
                 ),
                 ttk.Button(
                     self.recording,
@@ -340,20 +356,33 @@ class ScriptManager:
             "<Control-Tab>", lambda _: self.edit_script() if not self.preview_running else None
         )
 
+    def change_results(self) -> None:
+        key = "lookup_show_results" if self.lookup else "script_show_results"
+        self.window._set_options(**{key: self.show_results.get()})
+        self.toggle_results()
+
+    def change_clear(self) -> None:
+        key = "lookup_allow_clear" if self.lookup else "script_allow_clear"
+        self.window._set_options(**{key: self.allow_clear.get()})
+        self.clear_preview()
+
     def toggle_results(self) -> None:
         if self.result_details:
             self.show(self.result_details if self.show_results.get() else self.result_summary)
 
-    def run_saved(self, *, cursor: int = 0, step: bool = False) -> None:
+    def run_saved(
+        self, *, cursor: int = 0, step: bool = False, draft: ScriptDraft | None = None
+    ) -> None:
         if self.preview_running:
             return
+        self.draft = draft
+        path = draft.path if draft else self.selected_path()
         self.debug_cursor = cursor
         self.debug_run = not step
         try:
-            self.preview_script(
-                debug=bool(step or cursor or self.breakpoints.get(self.selected_path() or Path()))
-            )
+            self.preview_script(debug=bool(step or cursor or self.breakpoints.get(path or Path())))
         finally:
+            self.draft = None
             self.debug_cursor = 0
             self.debug_run = False
 
@@ -373,10 +402,18 @@ class ScriptManager:
         self.arrange_sources()
         self.arrange_recording()
         last = Path(self.window._preferences.options.last_script)
-        if self.window._preferences.options.run_last_script and last in self.paths:
+        if self.lookup and self.window._preferences.options.run_last_script and last in self.paths:
             self.list_scripts([last], self.window._preferences.script_language)
-            if self.scope() == "selected":
-                self.dialog.after_idle(self.preview_script)
+
+            def preview_last() -> None:
+                if (
+                    self.selected_path() == last
+                    and self.scope() == "selected"
+                    and not self.approved_hosts
+                ):
+                    self.preview_script()
+
+            self.dialog.after_idle(preview_last)
 
     def finish_update(self) -> None:
         """Take back an update that was interrupted, so the old files work again."""
@@ -956,7 +993,7 @@ class ScriptManager:
 
     def preview_script(self, *, debug: bool = False) -> None:
         self.clear_preview()
-        path = self.selected_path()
+        path = self.draft.path if self.draft else self.selected_path()
         if path is None:
             return
         self.show_scope()
@@ -964,7 +1001,9 @@ class ScriptManager:
             self.show(local(self.window, "There are no movies for this choice."))
             return
         try:
-            info = self.script_info(path)
+            info = (
+                script_metadata(self.draft.payload, path) if self.draft else self.script_info(path)
+            )
             if (
                 self.approved_hosts
                 and not self.response_file
@@ -987,12 +1026,12 @@ class ScriptManager:
                     self.show(local(self.window, "Clear the recording before using live HTTPS."))
                 return
             settings = self.settings_path(path)
-            if self.remember_options.get() and settings.is_file():
+            if self.draft is None and self.remember_options.get() and settings.is_file():
                 info = load_script_configuration(info, settings)
             options = self.ask_options(info)
             if options is None:
                 return
-            if self.remember_options.get() and options:
+            if self.draft is None and self.remember_options.get() and options:
                 save_script_configuration(
                     replace(configure_script(info, options=options), parameters=()), settings
                 )
@@ -1010,8 +1049,9 @@ class ScriptManager:
         except _SERVICE_ERRORS as error:
             self.show(local_error(self.window, error))
             return
-        self.window._set_options(last_script=str(path))
-        remember_script(self.window, path)
+        if self.draft is None:
+            self.window._set_options(last_script=str(path))
+            remember_script(self.window, path)
         self.set_running(True)
         try:
             self.preview_batch(path, options, parameters, debug=debug)
@@ -1037,6 +1077,7 @@ class ScriptManager:
             iteration=index,
             iteration_count=len(self.movies),
             session=session,
+            draft=self.draft,
             catalog_name=catalog_path.name if catalog_path else "",
             file_inputs=file_inputs,
             file_outputs=self.output_names,
@@ -1104,7 +1145,7 @@ class ScriptManager:
                 preview: ScriptMergePreview | None = self.preview_movie(
                     path, index - 1, script_session, file_inputs, options, parameters
                 )
-                if preview and self.protect_fields.get():
+                if preview and not self.allow_clear.get():
                     preview = protect_fields(movie, preview, self.window.service.catalog.metadata)
             except ScriptCancelled:
                 self.clear_preview()

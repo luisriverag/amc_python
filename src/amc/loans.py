@@ -161,8 +161,12 @@ def legacy_history_tsv(catalog: Catalog, *, catalog_name: str) -> str:
     if not isinstance(catalog_name, str):
         raise TypeError("catalog name must be a string")
     _validate_legacy_cell(catalog_name, "catalog name")
+    return _history_rows(history(catalog), catalog_name)
+
+
+def _history_rows(events: list[LoanEvent], catalog_name: str) -> str:
     rows = [LEGACY_HEADER]
-    for event in history(catalog):
+    for event in events:
         timestamp = datetime.fromisoformat(event.timestamp).astimezone()
         values = (
             timestamp.strftime("%Y/%m/%d %H:%M:%S"),
@@ -177,6 +181,40 @@ def legacy_history_tsv(catalog: Catalog, *, catalog_name: str) -> str:
             _validate_legacy_cell(value, "loan history value")
         rows.append("\t".join(values))
     return "\r\n".join(rows) + "\r\n"
+
+
+def append_legacy_history(before: Catalog, after: Catalog, path: Path, source: Path) -> None:
+    """Append only committed loan events, without modifying an unrelated existing file."""
+    previous = before.metadata.get(METADATA_KEY, [])
+    current = after.metadata.get(METADATA_KEY, [])
+    if (
+        not isinstance(previous, list)
+        or not isinstance(current, list)
+        or len(current) <= len(previous)
+        or current[: len(previous)] != previous
+    ):
+        return
+    if (
+        not path.is_absolute()
+        or path.resolve() == source.resolve()
+        or path.is_symlink()
+        or (path.exists() and not path.is_file())
+    ):
+        raise ValueError("Choose a separate file for the export.")
+    _validate_legacy_cell(source.name, "catalog name")
+    header, rows = _history_rows(history(after)[len(previous) :], source.name).split("\r\n", 1)
+    with path.open("a+b") as output:
+        length = output.tell()
+        if length:
+            output.seek(0)
+            if output.readline(256).rstrip(b"\r\n") != header.encode():
+                raise ValueError("Choose a separate file for the export.")
+            output.seek(-1, os.SEEK_END)
+            if output.read(1) != b"\n":
+                raise ValueError("Choose a separate file for the export.")
+        else:
+            rows = header + "\r\n" + rows
+        output.write(rows.encode("utf-8"))
 
 
 def export_legacy_history(catalog: Catalog, destination: str | Path, *, catalog_name: str) -> None:

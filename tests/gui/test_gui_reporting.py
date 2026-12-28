@@ -87,3 +87,19 @@ def test_dialog_topics_and_existing_f1(real_root):  # noqa:F811
             dialog.event_generate("<F1>")
             assert show.call_args.args[1] == hint
         dialog.destroy()
+
+
+def test_help_buttons_do_not_depend_on_keyboard_focus(real_root, tmp_path):  # noqa:F811
+    window = _open_window(real_root, tmp_path)
+    for open_dialog, topic in (
+        (window.print_preview, "Print Preview"),
+        (window.edit_html_template, "HTML Template Editor"),
+        (window.show_about, "About AMC Python"),
+    ):
+        open_dialog()
+        dialog = _toplevels(real_root)[0]
+        # Keyboard events can be lost when Windows hasn't given the dialog focus.
+        with patch.object(dialog, "event_generate"), patch("tkinter.messagebox.showinfo") as show:
+            _buttons(dialog)["Help"].invoke()
+            show.assert_called_once_with("Help · " + topic, _TOPICS[topic], parent=dialog)
+        dialog.destroy()

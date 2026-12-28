@@ -27,7 +27,7 @@ from .csv_format import (
 )
 from .csv_sources import CsvGuess
 from .export_settings import find_setting, make_setting, matching_map, with_setting
-from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
+from .gui_common import _SERVICE_ERRORS, make_modal, show_context_help, translate_choices
 from .gui_saved_choices import ColumnMapBar, remember_map, saved_map_name
 from .import_pictures import IMPORT_PICTURES, ImportPictures
 from .import_plan import (
@@ -777,7 +777,7 @@ class ImportReview:
             actions,
             text=local(self.window, "Help"),
             width=-4,
-            command=lambda: self.dialog.event_generate("<F1>"),
+            command=lambda: show_context_help(self.dialog, "Review catalog import"),
         ).pack(side="right", padx=4)
         if not self.query and (self.reload or self.reread):
             self.dialog.bind("<F5>", lambda _: self.read_again())

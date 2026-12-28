@@ -133,3 +133,25 @@ def test_empty_target_windows_rename(tmp_path, monkeypatch, outcome):
         assert not (target / "sample.ifs").exists()
         if outcome == "concurrent":
             assert (target / "new.ifs").read_text() == "keep"
+
+
+def test_temporary_script_directory_alias(tmp_path, monkeypatch):
+    """The temp directory can use a short path while resolved files use long names."""
+    from tempfile import TemporaryDirectory
+
+    from amc.web import CatalogWebState
+
+    def aliased_temp(**kwargs):
+        directory = TemporaryDirectory(dir=tmp_path, **kwargs)
+        original = Path(directory.name)
+        directory.name = str(original / ".." / original.name)
+        return directory
+
+    monkeypatch.setattr("amc.web_script_bundle.TemporaryDirectory", aliased_temp)
+    defaults = tmp_path / "defaults"
+    defaults.mkdir()
+    (defaults / "Subject.ifs").write_text("sample")
+    state = CatalogWebState(
+        tmp_path / "movies.json", scripts_dir=tmp_path / "Scripts", script_defaults=defaults
+    )
+    assert list(state.scripts()) == ["Subject.ifs"]

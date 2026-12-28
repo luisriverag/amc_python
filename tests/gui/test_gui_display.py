@@ -85,6 +85,25 @@ def _buttons(widget: tk.Misc) -> dict[str, ttk.Button]:
     }
 
 
+def _press_key(root: tk.Tk, widget: tk.Misc, key: str) -> None:
+    """Let Windows finish activating the modal before delivering a single key."""
+    root.update()
+    assert widget.winfo_viewable()
+    # A pending activation can move focus back to the owner even after
+    # focus_force returns. Retry only focus acquisition, never the command.
+    for _ in range(50):
+        widget.focus_force()
+        root.update()
+        if root.focus_get() is widget:
+            break
+        ready = tk.BooleanVar(root)
+        root.after(20, ready.set, True)
+        root.wait_variable(ready)
+    assert root.focus_get() is widget
+    widget.event_generate(key, when="tail")
+    root.update()
+
+
 @pytest.mark.parametrize("scale", [1.25, 1.5])
 def test_toolbar_controls_fit_a_narrow_scaled_window(
     real_root: tk.Tk, tmp_path: Path, scale: float
@@ -3815,10 +3834,11 @@ begin SetField(fieldComments, GetParam('Actor') + IntToStr(GetOption('Count')));
     buttons["Lock Fields…"].invoke()
     locks = next(d for d in _toplevels(dialog) if d.title() == "Catalog script locks")
     table = _treeviews(locks)[0]
+    table.focus("director")
     table.selection_set("director")
-    table.focus_force()
-    real_root.update()
-    table.event_generate("<space>")
+    assert table.set("director", "use") == "☐"
+    _press_key(real_root, table, "<space>")
+    assert table.set("director", "use") == "☑"
     with (
         patch.object(w.service, "set_script_locks", side_effect=ValueError("not saved")),
         patch("tkinter.messagebox.showerror") as error,

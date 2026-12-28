@@ -3,7 +3,7 @@
 import tkinter as tk
 from unittest.mock import patch
 
-from test_gui_display import _buttons, _script_manager, _toplevels, real_root
+from test_gui_display import _buttons, _press_key, _script_manager, _toplevels, real_root
 
 from amc.dialog_keys import descendants
 from amc.gui_script_windows import ScriptEditor
@@ -76,9 +76,7 @@ def test_debug_into_unit_and_inspect_result(real_root, tmp_path, monkeypatch):
             buttons["Run to cursor  F4"].invoke()
         elif len(hits) == 3:
             code.mark_set("insert", "5.11")
-            code.focus_force()
-            real_root.update()
-            code.event_generate("<Control-F7>")
+            _press_key(real_root, code, "<Control-F7>")
             memo = _toplevels(dialog)[0]
             text = next(c for c in descendants(memo) if isinstance(c, tk.Text))
             assert text.get("1.0", "end-1c") == "Loaded"

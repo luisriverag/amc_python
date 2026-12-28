@@ -7,6 +7,8 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Help buttons open their own topic even when another control has keyboard focus.
+  Bundled scripts are listed when the temporary folder uses a Windows short path.
 - Changed initial dialog focus to skip embedded HTML views and avoid
   processing idle callbacks during window mapping. Fixed Windows script
   folder publication, deterministic NFO ordering and the mobile editor’s

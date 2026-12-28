@@ -7,6 +7,7 @@ from unittest.mock import patch
 from test_gui_display import (
     _buttons,
     _labeled_widget,
+    _press_key,
     _script_manager,
     _toplevels,
     _treeviews,
@@ -92,10 +93,8 @@ def test_editor_debug_commands(real_root, tmp_path, monkeypatch):
     _buttons(manager)["Edit Script…"].invoke()
     editor = _toplevels(manager)[0]
     code = next(c for c in descendants(editor) if isinstance(c, tk.Text))
-    code.focus_force()
-    real_root.update()
     code.mark_set("insert", "4.0")
-    code.event_generate("<F5>")
+    _press_key(real_root, code, "<F5>")
     code.mark_set("insert", "6.0")
     hits = []
 
@@ -118,7 +117,7 @@ def test_editor_debug_commands(real_root, tmp_path, monkeypatch):
         _buttons(dialog)["Run  F9"].invoke()
 
     with patch.object(tk.Toplevel, "wait_variable", pause):
-        code.event_generate("<F4>")
+        _press_key(real_root, code, "<F4>")
     assert hits == ["4.7", "6.7"]
     assert "Edited" not in results.get("1.0", "end")
     show.invoke()
@@ -127,10 +126,8 @@ def test_editor_debug_commands(real_root, tmp_path, monkeypatch):
     _buttons(manager)["Edit Script…"].invoke()
     editor = _toplevels(manager)[0]
     code = next(c for c in descendants(editor) if isinstance(c, tk.Text))
-    code.focus_force()
-    real_root.update()
     code.insert("1.0", "{ draft }")
     with patch("tkinter.messagebox.showinfo") as info:
-        code.event_generate("<F9>")
+        _press_key(real_root, code, "<F9>")
         info.assert_called_once()
     assert editor.winfo_exists()

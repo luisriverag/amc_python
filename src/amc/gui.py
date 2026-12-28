@@ -74,6 +74,7 @@ from .gui_common import (
     movie_row,
     movie_web_url,
     open_with_default,
+    show_context_help,
     translate_choices,
 )
 from .gui_extra_view import ExtraTiles
@@ -1938,7 +1939,9 @@ class CatalogWindow(ttk.Frame):
             command=lambda: gui_commands.component_versions(dialog),
         ).grid(row=5, column=0, sticky="w", padx=12, pady=(0, 12))
         ttk.Button(
-            dialog, text=local(self, "Help"), command=lambda: dialog.event_generate("<F1>")
+            dialog,
+            text=local(self, "Help"),
+            command=lambda: show_context_help(dialog, "About AMC Python"),
         ).grid(row=6, column=0, sticky="w", padx=12, pady=(0, 8))
         close = ttk.Button(dialog, text="Close", command=dialog.destroy)
         close.grid(row=5, column=0, sticky="e", padx=12, pady=(0, 12))

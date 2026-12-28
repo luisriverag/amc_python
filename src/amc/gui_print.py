@@ -13,7 +13,13 @@ from typing import TYPE_CHECKING
 
 from . import gui_report_layout as layouts
 from .custom_fields import custom_field_definitions
-from .gui_common import _SERVICE_ERRORS, make_modal, scrollable_settings, translate_choices
+from .gui_common import (
+    _SERVICE_ERRORS,
+    make_modal,
+    scrollable_settings,
+    show_context_help,
+    translate_choices,
+)
 from .gui_folders import pick
 from .library_tools import LABELS, REPORTS, render_report
 from .model import Movie
@@ -616,7 +622,10 @@ def print_preview(self: CatalogWindow) -> None:
         command=lambda: layouts.page_viewer(dialog, pages, lambda panel: render(True, panel)),
     ).grid(row=0, column=2, padx=5)
     ttk.Button(
-        actions, text=local(dialog, "Help"), width=-4, command=lambda: dialog.event_generate("<F1>")
+        actions,
+        text=local(dialog, "Help"),
+        width=-4,
+        command=lambda: show_context_help(dialog, "Print Preview"),
     ).grid(row=0, column=3)
     dialog.bind("<Control-o>", lambda event: transfer(False))
     dialog.bind("<F4>", lambda event: preview())

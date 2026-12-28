@@ -902,7 +902,7 @@ class ScriptPropertiesForm:
         ttk.Button(
             actions,
             text=local(self.window, "Help") + "  F1",
-            command=lambda: self.dialog.event_generate("<F1>"),
+            command=self.help,
         ).pack(side="right")
         ttk.Button(actions, text=local(self.window, "Cancel"), command=self.cancel).pack(
             side="left"

@@ -9,7 +9,7 @@ from tkinter import font as tk_font
 from tkinter import messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Any
 
-from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_common import _SERVICE_ERRORS, make_modal, show_context_help
 from .model import Movie
 from .texts import local_error
 from .title_display import shown_title
@@ -127,7 +127,7 @@ class LoanManager:
         ttk.Button(footer, text=local(self.window, "Close"), command=self.dialog.destroy).pack(
             side="right", anchor="s"
         )
-        self._button(footer, "Help", lambda: self.dialog.event_generate("<F1>"))
+        self._button(footer, "Help", lambda: show_context_help(self.dialog, "Loans"))
         self.status = ttk.Label(footer, wraplength=300)
         self.status.pack(side="right", padx=12, anchor="s")
 

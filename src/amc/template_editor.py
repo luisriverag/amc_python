@@ -20,6 +20,7 @@ from tkinterweb import HtmlFrame
 from .catalog import Catalog
 from .custom_fields import custom_field_definitions
 from .dialog_keys import keep_tab
+from .gui_common import show_context_help
 from .gui_folders import pick
 from .html_template import (
     _Layout,
@@ -313,7 +314,7 @@ class TemplateEditor:
         self._button(bar, "Save", self.save)
         self._button(bar, "Save As...", self.save_as)
         self._button(bar, "Find", self.show_search)
-        self._button(bar, "Help", lambda: self.dialog.event_generate("<F1>"))
+        self._button(bar, "Help", lambda: show_context_help(self.dialog, "HTML Template Editor"))
 
     def _build_fields(self) -> None:
         bar = ttk.Frame(self.dialog, padding=6)

@@ -32,6 +32,9 @@ class ScriptFolder:
         self.active = Path(self._temporary.name) / "Scripts"
         # Use the editor's ownership and permissions, not the image's root-owned modes.
         shutil.copytree(defaults, self.active, copy_function=shutil.copyfile)
+        # Match the canonical parent used for script containment checks, even
+        # when Windows TEMP uses an 8.3 alias or a parent is a symlink.
+        self.active = self.active.resolve(strict=True)
         self.destination = directory.absolute()
 
     def keep(self) -> None:

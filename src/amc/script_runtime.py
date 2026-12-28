@@ -2627,7 +2627,9 @@ class ScriptSession:
         """Show the exact source parsed for this run, including pinned shared units."""
         return self.host.trace_sources.get(unit, "") if self.host and unit else self.source
 
-    def inspect_variable(self, name: str, *, expanded: bool = False) -> str | None:
+    def inspect_variable(
+        self, name: str, *, expanded: bool = False, pascal: bool = False
+    ) -> str | None:
         """Read a scalar at a trace stop. Never resolve a name as a call or property."""
         host = self.host
         if host is None or host.trace_locals is None:
@@ -2638,8 +2640,13 @@ class ScriptSession:
                 value = scope[name]
                 if isinstance(value, _VariableReference):
                     value = value.scope.get(value.name)
+                limit = 65536 if expanded else 500
+                if pascal and type(value) is str:
+                    return "'" + value[:limit].replace("'", "''")[:limit] + "'"
+                if pascal and type(value) is float:
+                    return format(value, "g")
                 if type(value) in (str, int, float, bool):
-                    return str(value)[: 65536 if expanded else 500]
+                    return str(value)[:limit]
                 return None
         return None
 

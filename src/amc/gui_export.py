@@ -19,6 +19,7 @@ from .csv_format import (
     parse_separator,
     separator_name,
 )
+from .export_settings import XML_COPY_ENCODINGS, catalog_xml_encoding
 from .gui_common import _SERVICE_ERRORS, make_modal, open_with_default, translate_choices
 from .gui_picture_files import result_text
 from .gui_saved_choices import SettingsBar
@@ -601,19 +602,27 @@ class ExportDialog:
         format_name: str,
         *,
         destination_exists: bool,
+        embedded: tuple[tk.Toplevel, ttk.Frame] | None = None,
     ) -> None:
         self.window = window
         self.destination = destination
         self.format_name = format_name
         self.destination_exists = destination_exists
-        self.dialog = dialog = tk.Toplevel(window)
-        dialog.title("Export options")
-        dialog.transient(window.winfo_toplevel())
-        left, right = ttk.Frame(dialog), ttk.Frame(dialog)
+        self.embedded = embedded is not None
+        parent: tk.Misc
+        if embedded is None:
+            dialog = tk.Toplevel(window)
+            dialog.title("Export options")
+            dialog.transient(window.winfo_toplevel())
+            parent = dialog
+        else:
+            dialog, parent = embedded
+        self.dialog = dialog
+        left, right = ttk.Frame(parent), ttk.Frame(parent)
         left.grid(row=0, column=0, sticky="nw")
         right.grid(row=0, column=1, sticky="new")
         right.columnconfigure(0, weight=1)
-        dialog.columnconfigure(1, weight=1)  # Only the fields here can get smaller.
+        parent.columnconfigure(1, weight=1)  # Only the fields here can get smaller.
         self.scope, self.sort, row = window._build_export_scope_controls(left, 0)
         self.details: CsvControls | SqlControls | None = None
         if format_name == "csv":
@@ -631,6 +640,16 @@ class ExportDialog:
                 wraplength=360,
                 justify="left",
             ).grid(row=row, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0))
+        self.xml_encoding: ttk.Combobox | None = None
+        if format_name == "xml":
+            ttk.Label(left, text=local(window, "XML encoding")).grid(
+                row=row + 1, column=0, padx=8, pady=4, sticky="w"
+            )
+            self.xml_encoding = ttk.Combobox(
+                left, state="readonly", values=XML_COPY_ENCODINGS, width=15
+            )
+            self.xml_encoding.set(catalog_xml_encoding(window.service.catalog.metadata))
+            self.xml_encoding.grid(row=row + 1, column=1, columnspan=2, padx=8, pady=4, sticky="ew")
         self.pictures = (
             PictureControls(window, dialog, right, 1, format_name)
             if format_name != "html"
@@ -643,13 +662,15 @@ class ExportDialog:
         self.saved = SettingsBar(
             window,
             dialog,
-            dialog,
+            parent,
             format_name,
             read=self.values,
             apply=self.apply,
             check=self.arguments,
         )
         self.saved.frame.grid(row=1, column=0, columnspan=2, sticky="w", padx=8, pady=(12, 0))
+        if self.embedded:
+            return
         buttons = ttk.Frame(dialog)
         buttons.grid(row=2, column=0, columnspan=2, sticky="e", padx=8, pady=8)
         ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(
@@ -684,6 +705,8 @@ class ExportDialog:
     def arguments(self) -> dict[str, Any]:
         """Return the arguments of the export. Raise ValueError when a choice is wrong."""
         arguments = self.sort.arguments()
+        if self.xml_encoding is not None:
+            arguments["xml_encoding"] = self.xml_encoding.get()
         if self.details:
             arguments |= self.details.arguments()
         if self.pictures and (job := self.pictures.job()) is not None:
@@ -733,7 +756,8 @@ class ExportDialog:
         self.saved.remember()
         remember_export(self.window, self.destination)
         open_after = self.open_after.get()
-        self.dialog.destroy()
+        if not self.embedded:
+            self.dialog.destroy()
         completion = f"Exported to {self.destination}."
         if self.format_name == "amc" and self.destination_exists:
             completion += f"\nPrevious file: {Path(self.destination).with_suffix('.bak')}"

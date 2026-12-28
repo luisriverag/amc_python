@@ -375,7 +375,168 @@ def edit_selection(self: CatalogWindow) -> None:
 
 
 def _dialog(self: CatalogWindow, movie: Movie, *, is_new: bool) -> None:
-    MovieEditor(self, movie, is_new=is_new)
+    if (
+        not is_new
+        and self._preferences.options.inline_edit
+        and self.details_frame.winfo_ismapped()
+        and self.details_frame.winfo_width() >= 410
+        and self.details_frame.winfo_height() >= 150
+        and self.service.is_writable
+        and not self.grab_current()
+    ):
+        DetailsEditor(self, movie)
+    else:
+        MovieEditor(self, movie, is_new=is_new)
+
+
+class DetailsEditor(ttk.Frame):
+    """Edit a selected movie in place. Keep the table visible and the draft isolated."""
+
+    def __init__(self, window: CatalogWindow, movie: Movie):
+        super().__init__(window.details_frame, padding=4)
+        self.window = window
+        self.movie = movie
+        self.catalog = window.service.catalog
+        self.place(relwidth=1, relheight=1)
+        self.tkraise()
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+        bar = ttk.Frame(self)
+        bar.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 4))
+        for title, command in (
+            ("Save", self.save),
+            ("Cancel", self.cancel),
+            ("Full editor", self.expand),
+        ):
+            ttk.Button(bar, text=local(self, title), width=-1, command=command).pack(
+                side="right", padx=2
+            )
+        ttk.Label(
+            bar, text=f"#{movie.number} · {shown_title(movie)}", font="TkHeadingFont", width=1
+        ).pack(fill="x", expand=True)
+        canvas = tk.Canvas(self, highlightthickness=0, height=1, width=1)
+        scroll = ttk.Scrollbar(self, orient="vertical", command=canvas.yview)
+        scroll.grid(row=1, column=1, sticky="ns")
+        canvas.grid(row=1, column=0, sticky="nsew")
+        canvas.configure(yscrollcommand=scroll.set)
+        form = ttk.Frame(canvas)
+        form.columnconfigure(1, weight=1)
+        item = canvas.create_window(0, 0, anchor="nw", window=form)
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(item, width=event.width))
+        form.bind("<Configure>", lambda event: canvas.configure(scrollregion=canvas.bbox("all")))
+        self.fields: dict[str, ttk.Entry] = {}
+
+        def reveal(event: tk.Event) -> None:
+            y = event.widget.winfo_y()
+            if y < canvas.canvasy(0) or y + event.widget.winfo_height() > canvas.canvasy(
+                canvas.winfo_height()
+            ):
+                canvas.yview_moveto(y / max(1, form.winfo_height()))
+
+        for i, key in enumerate(
+            (
+                "title",
+                "year",
+                "director",
+                "category",
+                "borrower",
+                "original_title",
+                "translated_title",
+                "country",
+                "media_label",
+                "url",
+            )
+        ):
+            ttk.Label(form, text=local(self, key.replace("_", " ").title())).grid(
+                row=i, column=0, sticky="w", padx=3
+            )
+            field = ttk.Entry(form)
+            value = getattr(movie, key)
+            field.insert(0, str(value) if value is not None else "")
+            field.grid(row=i, column=1, sticky="ew", pady=1, padx=3)
+            field.bind("<FocusIn>", reveal)
+            field.bind("<Return>", self.save)
+            self.fields[key] = field
+        self.initial = self.values()
+        self.root = window.winfo_toplevel()
+        self.previous = self.root.protocol("WM_DELETE_WINDOW")
+        self.root.protocol("WM_DELETE_WINDOW", self.cancel)
+
+        def bind(widget: tk.Misc) -> None:
+            widget.bind("<Escape>", self.cancel)
+            widget.bind("<Control-s>", self.save)
+            widget.bind("<Button-4>", lambda e: canvas.yview_scroll(-1, "units"))
+            widget.bind("<Button-5>", lambda e: canvas.yview_scroll(1, "units"))
+            widget.bind(
+                "<MouseWheel>", lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, "units")
+            )
+            for child in widget.winfo_children():
+                bind(child)
+
+        bind(self)
+        self.grab_set()
+        self.fields["title"].focus_set()
+
+    def values(self) -> dict[str, str]:
+        return {key: field.get() for key, field in self.fields.items()}
+
+    def close(self) -> None:
+        command = self.root.protocol("WM_DELETE_WINDOW")
+        self.root.tk.call("wm", "protocol", str(self.root), "WM_DELETE_WINDOW", self.previous)
+        self.root.deletecommand(command)
+        self.destroy()
+        self.window.table.focus_set()
+
+    def cancel(self, event: tk.Event | None = None) -> str:
+        if self.values() == self.initial or messagebox.askyesno(
+            local(self, "Discard changes?"),
+            local(self, "Close this editor and discard your unsaved changes?"),
+            default="no",
+            parent=self,
+        ):
+            self.close()
+        return "break"
+
+    def expand(self) -> None:
+        values = self.values()
+        self.close()
+        full = MovieEditor(self.window, self.movie, is_new=False)
+        for key, value in values.items():
+            full.values[key].set(value)
+
+    def save(self, event: tk.Event | None = None) -> str:
+        values = self.values()
+        if self.window.service.catalog is not self.catalog:
+            messagebox.showerror(
+                local(self, "Edit movie"),
+                local(self, "The movie changed. Reopen the editor."),
+                parent=self,
+            )
+            return "break"
+        if not any(values[key].strip() for key in ("title", "translated_title", "original_title")):
+            messagebox.showerror(
+                local(self, "Edit movie"), local(self, "A title is required."), parent=self
+            )
+            return "break"
+        try:
+            changed: dict[str, object] = {
+                key: value.strip() for key, value in values.items() if value != self.initial[key]
+            }
+            if "year" in changed:
+                changed["year"] = int(values["year"]) if values["year"].strip() else None
+            if changed:
+                replacement = Movie.from_dict({**self.movie.to_dict(), **changed})
+                self.window.service.replace(
+                    self.movie.number, replacement, learn=True, track_loan=True
+                )
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(
+                local(self, "Could not save movie"), local_error(self, error), parent=self
+            )
+            return "break"
+        self.close()
+        self.window.refresh(reveal=self.movie.number)
+        return "break"
 
 
 class MovieEditor:

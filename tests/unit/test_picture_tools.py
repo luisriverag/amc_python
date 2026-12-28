@@ -319,7 +319,9 @@ def test_copied_pictures_get_new_names_and_undo_restores_them(service):
     before, link = _files(service), service.catalog.get(2).picture
     job = PictureJob("rename", naming=PictureNaming("catalog"))
     assert service.preview_pictures([1, 2, 3, 4], job).changed == 3
-    assert service.convert_pictures([1, 2, 3, 4], job).changed == 3
+    result = service.convert_pictures([1, 2, 3, 4], job)
+    assert result.changed == 3
+    assert (link, service.catalog.get(2).picture) in result.renamed
     # Two movies share the picture, and keep sharing it.
     assert service.catalog.get(2).picture == service.catalog.get(3).picture
     assert service.catalog.get(2).picture.endswith("_2.png")

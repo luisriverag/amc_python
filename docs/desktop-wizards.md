@@ -4,8 +4,9 @@
 
 1. Open **File → Import Catalog** and choose a CSV file. Keep **The first row holds the headings** enabled when the file has column names.
 2. **Assign fields by heading** uses the recognized field names, aliases and catalog custom fields. Turn it off to start with unassigned columns. The app remembers this choice for the next file. Without headings, columns are numbered and automatic assignment is disabled.
-3. In the review, open **Columns**. Choose **Clear assignments** to start over or **Assign fields by heading** to restore the detected map. A matching saved map is also available for reuse. Focus a column and press Delete to ignore it. Right-click its field or press Shift+F10 for **Do not import this field**.
-4. Choose **Apply** to reread the source with the new mapping. This resets the row checks. Verify the review before choosing **Import**. The import action is disabled when all assignments are blank.
+3. If text looks garbled or columns run together, adjust the encoding or separator and choose **Read again**. Check the assignments again if the headings change.
+4. In the review, open **Columns**. Choose **Clear assignments** to start over or **Assign fields by heading** to restore the detected map. A matching saved map is also available for reuse. Focus a column and press Delete to ignore it. Right-click its field or press Shift+F10 for **Do not import this field**.
+5. Choose **Apply** to reread the source with the new mapping. This resets the row checks. Verify the review before choosing **Import**. The import action is disabled when all assignments are blank.
 
 ## Change only existing movie checks
 
@@ -49,7 +50,8 @@ movies** for replacement or selective updates. **Help** or F1 explains the revie
 
 In **File → Import Database**, choose the source, table, columns and filters.
 The live **FROM** and **WHERE** boxes show the table and filters as you edit.
-Choose **Edit query** to type a listed table and up to three comparisons,
+Choose **Edit query** to select the columns to return and specify a listed table.
+Use **Insert field** to quote a column name in **WHERE**. Enter up to three comparisons,
 using either AND or OR. For example, enter `year >= 1980 AND title CONTAINS 'Alien'`.
 Use double quotes around column names with spaces and double a single quote
 inside text. Apply updates the controls. The app binds values as parameters.
@@ -81,6 +83,6 @@ In **File → Catalog Properties**, Ctrl+Enter in the Email or Website field
 opens the corresponding contact link. **Export saved XML** writes the saved
 catalog to a separate file. **Export draft XML** includes the current
 property edits in that copy while leaving the catalog untouched. **Save**
-applies the edits and remembers the chosen XML encoding for separate copies.
-Successful XML exports also remember the encoding. The original catalog
-retains its format.
+applies the edits and stores a changed XML encoding in this working catalog.
+Successful copies from this dialog remember the last encoding as a fallback
+for catalogs without a saved choice. The original catalog retains its format.

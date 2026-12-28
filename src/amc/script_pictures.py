@@ -64,13 +64,15 @@ def apply_previews(
     storage: str = "store",
     *,
     settings: PictureSettings | None = None,
+    extra_storage: str = "",
 ) -> PictureResult:
     """Save script changes as one undoable change, with new pictures in the chosen place.
 
     New picture files are removed again when the catalog cannot be saved.
     """
     settings = settings or PictureSettings()
-    if storage not in SCRIPT_PICTURES:
+    extra_storage = extra_storage or storage
+    if storage not in SCRIPT_PICTURES or extra_storage not in SCRIPT_PICTURES:
         raise ValueError("Choose how to keep the pictures of the script.")
     movies = [preview.movie for preview in previews]
 
@@ -83,39 +85,62 @@ def apply_previews(
             numbers=ScriptSession.new_numbers(previews),
         )
 
-    places: set[tuple[int, int | None]] = set()
-    if storage != "store" or settings.movies or settings.extras:
-        for preview in previews:
-            movie = preview.movie
-            places |= new_pictures(service.catalog.get(movie.number), movie, preview.extra_origins)
-    if not places:
-        save([])
-        return PictureResult()
-    only = frozenset(places)
+    # Stage each storage policy inside the preceding conversion callback. This
+    # keeps every new file under rollback protection until the single catalog save.
+    groups: dict[str, set[tuple[int, int | None]]] = {}
+    for preview in previews:
+        movie = preview.movie
+        for number, position in new_pictures(
+            service.catalog.get(movie.number), movie, preview.extra_origins
+        ):
+            destination = storage if position is None else extra_storage
+            fit = settings.movies if position is None else settings.extras
+            if destination != "store" or fit:
+                groups.setdefault(destination, set()).add((number, position))
     metadata = without_identities(service.catalog.metadata)
-    numbers = sorted({number for number, _position in places})
-    copy = "pictures_folder" if storage == "link" else storage
+    stages = list(groups.items())
+    result = PictureResult()
 
-    def link(copied: list[Movie]) -> None:
-        if storage != "link":
-            save(copied)
+    def stage(index: int, current: list[Movie]) -> None:
+        if index == len(stages):
+            save(current)
             return
-        catalog = Catalog(copied, metadata=metadata)
-        job = PictureJob("absolute", only=only)
-        convert_pictures(catalog, service.path, [m.number for m in copied], job, save)
+        destination, places = stages[index]
+        numbers = sorted({n for n, _ in places})
+        only = frozenset(places)
+        action = "pictures_folder" if destination == "link" else destination
+        progressed = False
 
-    catalog = Catalog(movies, metadata=metadata)
-    # When no picture could be copied, link() is not called and the changes are still saved.
-    saved = False
+        def next_stage(changed: list[Movie]) -> None:
+            nonlocal progressed
+            progressed = True
+            by_number = {m.number: m for m in changed}
+            stage(index + 1, [by_number.get(m.number, m) for m in current])
 
-    def finish(copied: list[Movie]) -> None:
-        nonlocal saved
-        saved = True
-        link(copied)
+        def copied(changed: list[Movie]) -> None:
+            if destination == "link":
+                convert_pictures(
+                    Catalog(changed, metadata=metadata),
+                    service.path,
+                    [m.number for m in changed],
+                    PictureJob("absolute", only=only),
+                    next_stage,
+                )
+            if not progressed:
+                next_stage(changed)
 
-    result = convert_pictures(
-        catalog, service.path, numbers, PictureJob(copy, only=only, settings=settings), finish
-    )
-    if not saved:
-        save([])
+        batch = convert_pictures(
+            Catalog(current, metadata=metadata),
+            service.path,
+            numbers,
+            PictureJob(action, only=only, settings=settings),
+            copied,
+        )
+        result.changed += batch.changed
+        result.unchanged += batch.unchanged
+        result.problems.extend(batch.problems)
+        if not progressed:
+            stage(index + 1, current)
+
+    stage(0, movies)
     return result

@@ -1013,7 +1013,10 @@ class PictureManager:
         )
 
     def show(self, result: PictureResult, *, done: bool = False) -> None:
-        self.status.configure(text=local_error(self.window, result_text(result, done=done)))
+        summary = local_error(self.window, result_text(result, done=done))
+        for before, after in result.renamed:
+            summary += f"\n{before} → {after}"
+        self.status.configure(text=summary)
 
     def preview(self) -> PictureResult | None:
         try:

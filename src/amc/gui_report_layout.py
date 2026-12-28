@@ -138,6 +138,8 @@ def designer(
     columns: list[str],
     styles: dict[str, ColumnStyle],
     labels: dict[str, str],
+    bands: dict[str, tk.StringVar],
+    numbered: tk.BooleanVar,
 ) -> None:
     """Preview up to four movies with the same renderer used for the final file."""
     from tkinterweb import HtmlFrame
@@ -243,6 +245,21 @@ def designer(
             preview.load_html(render(*settings()))
         except _SERVICE_ERRORS as error:
             messagebox.showerror(panel.title(), local_error(panel, error), parent=panel)
+
+    strip = ttk.Frame(bar, padding=(5, 4))
+    strip.grid(row=2, columnspan=2, sticky="ew")
+    for col, (key, label) in enumerate(
+        (("heading", "Heading"), ("header", "Page header"), ("footer", "Page footer"))
+    ):
+        strip.columnconfigure(col, weight=1)
+        ttk.Label(strip, text=local(dialog, label)).grid(row=0, column=col, sticky="w")
+        entry = ttk.Entry(strip, textvariable=bands[key], width=12)
+        entry.grid(row=1, column=col, sticky="ew", padx=(0, 8))
+        entry.bind("<Return>", refresh)
+        entry.bind("<FocusOut>", refresh)
+    ttk.Checkbutton(
+        strip, text=local(dialog, "Page numbers"), variable=numbered, command=refresh
+    ).grid(row=1, column=3)
 
     def close() -> None:
         panel.destroy()
@@ -366,6 +383,8 @@ def page_viewer(
             else:
                 panes[1].pack_forget()
         page = min(len(pages) - 1, max(0, target))
+        jump.configure(to=len(pages))
+        jump.set(str(page + 1))
         panes[0].load_html(pages[page])
         second = panes[1].winfo_manager() and page + 1 < len(pages)
         if panes[1].winfo_manager():
@@ -415,6 +434,25 @@ def page_viewer(
             button(actions, "Last", lambda: show(len(pages) - 1), "<Control-End>"),
         ]
     )
+
+    def go_to_page(event: tk.Event | None = None) -> str:
+        try:
+            target = int(jump.get()) - 1
+        except ValueError:
+            target = page
+        show(target)
+        return "break"
+
+    def focus_page(event: tk.Event) -> str:
+        jump.focus_set()
+        jump.selection_range(0, "end")
+        return "break"
+
+    ttk.Label(actions, text=local(panel, "Go to page")).pack(side="left", padx=(8, 2))
+    jump = ttk.Spinbox(actions, from_=1, to=1, width=5, command=go_to_page)
+    jump.pack(side="left", padx=(0, 6))
+    jump.bind("<Return>", go_to_page)
+    panel.bind("<Control-g>", focus_page)
     button(actions, "Close", close, "<Escape>")
 
     def adjust(step: int) -> None:

@@ -307,7 +307,11 @@ def ask_number(
                         move(target, target + 1)
                     target += 1
                 if target - number > 4:
-                    rows.append("…")
+                    rows.append(
+                        local(window, "Shift {count} movies to the next free number.").format(
+                            count=target - number
+                        )
+                    )
                     move(target - 1, target)
                 allowed = target <= maximum
         changes.configure(text="\n".join(rows))

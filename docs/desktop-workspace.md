@@ -66,7 +66,10 @@ On Windows, **Edit → Copy for AMC 4.2** puts one movie on the system clipboard
 in AMC's MOVIE_AMC42 format. Other programs can read the entire record,
 including borrower details and embedded pictures. To review a record copied
 from AMC, select the target movies and choose **Paste from AMC 4.2**.
-Protected fields stay unchanged and Extra pictures are omitted on this path.
+Use **Select whole movie** to mark all eligible changes. Protected fields stay
+unchanged. AMC Python validates embedded covers and Extra pictures before
+import and skips linked file paths. Each copy of a picture counts toward
+the 64 MiB paste limit, including copies sent to multiple targets.
 To reuse the toolbar and keyboard shortcuts, enable **Share single movie
 copies with AMC 4.2 this session** in Edit. Copying one movie with Ctrl+C
 or Ctrl+Shift+C will publish its entire record, including private details.
@@ -80,7 +83,8 @@ preference or the next number after the highest. Press Ctrl+Up or Ctrl+Down
 in either number box to jump to the next or previous unused number. If another movie has the
 requested number, choose **Swap numbers**, give the other movie a free number of your choice, or **Shift numbers to the next
 free number**. Shifting moves consecutive occupied numbers up by one and
-stops at the first gap. Undo reverses the entire change. New movies need a
+stops at the first gap. For long shifts, the preview shows the number of
+affected movies and the moves at each end. Undo reverses the entire change. New movies need a
 unique number. If prompted on Add, **Use automatic numbering next time**
 turns off future prompts when you accept the number.
 

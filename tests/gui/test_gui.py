@@ -232,7 +232,7 @@ def _export_scope_dialog_patches(scope: str = "all", sort_by: str = "", reverse:
         patch("amc.gui.tk.BooleanVar", return_value=Mock(get=Mock(return_value=reverse))),
         patch("amc.gui.ttk.Label"),
         patch("amc.gui.ttk.Radiobutton"),
-        patch("amc.gui.ttk.Combobox"),
+        patch("amc.gui.ttk.Combobox") as combo,
         patch("amc.gui.ttk.Checkbutton"),
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
@@ -245,6 +245,7 @@ def _export_scope_dialog_patches(scope: str = "all", sort_by: str = "", reverse:
             ),
         ),
     ):
+        combo.return_value.get.return_value = "utf-8"
         yield button
 
 
@@ -681,7 +682,12 @@ def test_export_with_scope_uses_the_chosen_scope_and_sort():
 
     showerror.assert_not_called()
     window.service.export.assert_called_once_with(
-        "movies.xml", format="xml", movies=[checked], sort_by="title", sort_reverse=True
+        "movies.xml",
+        format="xml",
+        movies=[checked],
+        sort_by="title",
+        sort_reverse=True,
+        xml_encoding="utf-8",
     )
 
 

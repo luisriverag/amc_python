@@ -1,6 +1,44 @@
 """Spanish and French sentences of the desktop windows."""
 
 DESKTOP_TEXTS = {
+    "Read again": ("Volver a leer", "Relire"),
+    "Select whole movie": ("Seleccionar película completa", "Sélectionner le film entier"),
+    "Shift {count} movies to the next free number.": (
+        "Desplazar {count} películas hasta el próximo número libre.",
+        "Décaler {count} films jusqu’au prochain numéro libre.",
+    ),
+    "AMC toolbar bitmap": ("Mapa de bits de la barra AMC", "Image BMP de la barre AMC"),
+    "Edit in the details pane": (
+        "Editar en el panel de detalles",
+        "Modifier dans le volet de détails",
+    ),
+    "Script pictures": ("Imágenes de scripts", "Images des scripts"),
+    "Same as movies": ("Igual que películas", "Comme les films"),
+    "The Script Manager changes the movie setting. Extras can use a separate location.": (
+        "El gestor de scripts configura las películas. Los extras pueden usar otra ubicación.",
+        "Le gestionnaire de scripts configure les films. Les suppléments peuvent utiliser un autre emplacement.",
+    ),
+    "Remember in system keyring": (
+        "Guardar en el llavero del sistema",
+        "Enregistrer dans le trousseau système",
+    ),
+    "The keyring stores the password for this server and user. Preferences never contain the password.": (
+        "El llavero guarda la contraseña para este servidor y usuario. Las preferencias nunca contienen la contraseña.",
+        "Le trousseau conserve le mot de passe pour ce serveur et cet utilisateur. Les préférences ne contiennent jamais le mot de passe.",
+    ),
+    "Enter a proxy user name to use the system keyring.": (
+        "Escribe un nombre de usuario del proxy para usar el llavero del sistema.",
+        "Indiquez le nom d’utilisateur du proxy pour utiliser le trousseau système.",
+    ),
+    "Configure a supported system keyring for AMC Python": (
+        "Configura un llavero del sistema compatible con AMC Python",
+        "Configurez un trousseau système compatible avec AMC Python",
+    ),
+    "Full editor": ("Editor completo", "Éditeur complet"),
+    "The movie changed. Reopen the editor.": (
+        "La película cambió. Vuelve a abrir el editor.",
+        "Le film a changé. Rouvrez l’éditeur.",
+    ),
     "Share single movie copies with AMC 4.2 this session": (
         "Compartir copias de una película con AMC 4.2 durante esta sesión",
         "Partager les copies d’un seul film avec AMC 4.2 pendant cette session",
@@ -414,6 +452,7 @@ DESKTOP_TEXTS = {
         "Elige una codificación XML de la lista.",
         "Choisissez un encodage XML dans la liste.",
     ),
+    "Open separately…": ("Abrir por separado…", "Ouvrir séparément…"),
     "Other formats…": ("Otros formatos…", "Autres formats…"),
     "Check the file extension.": (
         "Comprueba la extensión del archivo.",
@@ -481,5 +520,14 @@ DESKTOP_TEXTS = {
     "Parameters are requested before running. Keep private credentials out of script files.": (
         "Los parámetros se solicitan antes de la ejecución. Evita guardar credenciales privadas en los scripts.",
         "Les paramètres sont demandés avant l’exécution. Évitez de stocker des identifiants privés dans les scripts.",
+    ),
+    "Review movies": ("Revisar películas", "Vérifier les films"),
+    "Keep and continue": ("Conservar y continuar", "Garder et continuer"),
+    "Skip and continue": ("Omitir y continuar", "Ignorer et continuer"),
+    "Keep remaining movies": ("Conservar las películas restantes", "Garder les films restants"),
+    "Back": ("Volver", "Retour"),
+    "Enter opens the selection. Ctrl+Tab returns to the editor without losing changes.": (
+        "Intro abre la selección. Ctrl+Tab vuelve al editor sin perder los cambios.",
+        "Entrée ouvre la sélection. Ctrl+Tab revient à l’éditeur sans perdre les modifications.",
     ),
 }

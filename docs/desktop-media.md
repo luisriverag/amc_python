@@ -79,9 +79,15 @@ Choose **Copy Chart** in Statistics to paste a picture into another application.
 
 ## Picture links and names
 
+In **Preferences → Script pictures**, choose separate destinations for
+movie and Extra pictures. Existing profiles keep **Same as movies**
+for Extras and preserve the previous script setting. Changing the
+movie setting in Script Manager leaves an explicit Extra choice alone.
+Both destinations are applied in a single undoable save.
+
 For a picture supplied by a script, choose the pictures folder in the
 Script Manager or movie lookup. **Relative link** switches between a path
 relative to the catalog and a full path. The file stays in the pictures
 folder. **Manage Pictures → Give copied pictures new names** limits
 renaming to copies in the catalog or pictures folder. The original files
-remain available to Undo.
+remain available to Undo. The result shows up to three old and new names.

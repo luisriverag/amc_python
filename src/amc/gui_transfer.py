@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import os
 import tkinter as tk
 from collections.abc import Callable
@@ -19,7 +18,7 @@ from .gui_folders import pick
 from .gui_import import (
     AMC_ENCODINGS,
     XML_ENCODINGS,
-    CsvReading,
+    CsvSource,
     Reread,
     ask_csv_reading,
     picture_report,
@@ -94,7 +93,7 @@ def _review_file(self: CatalogWindow, selected: str) -> None:
                 metadata=self.service.catalog.metadata,
                 headings=chosen.format.headings,
             )
-            reload = functools.partial(_reload_csv, self.service, selected, chosen)
+            reload = CsvSource(self, selected, chosen)
             if chosen.format.headings and not chosen.auto_assign:
                 automatic = headers
                 headers = dict.fromkeys(headers, "")
@@ -135,18 +134,6 @@ def _reread(service: CatalogService, path: str) -> Reread:
             AMC_ENCODINGS,
         )
     return Reread(lambda _encoding: service.prepare_import(path), {})
-
-
-def _reload_csv(
-    service: CatalogService, path: str, chosen: CsvReading, columns: dict[str, str]
-) -> Catalog:
-    return service.prepare_import(
-        path,
-        csv_delimiter=chosen.separator,
-        csv_encoding=chosen.encoding,
-        csv_format=chosen.format,
-        csv_columns=columns,
-    )
 
 
 def import_media(self: CatalogWindow) -> None:

@@ -355,11 +355,14 @@ def print_preview(self: CatalogWindow) -> None:
         rtf: bool = False,
         draft_columns: list[str] | None = None,
         draft_styles: dict[str, ColumnStyle] | None = None,
+        draft_bands: dict[str, tk.StringVar] | None = None,
+        draft_numbered: tk.BooleanVar | None = None,
     ) -> str:
         items = self._movies_by_scope(scope.get())
         if items is None:
             items = list(self.service.catalog)
         items = sort_by_keys(items, self.service.catalog.metadata, sort.keys())
+        bands = draft_bands or inputs
         return render_report(
             items[:4] if sample else items,
             template.get(),
@@ -369,7 +372,7 @@ def print_preview(self: CatalogWindow) -> None:
             paper=paper.get(),
             margin=int(margin.get()),
             catalog_path=self.path if artwork.get() else None,
-            heading_text=inputs["heading"].get(),
+            heading_text=bands["heading"].get(),
             output="rtf" if rtf else "html",
             columns=tuple(columns if draft_columns is None else draft_columns),
             metadata=self.service.catalog.metadata,
@@ -379,9 +382,9 @@ def print_preview(self: CatalogWindow) -> None:
             style=ReportStyle(
                 accent=accent,
                 styles=styles if draft_styles is None else draft_styles,
-                header=inputs["header"].get()[:256],
-                footer=inputs["footer"].get()[:256],
-                numbered=flags["numbered"].get(),
+                header=bands["header"].get()[:256],
+                footer=bands["footer"].get()[:256],
+                numbered=(draft_numbered or flags["numbered"]).get(),
                 typeface=tuple(TYPEFACES)[font.current()],
                 grid_lines=flags["grid"].get(),
                 striped=flags["stripe"].get(),
@@ -391,10 +394,17 @@ def print_preview(self: CatalogWindow) -> None:
     def preview() -> None:
         draft_columns = columns.copy()
         draft_styles = styles.copy()
+        draft_bands = {
+            key: tk.StringVar(dialog, value=variable.get()) for key, variable in inputs.items()
+        }
+        draft_numbered = tk.BooleanVar(dialog, value=flags["numbered"].get())
 
         def commit(mode: str, accent: str) -> None:
             layout.update(layout=mode, accent=accent)
             columns[:] = draft_columns
+            for key, variable in draft_bands.items():
+                inputs[key].set(variable.get())
+            flags["numbered"].set(draft_numbered.get())
             styles.clear()
             styles.update(draft_styles)
             refresh()
@@ -403,12 +413,20 @@ def print_preview(self: CatalogWindow) -> None:
             dialog,
             layout,
             lambda mode, accent: content(
-                mode, accent, sample=True, draft_columns=draft_columns, draft_styles=draft_styles
+                mode,
+                accent,
+                sample=True,
+                draft_columns=draft_columns,
+                draft_styles=draft_styles,
+                draft_bands=draft_bands,
+                draft_numbered=draft_numbered,
             ),
             commit,
             draft_columns,
             draft_styles,
             labels,
+            draft_bands,
+            draft_numbered,
         )
 
     def transfer(save: bool) -> None:
@@ -442,10 +460,28 @@ def print_preview(self: CatalogWindow) -> None:
                 if recovered.size:
                     info.append(str(recovered.size))
                 lines = [" · ".join(filter(None, info))] if any(info) else []
+                for key, label in (
+                    ("heading", "Heading"),
+                    ("header", "Page header"),
+                    ("footer", "Page footer"),
+                ):
+                    if key in recovered.bands:
+                        lines.append(local(dialog, label) + " · " + recovered.bands[key][:70])
+                for enabled, label in (
+                    (recovered.numbered, "Page numbers"),
+                    (recovered.grid, "Grid lines"),
+                    (recovered.group_pages, "New page per group"),
+                ):
+                    if enabled:
+                        lines.append(local(dialog, label))
+                if recovered.group:
+                    lines.append(local(dialog, "Group by") + " · " + labels[recovered.group])
                 for key in recovered.columns:
                     line = labels[key]
                     if key in recovered.styles:
                         style = recovered.styles[key]
+                        if style.caption:
+                            line += " · " + style.caption
                         line += (
                             " · "
                             + local(dialog, layouts.WIDTHS[str(style.weight)])
@@ -461,6 +497,15 @@ def print_preview(self: CatalogWindow) -> None:
                     columns[:] = recovered.columns
                     styles.clear()
                     styles.update(recovered.styles)
+                    for key, text in recovered.bands.items():
+                        inputs[key].set(text)
+                    if recovered.numbered:
+                        flags["numbered"].set(True)
+                    if recovered.grid:
+                        flags["grid"].set(True)
+                    if recovered.group:
+                        group.current(keys.index(recovered.group) + 1)
+                        flags["breaks"].set(recovered.group_pages)
                     if recovered.paper:
                         paper.set(recovered.paper)
                     if recovered.landscape is not None:

@@ -349,6 +349,40 @@ class DatabaseImport:
             wraplength=460,
         ).grid(row=2, columnspan=2, padx=8, sticky="w")
 
+        ttk.Label(panel, text="SELECT").grid(row=3, column=0, padx=8, sticky="nw")
+        holder = ttk.Frame(panel)
+        holder.grid(row=3, column=1, sticky="ew", padx=8, pady=4)
+        columns = tk.Listbox(holder, height=5, selectmode="extended", exportselection=False)
+        scroll = ttk.Scrollbar(holder, command=columns.yview)
+        scroll.pack(side="right", fill="y")
+        columns.configure(yscrollcommand=scroll.set)
+        columns.pack(fill="both", expand=True)
+
+        def list_fields(*_args: object) -> None:
+            columns.delete(0, "end")
+            names = self.tables.get(source.get(), [])
+            if names:
+                columns.insert("end", *names)
+                if source.get() == self.table.get():
+                    for index in self.columns.curselection():
+                        columns.selection_set(index)
+                else:
+                    columns.selection_set(0, "end")
+
+        source.bind("<<ComboboxSelected>>", list_fields)
+        source.bind("<KeyRelease>", list_fields)
+        list_fields()
+
+        def insert_field() -> None:
+            if columns.size():
+                field = columns.get("active")
+                where.insert("insert", '"' + field.replace('"', '""') + '" ')
+                where.focus_set()
+
+        ttk.Button(panel, text=self.say("Insert field"), command=insert_field).grid(
+            row=4, column=1, sticky="w", padx=8
+        )
+
         def close() -> None:
             panel.destroy()
             self.dialog.grab_set()
@@ -358,6 +392,11 @@ class DatabaseImport:
             try:
                 if table not in self.tables:
                     raise ValueError("Choose a listed SQLite table.")
+                if tuple(columns.get(0, "end")) != tuple(self.tables[table]):
+                    list_fields()
+                selected = columns.curselection()
+                if not selected:
+                    raise ValueError("Choose at least one column.")
                 any_match, rows = parse_conditions(where.get(), self.tables[table])
             except ValueError as exc:
                 messagebox.showerror(self.say("Edit query"), local_error(panel, exc), parent=panel)
@@ -365,6 +404,9 @@ class DatabaseImport:
             if table != self.table.get():
                 self.table.set(table)
                 self.set_table()
+            self.columns.selection_clear(0, "end")
+            for index in selected:
+                self.columns.selection_set(index)
             self.match.current(int(any_match))
             for i, (field, op, value) in enumerate(self.filters):
                 name, key, raw = rows[i] if i < len(rows) else ("", "eq", "")
@@ -376,7 +418,7 @@ class DatabaseImport:
             close()
 
         actions = ttk.Frame(panel)
-        actions.grid(row=3, columnspan=2, sticky="e", padx=8, pady=8)
+        actions.grid(row=5, columnspan=2, sticky="e", padx=8, pady=8)
         ttk.Button(actions, text=self.say("Cancel"), command=close).pack(side="left", padx=6)
         ttk.Button(actions, text=self.say("Apply"), command=apply).pack(side="left")
         panel.protocol("WM_DELETE_WINDOW", close)

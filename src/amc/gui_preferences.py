@@ -139,6 +139,11 @@ class DisplayPage(Page):
             self.options.icon_folder,
             lambda: filedialog.askdirectory(parent=self.frame, mustexist=True),
         )
+        self.bitmap = self.file(
+            self.row("AMC toolbar bitmap"),
+            self.options.toolbar_bitmap,
+            lambda: filedialog.askopenfilename(parent=self.frame, filetypes=(("BMP", "*.bmp"),)),
+        )
         self.live = self.check("Refresh the row while editing", self.options.live_movie_row)
         self.heading("Movie Columns")
         self.checked = self.check(
@@ -152,6 +157,7 @@ class DisplayPage(Page):
         self.side_by_side = self.check(
             "List and details side by side at startup", self.options.side_by_side
         )
+        self.inline_edit = self.check("Edit in the details pane", self.options.inline_edit)
         self.details_background = _background(self, "Background", self.options.details_background)
         self.heading("Thumbnails")
         self.expand = self.check(
@@ -175,11 +181,39 @@ class DisplayPage(Page):
                 stretch_columns=self.stretch.get(),
                 live_movie_row=self.live.get(),
                 icon_folder=self.icon_folder.get().strip(),
+                toolbar_bitmap=self.bitmap.get().strip(),
                 expand_thumbnails=self.expand.get(),
                 side_by_side=self.side_by_side.get(),
+                inline_edit=self.inline_edit.get(),
                 details_background=self.details_background.value(),
                 stretch_thumbnails=self.thumbs.get(),
                 cell_text_limit=limit,
+            ),
+        )
+
+
+class ScriptPicturesPage(Page):
+    title = "Script pictures"
+
+    def build(self) -> None:
+        from .script_pictures import SCRIPT_PICTURES
+
+        self.heading("New pictures:")
+        self.movies = self.choice("Movies", SCRIPT_PICTURES, self.options.script_pictures)
+        self.extras = self.choice(
+            "Extras", {"": "Same as movies", **SCRIPT_PICTURES}, self.options.script_extra_pictures
+        )
+        self.note(
+            "The Script Manager changes the movie setting. Extras can use a separate location."
+        )
+
+    def save(self, preferences: GuiPreferences) -> GuiPreferences:
+        return replace(
+            preferences,
+            options=replace(
+                preferences.options,
+                script_pictures=self.movies.value(),
+                script_extra_pictures=self.extras.value(),
             ),
         )
 
@@ -564,9 +598,13 @@ class NetworkPage(Page):
         )
         self.reveal_box.grid(row=4, column=1, sticky="w")
         self.fields[-1].bind("<FocusOut>", lambda e: self.mask(True))
+        self.remember = tk.BooleanVar(grid, value=self.options.proxy_keyring)
+        self.keyring_box = ttk.Checkbutton(
+            grid, text=self.say("Remember in system keyring"), variable=self.remember
+        )
+        self.keyring_box.grid(row=5, column=1, sticky="w")
         self.note(
-            "The password is never saved. You can also set AMC_PYTHON_PROXY_PASSWORD, or save it"
-            " in the system keyring as amc-python, account proxy."
+            "The keyring stores the password for this server and user. Preferences never contain the password."
         )
         self.heading("Scripts")
         self.run_last = self.check(
@@ -583,6 +621,7 @@ class NetworkPage(Page):
     def enable(self) -> None:
         self.mask(True)
         self.reveal_box.state(["!disabled" if self.mode.get() == "manual" else "disabled"])
+        self.keyring_box.state(["!disabled" if self.mode.get() == "manual" else "disabled"])
         for entry in self.fields:
             entry.state(["!disabled" if self.mode.get() == "manual" else "disabled"])
 
@@ -597,15 +636,14 @@ class NetworkPage(Page):
                 self.user.get().strip(),
             )
         )
-        if password := self.password.get():
-            proxy.set_password(password)
-        elif settings != preferences.proxy:
-            # Never send the password of one server to another one.
-            proxy.set_password("")
         return replace(
             preferences,
             proxy=settings,
-            options=replace(preferences.options, run_last_script=self.run_last.get()),
+            options=replace(
+                preferences.options,
+                run_last_script=self.run_last.get(),
+                proxy_keyring=self.remember.get() and settings.mode == "manual",
+            ),
         )
 
 
@@ -623,6 +661,7 @@ PAGES: tuple[type[Page], ...] = (
     ShortcutsPage,
     NetworkPage,
     LoanPage,
+    ScriptPicturesPage,
 )
 
 
@@ -761,6 +800,18 @@ class PreferencesWindow:
                 )
                 return
         old = window._preferences
+        network = next(page for page in self.pages if isinstance(page, NetworkPage))
+        password = network.password.get() if preferences.proxy.mode == "manual" else ""
+        try:
+            if preferences.options.proxy_keyring:
+                proxy.remember(preferences.proxy, password)
+            proxy.validate_password(password)
+        except ValueError as error:
+            self.open(self.pages.index(network))
+            messagebox.showerror(
+                local(window, "Preferences"), local_error(self.dialog, error), parent=self.dialog
+            )
+            return
         display_changed = (
             preferences.options.cell_text_limit != old.options.cell_text_limit
             or preferences.options.stretch_thumbnails != old.options.stretch_thumbnails
@@ -769,8 +820,15 @@ class PreferencesWindow:
         window._preferences = preferences
         window._use_preferences()
         if (
+            password
+            or preferences.proxy != old.proxy
+            or preferences.options.proxy_keyring != old.options.proxy_keyring
+        ):
+            proxy.set_password(password)
+        if (
             old.icon_theme != preferences.icon_theme
             or old.options.icon_folder != preferences.options.icon_folder
+            or old.options.toolbar_bitmap != preferences.options.toolbar_bitmap
         ):
             window.icon_theme.set(preferences.icon_theme)
             window._change_icon_theme()
@@ -851,7 +909,9 @@ def _use_preferences(self: CatalogWindow) -> None:
     )
     # The standard choice also listens to AMC_PYTHON_PROXY.
     standard = preferences.proxy.mode == "standard"
-    proxy.configure(None if standard else preferences.proxy)
+    proxy.configure(
+        None if standard else preferences.proxy, scoped=preferences.options.proxy_keyring
+    )
 
 
 def _set_options(self: CatalogWindow, **changes: Any) -> None:

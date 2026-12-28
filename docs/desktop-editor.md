@@ -22,9 +22,16 @@ In **Preferences**, focus the category list and type a letter to cycle
 through matching names. **Ctrl+Page Up** and **Ctrl+Page Down** change
 categories from inside a page. Use **Find setting** (Ctrl+F) to search
 labels across pages. Under **Network and scripts**, **Show password**
-reveals a manually entered session password. Preferences omit that value.
+reveals a manually entered session password. Enable **Remember in system
+keyring** and save with a user name to store it for this proxy host,
+port and user. This requires an installed, supported system keyring.
+Clear the option to stop consulting that entry. Delete saved passwords
+in your system keyring manager. Preferences omit the password itself.
 
-To supply toolbar artwork, choose **Movie list → Custom PNG icon folder**.
+To reuse an original AMC toolbar, open **Movie list → AMC toolbar bitmap**
+and choose the BMP strip. The toolbar uses square tiles in AMC command
+order and treats the upper-left pixel color as transparent. Missing
+commands retain their built-in icons. To override individual icons, choose **Movie list → Custom PNG icon folder**.
 Name each PNG after the English command in lowercase, replacing spaces
 with hyphens, for example `add.png` or `toggle-checked.png`. Use images up
 to 512 pixels per side and 1 MiB. Missing images use the built-in theme.
@@ -34,7 +41,11 @@ Text only hides all icons.
   details side by side at startup** and reopen the app to place the list
   to the left of the details. Drag the divider to adjust the split.
   **Stretch List** hides the details and restores the split when toggled
-  again. Clear **Stretch the list in thumbnail view** to see details
+  again. **Edit in the details pane** keeps the list visible while editing
+  ten common fields, including the titles, year, director and borrower.
+  **Full editor** transfers the draft to the full movie form. In a narrow
+  or hidden details pane the full editor opens directly.
+  Clear **Stretch the list in thumbnail view** to see details
   alongside thumbnails.
 - Turn on **Refresh the row while editing** to preview title, year,
   director, borrower and check mark changes in the list. Cancel restores

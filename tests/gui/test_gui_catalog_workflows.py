@@ -198,3 +198,52 @@ def test_number_gap_navigation(real_root, tmp_path):
     w.change_number()
     w.after_cancel(timer)
     assert seen == ["4", "4"]
+
+
+def test_reparse_csv_from_review(real_root, tmp_path):
+    from amc.csv_format import STANDARD_CSV
+    from amc.gui_import import CsvReading, CsvSource
+
+    w = _open_window(real_root, tmp_path)
+    path = tmp_path / "source.csv"
+    path.write_text("title,year\nMoon,2009\n", encoding="utf-8")
+    loader = CsvSource(w, str(path), CsvReading(",", "utf-8-sig", STANDARD_CSV))
+    headers = {"title": "title", "year": "year"}
+    review = ImportReview(w, loader(headers), headers, loader)
+    button = _buttons(review.dialog)["Read again"]
+    separator, encoding = [c for c in button.master.winfo_children() if isinstance(c, ttk.Combobox)]
+    path.write_bytes("title;year\nCafé;2025\n".encode("cp1252"))
+    separator.set(";")
+    encoding.set("Windows-1252")
+    button.invoke()
+    assert list(review.incoming)[0].title == "Café"
+    assert list(review.incoming)[0].year == 2025
+    assert len(w.service.catalog) == 1
+    separator.set("bad")
+    with patch("tkinter.messagebox.showerror") as error:
+        button.invoke()
+        error.assert_called_once()
+    assert list(review.incoming)[0].year == 2025
+
+
+def test_query_editor_projection(real_root, tmp_path):
+    import tkinter as tk
+
+    w = _open_window(real_root, tmp_path)
+    path = tmp_path / "source.sqlite"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute('create table movies(title text, "release year" integer)')
+    query = DatabaseImport(w, path)
+    query.edit.invoke()
+    panel = _toplevels(query.dialog)[-1]
+    columns = next(c for c in _descendants(panel) if isinstance(c, tk.Listbox))
+    columns.selection_clear(1)
+    columns.activate(1)
+    _buttons(panel)["Insert field"].invoke()
+    where = next(c for c in _descendants(panel) if type(c) is ttk.Entry)
+    assert where.get() == '"release year" '
+    where.insert("end", ">= 1970")
+    _buttons(panel)["Apply"].invoke()
+    assert query.options()["sqlite_columns"] == "title"
+    assert query.options()["sqlite_filter_1"] == "release year"
+    assert query.options()["sqlite_value_1"] == "1970"

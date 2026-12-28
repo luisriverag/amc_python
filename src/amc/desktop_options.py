@@ -40,6 +40,7 @@ _CHOICES = {
     "start_with": START_WITH,
     "double_click": DOUBLE_CLICK,
     "script_pictures": SCRIPT_PICTURE_PLACES,
+    "script_extra_pictures": ("", *SCRIPT_PICTURE_PLACES),
     "script_scope": ("selected", "visible", "checked", "all"),
 }
 _LIMITS = {
@@ -79,6 +80,8 @@ class DesktopOptions:
     live_movie_row: bool = False
     expand_thumbnails: bool = True
     side_by_side: bool = False
+    inline_edit: bool = False
+    proxy_keyring: bool = False
     icon_folder: str = ""
     log_loans: bool = False
     loan_file: str = ""
@@ -107,6 +110,8 @@ class DesktopOptions:
     script_scope: str = "selected"
     # How pictures that a script adds are kept, and whether Apply closes the Script Manager.
     script_pictures: str = "store"
+    script_extra_pictures: str = ""  # Follow the movie setting in existing profiles.
+    toolbar_bitmap: str = ""
     script_close: bool = True
     # The last choices of the Statistics window.
     chart_field: str = ""

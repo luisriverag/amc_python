@@ -50,8 +50,11 @@ def test_debug_draft_and_keep_watch_names(real_root, tmp_path, monkeypatch):
     editor.watch()
     assert manager.watches[path] == ["a"]
     editor.browse()
-    browser = _toplevels(editor.dialog)[0]
-    _buttons(browser)["Edit Script…"].invoke()
+    real_root.update()
+    assert editor.on_list() and not _toplevels(editor.dialog)
+    _buttons(editor.scripts)["Edit Script…"].invoke()
+    real_root.update()
+    assert not editor.on_list()
     assert "Draft" in editor.code.get("3.0", "3.end")
     editor.code.mark_set("insert", "5.0")
     values = []

@@ -7,6 +7,17 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Edit common movie fields beside the list, keep scripts open in tabs, review
+  results per movie and switch between six export formats in one window.
+- Adjust CSV decoding during review, choose database columns in the query
+  editor and preview the size of long movie renumbering operations.
+- Import embedded covers and Extra pictures from the AMC 4.2 clipboard.
+  Save catalog XML encoding and optionally store proxy credentials in the
+  system keyring. Original toolbar bitmap strips are supported.
+- Reviewed all 62 desktop differences. Nine more controls now match the
+  reference workflow. The checklist describes the remaining 53.
+- Normalize Debian package permissions even under a restrictive build umask.
+
 - Help buttons open their own topic even when another control has keyboard focus.
   Bundled scripts are listed when the temporary folder uses a Windows short path.
 - Changed initial dialog focus to skip embedded HTML views and avoid

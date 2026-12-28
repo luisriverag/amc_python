@@ -79,7 +79,7 @@ def test_debug_into_unit_and_inspect_result(real_root, tmp_path, monkeypatch):
             _press_key(real_root, code, "<Control-F7>")
             memo = _toplevels(dialog)[0]
             text = next(c for c in descendants(memo) if isinstance(c, tk.Text))
-            assert text.get("1.0", "end-1c") == "Loaded"
+            assert text.get("1.0", "end-1c") == "'Loaded'"
             _buttons(memo)["Close"].invoke()
             buttons["Step over  F8"].invoke()
         else:

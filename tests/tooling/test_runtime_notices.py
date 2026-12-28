@@ -87,3 +87,23 @@ def test_missing_pyinstaller_text_stops_the_build(build_machine, monkeypatch):
     )
     with pytest.raises(RuntimeError, match="PyInstaller license"):
         runtime_notices.collect_runtime(build_machine / "notices")
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Debian installer modes")
+def test_private_build_umask_does_not_make_installed_program_root_only(tmp_path):
+    import build_desktop
+
+    stage = tmp_path / "package"
+    control = stage / "DEBIAN"
+    control.mkdir(parents=True, mode=0o700)
+    data = control / "control"
+    data.touch(mode=0o600)
+    executable = stage / "amc-python"
+    executable.touch(mode=0o700)
+    outside = tmp_path / "outside"
+    outside.touch(mode=0o600)
+    (stage / "link").symlink_to(outside)
+    build_desktop._debian_modes(stage)
+    assert [
+        path.stat().st_mode & 0o777 for path in (stage, control, data, executable, outside)
+    ] == [0o755, 0o755, 0o644, 0o755, 0o600]

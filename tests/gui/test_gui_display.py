@@ -294,7 +294,7 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
     editor = next(
         dialog for dialog in _toplevels(real_root) if dialog.title().startswith("Edit Script")
     )
-    code = next(widget for widget in editor.winfo_children() if isinstance(widget, tk.Text))
+    code = next(widget for widget in _descendants(editor) if isinstance(widget, tk.Text))
     code.delete("1.0", "end")
     code.insert("1.0", edited)
     _buttons(editor)["Save User Copy"].invoke()
@@ -345,7 +345,7 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
 
     _buttons(manager)["Edit Script…"].invoke()
     editor = next(d for d in _toplevels(real_root) if d.title().startswith("Edit Script"))
-    code = next(widget for widget in editor.winfo_children() if isinstance(widget, tk.Text))
+    code = next(widget for widget in _descendants(editor) if isinstance(widget, tk.Text))
     code.insert("end", " ")
     with patch("amc.gui.messagebox.showerror") as show_error:
         _buttons(editor)["Save Script"].invoke()

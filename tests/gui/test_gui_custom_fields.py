@@ -266,12 +266,10 @@ def test_unchanged_custom_values_keep_their_text(real_root, tmp_path, value):
 
 
 def test_import_review_maps_columns_to_custom_fields(real_root, tmp_path):
-    import functools
 
     from amc.csv_format import STANDARD_CSV
     from amc.export_settings import make_map
-    from amc.gui_import import ColumnMapDialog, CsvReading, ImportReview, fitted_columns
-    from amc.gui_transfer import _reload_csv
+    from amc.gui_import import ColumnMapDialog, CsvReading, CsvSource, ImportReview, fitted_columns
     from amc.storage import csv_headers
 
     window = _open_window(real_root, tmp_path)
@@ -282,7 +280,7 @@ def test_import_review_maps_columns_to_custom_fields(real_root, tmp_path):
     metadata = window.service.catalog.metadata
     headers = csv_headers(source, encoding="utf-8", delimiter=",", metadata=metadata)
     assert headers["Shelf"] == "custom:Shelf" and headers["Place"] == "extras"
-    reload = functools.partial(_reload_csv, window.service, str(source), reading)
+    reload = CsvSource(window, str(source), reading)
     review = ImportReview(window, reload(headers), headers, reload)
     assert "Shelf [Shelf]" in review.fields.get(0, "end")
 

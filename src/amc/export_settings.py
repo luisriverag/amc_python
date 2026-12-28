@@ -66,6 +66,7 @@ def _sources(value: str) -> None:
         raise ValueError("unknown source")
 
 
+XML_ENCODING_KEY = "amc_python_xml_encoding"
 XML_COPY_ENCODINGS = (
     "utf-8",
     "utf-16",
@@ -93,6 +94,13 @@ XML_COPY_ENCODINGS = (
     "gb2312",
     "tis-620",
 )
+
+
+def catalog_xml_encoding(metadata: Mapping[str, object], fallback: str = "utf-8") -> str:
+    candidate = metadata.get(XML_ENCODING_KEY)
+    return candidate if isinstance(candidate, str) and candidate in XML_COPY_ENCODINGS else fallback
+
+
 _FLAG = _one_of("0", "1")
 _COMMON: dict[str, _Check] = {
     "scope": _one_of("all", "selected", "checked", "visible"),

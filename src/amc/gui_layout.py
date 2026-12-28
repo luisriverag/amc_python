@@ -184,6 +184,87 @@ def _toolbar_button(
     return button
 
 
+# Ordinals in TIconIndex (ConstValues.pas). The first pixel is the mask
+# colour for the entire strip, including icons with a different corner.
+_AMC_ICONS = {
+    "Open": 1,
+    "Save": 2,
+    "Save As": 3,
+    "Import": 4,
+    "Export": 5,
+    "Print Preview": 6,
+    "Add": 8,
+    "Remove": 10,
+    "Copy Movies": 12,
+    "Paste Movies": 13,
+    "Paste Selected Fields": 13,
+    "Undo": 14,
+    "Show Picture": 15,
+    "Set Pictures": 16,
+    "Clear Pictures": 19,
+    "Undock Picture": 20,
+    "Import Media": 22,
+    "Get Information": 23,
+    "AMC Script Manager": 26,
+    "Renumber": 28,
+    "Stats": 29,
+    "Loan History": 30,
+    "Preferences": 31,
+    "Loan In": 41,
+    "Loan Out": 42,
+    "Open Folder": 85,
+    "Choose Linked File": 85,
+    "Move up": 88,
+    "Move down": 89,
+    "HTML": 95,
+    "Custom Field Definitions": 100,
+    "Open URL": 101,
+    "Stretch List": 102,
+}
+
+
+@functools.lru_cache(maxsize=2)
+def _strip(path: Path, mtime: int) -> Image.Image | None:
+    with Image.open(path, formats=("BMP",)) as image:
+        if (
+            not 8 <= image.height <= 128
+            or image.width % image.height
+            or image.width > 256 * image.height
+        ):
+            return None
+        return image.convert("RGB")
+
+
+def bitmap_icon(path: Path, name: str) -> Image.Image | None:
+    if name not in _AMC_ICONS or not path.is_absolute():
+        return None
+    try:
+        if not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
+            return None
+        strip = _strip(path, path.stat().st_mtime_ns)
+        if strip is None:
+            return None
+        size = strip.height
+        x = size * _AMC_ICONS[name]
+        if x + size > strip.width:
+            return None
+        icon = strip.crop((x, 0, x + size, size))
+        key = strip.getpixel((0, 0))
+        icon.putalpha(
+            Image.frombytes(
+                "L",
+                icon.size,
+                bytes(
+                    0 if pixel == key else 255
+                    for pixel in (icon.getpixel((u, v)) for v in range(size) for u in range(size))
+                ),
+            )
+        )
+        return icon
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+
+
 def _set_toolbar_icon(self: CatalogWindow, button: ttk.Button, name: str) -> None:
     theme = self.icon_theme.get()
     if theme == "Text only":
@@ -205,6 +286,9 @@ def _set_toolbar_icon(self: CatalogWindow, button: ttk.Button, name: str) -> Non
             ink = accent
         for stroke in _TOOLBAR_STROKES[name]:
             draw.line(tuple(value * 3 for value in stroke), fill=ink, width=4, joint="curve")
+        bitmap = self._preferences.options.toolbar_bitmap
+        if bitmap:
+            glyph = bitmap_icon(Path(bitmap), name) or glyph
         folder = self._preferences.options.icon_folder
         if folder and Path(folder).is_absolute():
             icon = Path(folder) / (name.lower().replace(" ", "-") + ".png")

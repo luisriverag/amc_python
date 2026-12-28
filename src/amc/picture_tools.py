@@ -124,6 +124,7 @@ class PictureResult:
     changed: int = 0
     unchanged: int = 0
     problems: list[str] = field(default_factory=list)
+    renamed: list[tuple[str, str]] = field(default_factory=list)
 
     def summary(self, *, done: bool = False) -> str:
         change = "Changed" if done else "To change"
@@ -609,6 +610,10 @@ def _run(
                 if outcome is None:
                     result.unchanged += 1
                 else:
+                    if job.action == "rename" and len(result.renamed) < 3:
+                        pair = (item.holder.picture, outcome[0])
+                        if pair not in result.renamed:
+                            result.renamed.append(pair)
                     movie = _set_picture(movie, item, *outcome)
                     result.changed += 1
             if movie is not original:

@@ -7,7 +7,7 @@ import json
 from dataclasses import asdict, dataclass, replace
 from dataclasses import fields as dataclass_fields
 from pathlib import Path
-from typing import Callable, Iterable, TypeVar
+from typing import Any, Callable, Iterable, TypeVar
 
 from .model import Movie
 from .storage import _atomic_text
@@ -343,7 +343,7 @@ def configure_script(
     )
 
 
-def keyring_parameter(account: str) -> str:
+def system_keyring() -> Any:
     try:
         ring = importlib.import_module("keyring")
         backend = ring.get_keyring()
@@ -354,7 +354,14 @@ def keyring_parameter(account: str) -> str:
             "keyring.backends.kwallet",
         }:
             raise ValueError("Unsupported keyring")
-        value = backend.get_password("amc-python", account)
+        return backend
+    except Exception as error:
+        raise ValueError("Configure a supported system keyring for AMC Python") from error
+
+
+def keyring_parameter(account: str) -> str:
+    try:
+        value = system_keyring().get_password("amc-python", account)
     except Exception as error:
         raise ValueError("Configure a supported system keyring for AMC Python") from error
     if not isinstance(value, str) or not value:

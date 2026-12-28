@@ -16,7 +16,13 @@ from urllib.parse import quote, urlsplit
 from .catalog import CatalogProperties
 from .custom_fields import CUSTOM_FIELD_TYPES
 from .dialog_keys import ask_before_close
-from .export_settings import XML_COPY_ENCODINGS, find_setting, make_setting, with_setting
+from .export_settings import (
+    XML_COPY_ENCODINGS,
+    catalog_xml_encoding,
+    find_setting,
+    make_setting,
+    with_setting,
+)
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, translate_choices
 from .gui_folders import pick
 from .gui_suggestions import list_box
@@ -108,8 +114,6 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         owner, mail, site = (entry.get() for entry in entries)
         return CatalogProperties(owner, mail, site, description.get("1.0", "end-1c"))
 
-    initial_encoding: str
-
     def choose_encoding() -> bool:
         value = encoding.get().strip().lower()
         if value not in XML_COPY_ENCODINGS:
@@ -130,8 +134,6 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         return True
 
     def remember_encoding() -> None:
-        nonlocal initial_encoding
-        initial_encoding = encoding.get()
         prefs = self._preferences
         last = make_setting("xml_copy", "", {"encoding": encoding.get()})
         self._preferences = replace(
@@ -144,8 +146,11 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
             return
         replacement = read_properties()
         try:
-            if replacement != properties:
-                self.service.set_catalog_properties(replacement)
+            changed_encoding = encoding.get() != initial_encoding
+            if replacement != properties or changed_encoding:
+                self.service.set_catalog_properties(
+                    replacement, xml_encoding=encoding.get() if changed_encoding else None
+                )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
                 local(dialog, "Could not save catalog properties"),
@@ -153,8 +158,6 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
                 parent=dialog,
             )
             return
-        if encoding.get() != initial_encoding:
-            remember_encoding()
         self.update_action_states()
         dialog.destroy()
 
@@ -202,7 +205,8 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         width=14,
     )
     previous = find_setting(self._preferences.export_settings, "xml_copy", "")
-    encoding.set(dict(previous.values).get("encoding", "utf-8") if previous else "utf-8")
+    fallback = dict(previous.values).get("encoding", "utf-8") if previous else "utf-8"
+    encoding.set(catalog_xml_encoding(self.service.catalog.metadata, fallback))
     initial_encoding = encoding.get()
     encoding.pack(side="left")
     ttk.Button(xml, text=local(self, "Export saved XML..."), command=export_copy).pack(
@@ -220,7 +224,9 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         ttk.Button(buttons, text="Save", command=save_edit, default="active").pack(
             side="left", padx=(4, 0)
         )
-    ask_before_close(self, dialog, state=read_properties)
+    ask_before_close(
+        self, dialog, state=lambda: (read_properties(), encoding.get() if editable else "")
+    )
     make_modal(dialog, focus=entries[0] if editable else close)
 
 

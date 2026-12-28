@@ -47,6 +47,15 @@ def smoke_test(executable: Path, workspace: Path) -> None:
         raise RuntimeError(f"desktop startup did not complete: {executable}")
 
 
+def _debian_modes(stage: Path) -> None:
+    """Keep installed files usable by non-root users even with a private build umask."""
+    stage.chmod(0o755)
+    for path in stage.rglob("*"):
+        if path.is_symlink():
+            continue
+        path.chmod(0o755 if path.is_dir() or path.stat().st_mode & 0o111 else 0o644)
+
+
 def make_deb(frozen: Path, workspace: Path, output: Path) -> None:
     stage = workspace / "debian"
     stage.mkdir()
@@ -84,6 +93,7 @@ def make_deb(frozen: Path, workspace: Path, output: Path) -> None:
     licenses = documentation / "runtime-licenses"
     shutil.copytree(frozen / "_internal/runtime-licenses", licenses)
     collect_system_libraries(frozen / "_internal", licenses)
+    _debian_modes(stage)
     run("dpkg-deb", "--root-owner-group", "--build", stage, output)
     extracted = workspace / "extracted"
     run("dpkg-deb", "--extract", output, extracted)

@@ -105,6 +105,19 @@ class ScriptChoiceList:
         ttk.Button(
             actions, text=local(owner, "Check none"), command=lambda: self.check_all(False)
         ).pack(side="left", padx=4)
+        self.review_button = ttk.Menubutton(actions, text=local(owner, "Review movies"))
+        self.review_menu = tk.Menu(self.review_button, tearoff=False)
+        self.review_button.configure(menu=self.review_menu)
+        for label, choice in (
+            ("Previous", "previous"),
+            ("Next", "next"),
+            ("Keep and continue", "keep"),
+            ("Skip and continue", "skip"),
+            ("Keep remaining movies", "remaining"),
+        ):
+            self.review_menu.add_command(
+                label=local(owner, label), command=partial(self.review, choice)
+            )
         self.counts = ttk.Label(actions)
         self.counts.pack(side="left", padx=6)
 
@@ -130,10 +143,36 @@ class ScriptChoiceList:
                 )
             self.labels[number] = [choice.label for choice in choices]
             self.checked[number] = set(range(len(choices)))
+        if len(self.labels) > 1:
+            self.review_button.pack(side="right")
+        else:
+            self.review_button.pack_forget()
         self.update_marks()
 
-    def update_marks(self) -> None:
-        for number, labels in self.labels.items():
+    def review(self, action: str) -> None:
+        """Review one movie at a time without committing the batch."""
+        selection = self.table.selection()
+        numbers = list(self.labels)
+        index = numbers.index(int(selection[0].partition(":")[0])) if selection else 0
+        if action == "remaining":
+            self.set_rows((str(n) for n in numbers[index:]), True)
+            index = len(numbers) - 1
+        elif action == "previous":
+            index = max(0, index - 1)
+        else:
+            if action in ("keep", "skip"):
+                self.set_rows([str(numbers[index])], action == "keep")
+            if selection or action != "next":
+                index = min(index + 1, len(numbers) - 1)
+        row = str(numbers[index])
+        self.table.selection_set(row)
+        self.table.focus(row)
+        self.table.item(row, open=True)
+        self.table.see(row)
+
+    def update_marks(self, changed: set[int] | None = None) -> None:
+        for number in self.labels if changed is None else changed:
+            labels = self.labels[number]
             chosen = self.checked[number]
             whole = "☑" if len(chosen) == len(labels) else "–" if chosen else "☐"
             self.table.set(str(number), "use", whole)
@@ -150,15 +189,17 @@ class ScriptChoiceList:
         self.changed()
 
     def set_rows(self, rows: Iterable[str], wanted: bool) -> None:
+        changed = set()
         for row in rows:
             number, _, index = row.partition(":")
+            changed.add(int(number))
             every = range(len(self.labels[int(number)]))
             changes = {int(index)} if index else set(every)
             if wanted:
                 self.checked[int(number)] |= changes
             else:
                 self.checked[int(number)] -= changes
-        self.update_marks()
+        self.update_marks(changed)
 
     def is_checked(self, row: str) -> bool:
         number, _, index = row.partition(":")
@@ -200,12 +241,20 @@ class ScriptEditor:
         self.dialog: tk.Toplevel = tk.Toplevel(manager.dialog)
         self.dialog.title(f"{local(self.window, 'Edit Script')} — {path.name}")
         self.dialog.transient(manager.dialog)
-        self.dialog.rowconfigure(1, weight=1)
-        self.dialog.columnconfigure(0, weight=1)
-        self.gutter = tk.Canvas(self.dialog, width=54, highlightthickness=0, background="#e8eef5")
+        self.tabs = ttk.Notebook(self.dialog)
+        self.tabs.pack(fill="both", expand=True)
+        self.scripts = ttk.Frame(self.tabs)
+        self.page = ttk.Frame(self.tabs)
+        self.tabs.add(self.scripts, text=manager.say("Scripts"))
+        self.tabs.add(self.page, text=manager.say("Edit Script"))
+        self.tabs.select(self.page)
+        self.page.rowconfigure(1, weight=1)
+        self.page.columnconfigure(0, weight=1)
+        self.browser: ScriptBrowser | None = None
+        self.gutter = tk.Canvas(self.page, width=54, highlightthickness=0, background="#e8eef5")
         self.gutter.grid(row=1, column=0, sticky="nsw")
         self.code = tk.Text(
-            self.dialog,
+            self.page,
             width=78,
             height=22,
             wrap="none",
@@ -225,9 +274,9 @@ class ScriptEditor:
         self.code.edit_reset()
         self.code.mark_set("insert", "1.0")
         self.original = self.code.get("1.0", "end-1c")
-        scroll = ttk.Scrollbar(self.dialog, command=self.code.yview)
+        scroll = ttk.Scrollbar(self.page, command=self.code.yview)
         scroll.grid(row=1, column=1, sticky="ns")
-        horizontal = ttk.Scrollbar(self.dialog, orient="horizontal", command=self.code.xview)
+        horizontal = ttk.Scrollbar(self.page, orient="horizontal", command=self.code.xview)
         horizontal.grid(row=2, column=0, sticky="ew")
         self.paint_job: str | None = None
 
@@ -250,14 +299,17 @@ class ScriptEditor:
         self._build_debug_menu()
         self._build_search()
         self._build_actions()
+        self.build_watches()
+        self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
+        for control in (self.dialog, self.code, self.search_box):
+            control.bind("<Control-Tab>", self.browse)
         make_modal(self.dialog, focus=self.code)
 
     def _build_debug_menu(self) -> None:
         say = self.manager.say
-        menu = tk.Menu(self.dialog, tearoff=False)
+        menu = self.menu = tk.Menu(self.dialog, tearoff=False)
         self.dialog.configure(menu=menu)
         menu.add_command(label=say("Scripts"), accelerator="Ctrl+Tab", command=self.browse)
-        self.dialog.bind("<Control-Tab>", lambda _: self.browse())
         actions = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label=say("Debugger"), menu=actions)
         for label, key, callback in (
@@ -267,9 +319,10 @@ class ScriptEditor:
             ("Breakpoint", "F5", self.toggle_stop),
         ):
             actions.add_command(label=say(label), accelerator=key, command=callback)
-            self.dialog.bind(f"<{key}>", partial(lambda action, _: action(), callback))
+            self.dialog.bind(f"<{key}>", partial(self.debug_key, key, callback))
         actions.add_command(label=say("Clear breakpoints"), command=self.clear_stops)
         actions.add_command(label=say("Add watch"), accelerator="Ctrl+F5", command=self.watch)
+        actions.add_command(label=say("Watches"), command=self.show_watches)
         self.dialog.bind("<Control-F5>", self.watch)
         actions.add_separator()
         actions.add_command(
@@ -289,6 +342,15 @@ class ScriptEditor:
         self.code.bind("<Button-3>", popup)
 
         def help_text() -> None:
+            if self.on_list():
+                messagebox.showinfo(
+                    say("Scripts"),
+                    say(
+                        "Enter opens the selection. Ctrl+Tab returns to the editor without losing changes."
+                    ),
+                    parent=self.dialog,
+                )
+                return
             save_key = key_text("Mod+S")
             messagebox.showinfo(
                 say("Help"),
@@ -311,8 +373,57 @@ class ScriptEditor:
         menu.add_command(label=say("Help"), command=help_text)
         self.dialog.bind("<F1>", lambda _: help_text())
 
-    def watch(self, _event: tk.Event | None = None) -> str:
-        name = watch_name(self.code)
+    def build_watches(self) -> None:
+        say = self.manager.say
+        self.watch_bar = ttk.LabelFrame(self.page, text=say("Watches"))
+        self.watch_list = tk.Listbox(
+            self.watch_bar, height=3, exportselection=False, selectmode="extended"
+        )
+        self.watch_list.pack(side="left", fill="both", expand=True)
+        scroll = ttk.Scrollbar(self.watch_bar, command=self.watch_list.yview)
+        scroll.pack(side="left", fill="y")
+        self.watch_list.configure(yscrollcommand=scroll.set)
+        self.watch_list.bind("<Delete>", lambda _: self.remove_watches(False))
+        self.watch_entry = ttk.Entry(self.watch_bar, width=16)
+        self.watch_entry.pack(side="left", padx=4)
+        self.watch_entry.bind("<Return>", self.watch)
+        ttk.Button(
+            self.watch_bar, text=say("Add watch"), command=lambda: self.watch(typed=True)
+        ).pack(side="left")
+        for label, clear in (("Remove", False), ("Clear list", True)):
+            ttk.Button(
+                self.watch_bar, text=say(label), command=partial(self.remove_watches, clear)
+            ).pack(side="left", padx=2)
+        ttk.Button(self.watch_bar, text="×", width=2, command=self.watch_bar.grid_remove).pack(
+            side="left"
+        )
+        if self.manager.watches.get(self.path):
+            self.show_watches()
+
+    def show_watches(self) -> None:
+        self.watch_list.delete(0, "end")
+        for name in self.manager.watches.get(self.path, ()):
+            self.watch_list.insert("end", name)
+        self.watch_bar.grid(row=4, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 6))
+
+    def remove_watches(self, clear: bool) -> None:
+        watches = self.manager.watches.setdefault(self.path, [])
+        if clear:
+            watches.clear()
+        else:
+            for index in reversed(self.watch_list.curselection()):
+                del watches[index]
+        self.show_watches()
+
+    def watch(self, event: tk.Event | None = None, *, typed: bool = False) -> str:
+        if self.on_list():
+            return "break"
+        if typed or (event and event.widget is self.watch_entry):
+            name = self.watch_entry.get().strip().casefold()
+            if not re.fullmatch("[a-z_][a-z0-9_]{0,63}", name) or sensitive_parameter(name):
+                name = ""
+        else:
+            name = watch_name(self.code)
         watches = self.manager.watches.setdefault(self.path, [])
         if not name:
             self.found.set(self.manager.say("Use non-sensitive variable names only."))
@@ -321,15 +432,40 @@ class ScriptEditor:
         else:
             if name not in watches:
                 watches.append(name)
-            self.found.set(self.manager.say("Watches") + " · " + ", ".join(watches))
+            self.show_watches()
+            self.watch_entry.delete(0, "end")
+            index = watches.index(name)
+            self.watch_list.selection_set(index)
+            self.watch_list.see(index)
+            self.found.set("")
         return "break"
 
-    def browse(self) -> None:
-        if self.original != self.code.get("1.0", "end-1c") or self.on_disk is None:
-            ScriptBrowser(self.manager, editor=self)
+    def on_list(self) -> bool:
+        return self.tabs.select() == str(self.scripts)
+
+    def browse(self, _event: tk.Event | None = None) -> str:
+        self.tabs.select(self.page if self.on_list() else self.scripts)
+        return "break"
+
+    def tab_changed(self, _event: tk.Event) -> None:
+        listing = self.on_list()
+        self.menu.entryconfigure(0, label=self.manager.say("Edit Script" if listing else "Scripts"))
+        self.menu.entryconfigure(1, state="disabled" if listing else "normal")
+        if listing:
+            if self.browser is None:
+                self.browser = ScriptBrowser(self.manager, editor=self)
+            self.browser.entry.focus_set()
         else:
-            self.close()
-            ScriptBrowser(self.manager)
+            self.code.focus_set()
+            self.schedule_paint()
+
+    def debug_key(self, key: str, action: Callable[[], None], _event: tk.Event) -> str:
+        if self.on_list():
+            if key == "F9" and self.browser:
+                self.browser.open(run=True)
+        else:
+            action()
+        return "break"
 
     def gutter_click(self, event: tk.Event) -> None:
         self.select_line(event)
@@ -378,6 +514,8 @@ class ScriptEditor:
                 self.dialog.grab_set()
                 self.code.focus_set()
                 self.schedule_paint()
+                if self.manager.watches.get(self.path) or self.watch_bar.winfo_manager():
+                    self.show_watches()
             if summary:
                 messagebox.showinfo(
                     self.manager.say("Unsaved preview"),
@@ -461,14 +599,16 @@ class ScriptEditor:
         return "break"
 
     def _build_search(self) -> None:
-        bar = ttk.Frame(self.dialog, padding=(8, 6))
+        bar = ttk.Frame(self.page, padding=(8, 6))
         bar.grid(row=0, column=0, columnspan=2, sticky="ew")
         self.wanted = tk.StringVar(self.dialog)
         self.match_case = tk.BooleanVar(self.dialog, value=False)
         self.found = tk.StringVar(self.dialog)
         ttk.Label(bar, text=local(self.window, "Find")).pack(side="left")
         # Selecting text here must not clear the match in the source.
-        self.search_box = ttk.Entry(bar, textvariable=self.wanted, width=28, exportselection=False)
+        self.search_box: ttk.Entry = ttk.Entry(
+            bar, textvariable=self.wanted, width=28, exportselection=False
+        )
         self.search_box.pack(side="left", padx=6)
         for label, backwards in (("Find Next", False), ("Find Previous", True)):
             ttk.Button(
@@ -492,7 +632,7 @@ class ScriptEditor:
         self.search_box.bind("<Escape>", self.leave_search)
 
     def _build_actions(self) -> None:
-        actions = ttk.Frame(self.dialog, padding=8)
+        actions = ttk.Frame(self.page, padding=8)
         actions.grid(row=3, column=0, columnspan=2, sticky="ew")
         ttk.Button(actions, text=local(self.window, "Cancel"), command=self.cancel).pack(
             side="right"
@@ -513,7 +653,9 @@ class ScriptEditor:
             actions, text=local(self.window, "Paste script"), command=self.paste_script
         ).pack(side="left", padx=4)
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
-        self.dialog.bind("<Escape>", lambda _event: self.cancel())
+        self.dialog.bind(
+            "<Escape>", lambda _event: self.browse() if self.on_list() else self.cancel()
+        )
 
     def copy_script(self) -> None:
         self.code.clipboard_clear()
@@ -594,6 +736,8 @@ class ScriptEditor:
         self.manager.dialog.grab_set()
 
     def save(self, *, close: bool = True) -> None:
+        if self.on_list():
+            self.tabs.select(self.page)
         if not self.manager.is_bundled(self.path):
             try:
                 now = read_script(self.path) if self.path.is_file() else None
@@ -636,6 +780,10 @@ class ScriptEditor:
                 self.original = self.code.get("1.0", "end-1c")
                 self.found.set(local(self.window, "Saved"))
             self.manager.add_paths([self.path])
+            if not close and self.browser:
+                for widget in self.scripts.winfo_children():
+                    widget.destroy()
+                self.browser = None
 
 
 @dataclass(slots=True)
@@ -1020,17 +1168,21 @@ class ScriptBrowser:
         self.manager = manager
         self.editor = editor
         say = manager.say
-        parent = editor.dialog if editor else manager.dialog
-        dialog = self.dialog = tk.Toplevel(parent)
-        dialog.title(say("Scripts"))
-        dialog.transient(parent)
+        if editor:
+            self.dialog = editor.dialog
+            dialog: ttk.Frame | tk.Toplevel = editor.scripts
+        else:
+            self.dialog = tk.Toplevel(manager.dialog)
+            self.dialog.title(say("Scripts"))
+            self.dialog.transient(manager.dialog)
+            dialog = self.dialog
         dialog.columnconfigure(0, weight=1)
         dialog.rowconfigure(1, weight=1)
         bar = ttk.Frame(dialog, padding=8)
         bar.grid(row=0, column=0, columnspan=2, sticky="ew")
         ttk.Label(bar, text=say("Search")).pack(side="left")
         self.search = tk.StringVar(dialog)
-        entry = ttk.Entry(bar, textvariable=self.search)
+        entry = self.entry = ttk.Entry(bar, textvariable=self.search)
         entry.pack(side="left", fill="x", expand=True, padx=6)
         self.detailed = manager.detailed
         self.sort_column: int | None = None
@@ -1064,12 +1216,19 @@ class ScriptBrowser:
         )
         actions = ttk.Frame(dialog, padding=8)
         actions.grid(row=3, column=0, columnspan=2, sticky="ew")
-        ttk.Button(actions, text=say("Cancel"), command=self.close).pack(side="right")
+        ttk.Button(actions, text=say("Back" if editor else "Cancel"), command=self.close).pack(
+            side="right"
+        )
         ttk.Button(actions, text=say("Open"), command=self.open).pack(side="right", padx=6)
+        ttk.Button(actions, text=say("Run") + "  F9", command=lambda: self.open(run=True)).pack(
+            side="right", padx=6
+        )
         ttk.Button(
             actions, text=say("Edit Script") + "…", command=lambda: self.open(edit=True)
         ).pack(side="left")
-        dialog.bind("<Control-Tab>", lambda _: self.open(edit=True))
+        if not editor:
+            dialog.bind("<Control-Tab>", lambda _: self.open(edit=True))
+            dialog.bind("<F9>", lambda _: self.open(run=True))
         self.columns()
         self.rows = []
         for path in manager.listed:
@@ -1095,11 +1254,13 @@ class ScriptBrowser:
             "<Double-Button-1>", lambda e: self.open() if self.table.identify_row(e.y) else None
         )
         entry.bind("<Down>", lambda _: self.table.focus_set())
-        dialog.bind("<Escape>", lambda _: self.close())
-        dialog.bind("<Return>", lambda _: self.open())
-        dialog.protocol("WM_DELETE_WINDOW", self.close)
+        for widget in (entry, self.table):
+            widget.bind("<Return>", lambda _: self.open(edit=editor is not None))
         self.fill()
-        make_modal(dialog, focus=entry)
+        if not editor:
+            self.dialog.bind("<Escape>", lambda _: self.close())
+            self.dialog.protocol("WM_DELETE_WINDOW", self.close)
+            make_modal(self.dialog, focus=entry)
 
     def columns(self) -> None:
         self.table.configure(displaycolumns="#all" if self.detailed.get() else ("name",))
@@ -1140,26 +1301,30 @@ class ScriptBrowser:
             self.rows[int(selection[0])][-1] if selection else self.manager.say("No matches")
         )
 
-    def open(self, *, edit: bool = False) -> None:
+    def open(self, *, edit: bool = False, run: bool = False) -> str:
         if selection := self.table.selection():
             index = int(selection[0])
             self.close()
             if self.editor:
                 if self.manager.listed[index] == self.editor.path:
-                    return
+                    if run:
+                        self.editor.run()
+                    return "break"
                 self.editor.cancel()
                 if self.editor.dialog.winfo_exists():
-                    return
+                    return "break"
             if index != self.manager.script_choice.current():
                 self.manager.script_choice.current(index)
                 self.manager.select_script()
-            if edit:
+            if run:
+                self.manager.run_saved()
+            elif edit or self.editor:
                 self.manager.edit_script()
+        return "break"
 
     def close(self) -> None:
-        self.dialog.destroy()
         if self.editor:
-            self.editor.dialog.grab_set()
-            self.editor.code.focus_set()
+            self.editor.tabs.select(self.editor.page)
         else:
+            self.dialog.destroy()
             self.manager.take_grab()

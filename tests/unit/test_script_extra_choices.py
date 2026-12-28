@@ -254,3 +254,24 @@ def test_review_again_after_excluding_empty_fields(tmp_path):
     assert filtered is not None
     assert [choice.label for choice in script_choices(filtered)] == ["Extra 1 “A”: Title"]
     assert titles(filtered.movie) == ["New", "B"] and filtered.movie.director == "Before"
+
+
+def test_separate_extra_picture_policy(staged, monkeypatch):
+    service, preview = staged
+    before = service.path.read_bytes()
+    with monkeypatch.context() as changes:
+
+        def fail(*args, **kwargs):
+            raise OSError("disk full")
+
+        changes.setattr(service, "apply_script_movies", fail)
+        files = set(service.path.parent.rglob("*"))
+        with pytest.raises(OSError):
+            apply_previews(service, [preview], "catalog_folder", extra_storage="link")
+        assert files == set(service.path.parent.rglob("*"))
+    apply_previews(service, [preview], "store", extra_storage="link")
+    movie = service.catalog.get(1)
+    assert movie.extras["native_picture_base64"]
+    assert movie.extras[KEY][1]["picture_path"].startswith(str(service.path.parent))
+    service.undo()
+    assert load(service.path).get(1) == load_bytes(service.path.parent, before)

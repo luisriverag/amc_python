@@ -333,9 +333,21 @@ class CatalogService:
         if links:
             self._persist(lambda catalog: apply_links(catalog, links))
 
-    def set_catalog_properties(self, properties: CatalogProperties) -> None:
-        """Persist the owner fields as a single undoable catalog change."""
-        self._persist(lambda catalog: catalog.set_properties(properties))
+    def set_catalog_properties(
+        self, properties: CatalogProperties, *, xml_encoding: str | None = None
+    ) -> None:
+        """Save contacts and an optional catalog XML preference in one undo step."""
+        from .export_settings import XML_COPY_ENCODINGS, XML_ENCODING_KEY
+
+        def update(catalog: Catalog) -> None:
+            if xml_encoding is not None:
+                if xml_encoding not in XML_COPY_ENCODINGS:
+                    raise ValueError("Choose an XML encoding from the list.")
+                catalog.metadata[XML_ENCODING_KEY] = xml_encoding
+            if properties != catalog.properties:
+                catalog.set_properties(properties)
+
+        self._persist(update)
 
     def set_new_record_defaults(self, form: Mapping[str, str]) -> None:
         """Save the values that hand-added movies and Extras start with."""

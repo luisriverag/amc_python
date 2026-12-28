@@ -75,8 +75,9 @@ def test_browser_to_editor(real_root, tmp_path, monkeypatch):
         menu.invoke("Help")
         info.assert_called_once()
     menu.invoke("Scripts")
-    browser = _toplevels(manager)[0]
-    table = _treeviews(browser)[0]
+    real_root.update()
+    assert _toplevels(manager) == [editor]
+    table = _treeviews(editor)[0]
     assert tuple(table["displaycolumns"]) == ("name",)
     assert table.set(table.selection()[0], "name") == "sample.ifs"
 

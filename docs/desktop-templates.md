@@ -33,8 +33,11 @@ open on the individual pages tab. The editor keeps its original draft.
    for both tabs or **Export** for the boxes checked on the left. The movie
    selection is independent of these buttons. An edited draft keeps the
    window open after export so that you can save the template separately.
-5. For CSV, XML, SQL, JSON or AMC, use **Other formats…**. The options dialog
-   inherits the current selection and sort order. Both HTML drafts stay open.
+5. Switch to **CSV**, **XML**, **SQL**, **JSON** or **AMC** at the top to
+   export another format. Each tab starts with the HTML scope and sort order
+   on first use, then keeps its own options. **Export…** asks for a destination
+   for that tab. Both HTML drafts stay open. **Open separately…** opens the
+   selected format in a separate options dialog.
 
 Settings remember file paths and options. Draft text and the local-path
 permission remain in this window. Only use trusted templates when opening

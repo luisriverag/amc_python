@@ -5,8 +5,10 @@ language selection by file name, author, description, version or folder.
 Turn off **Detailed list** to show file names only. Press Down to move to
 the list and Enter to choose a script. Click a column heading to sort, then click again to reverse the order. The
 manager remembers the list mode until it closes. **Edit Script** opens the
-selected file directly. Ctrl+Tab switches between the list and the editor.
-Returning to the same draft keeps your edits. Opening another file asks before discarding them. Opening a script checks its syntax.
+selected file directly. Use Ctrl+Tab to switch between **Scripts** and
+**Edit Script** without losing the cursor, undo history, search or draft.
+Enter opens the highlighted script. F9 starts its preview. Opening a
+different file asks before discarding edits. Opening a script checks its syntax.
 At large system font sizes, the **Scripts** menu groups editing, field locks,
 defaults and update commands to keep preview actions in reach.
 
@@ -47,9 +49,18 @@ this setting clears an existing preview. Clear **Show results** to see a
 summary instead of full change text. The checkboxes and Apply remain available.
 Failures and file exports always show the complete results.
 
+When several movies have changes, **Review movies** steps through them.
+**Keep and continue** checks all changes on the current movie and **Skip
+and continue** clears them. **Keep remaining movies** checks the current
+movie and every movie below it. To keep a partial selection, change the
+individual checkboxes and use **Next**. Only **Apply** writes the batch.
+
 In the script editor, F5 marks a line with a red dot. F9 starts a preview,
 F4 runs to the cursor and F8 starts at the first statement. Ctrl+S saves a user
-script in place. Ctrl+F5 adds the name at the cursor to your watches. F1 lists the keys. Right-click a paused
+script in place. Ctrl+F5 adds the name at the cursor to your watches.
+**Debugger → Watches** opens the list before execution. Type a name and
+press Enter to add it. Delete removes the selected names. F1 lists the keys.
+Right-click a paused
 statement to evaluate a name, add a watch, step or change breakpoints.
 Right-click the watch list to remove or clear entries.
 
@@ -83,7 +94,9 @@ regular variables can also contain sensitive values. Use **Remove** or Delete
 on selected watches, or **Clear list** to remove them all. The debugger holds
 up to 24 watch names per script until the manager closes and reads fresh
 values at every stop. Press Ctrl+F7 over a name or double-click a watch to
-inspect up to 65,536 characters in a scrollable window. Check breakpoint
+inspect up to 65,536 characters in a scrollable window. The inspector
+quotes strings in Pascal notation and shows a question mark for an
+unavailable value. Check breakpoint
 positions after inserting or removing lines.
 
 At completion, review the proposed changes in the manager. **Apply** saves

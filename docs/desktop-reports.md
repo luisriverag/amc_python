@@ -11,6 +11,7 @@ file. The page counter shows your position and the number of preview pages.
 | Refresh the current report | F5 |
 | First or last page | Ctrl+Home or Ctrl+End |
 | Previous or next page | Page Up or Page Down |
+| Go to a page | Ctrl+G, page number, Enter |
 | Zoom in or out | Ctrl+Page Up or Ctrl+Page Down |
 | Return to report settings | Escape |
 
@@ -36,6 +37,12 @@ approximate column widths and alignments. Visible memo fields are ordered
 top to bottom, then left to right. Confirmation replaces the previous
 column formatting and applies the detected settings.
 
+The importer matches first-page bands by vertical position. It can recover a
+literal report title, header, footer, `[PAGE#]` numbering, framed data cells
+and column captions aligned with data fields. A group header with one field
+such as `[Year]` can set grouping and page breaks. Check the preview before
+saving the recovered design as a reusable JSON layout.
+
 For text or unrecognized layouts, recovery searches for literal references
 such as `[Year]` and `[Label:Year]`. Check the list carefully since this
 fallback cannot distinguish hidden or unused fields. Up to 16 distinct
@@ -44,7 +51,9 @@ application to reproduce native FreeReport bands and object placement.
 
 Press F4 to edit the sample. Choose a field and press **Add**, select it in
 the list and use **Up** or **Down** to reorder. Double-click a column to
-edit its heading, width and alignment. The sample updates with your edits.
+edit its heading, width and alignment. Edit the report heading, page
+header or footer above the sample. Press Enter or leave the field to refresh
+the preview. **Page numbers** toggles the footer counter.
 **Apply** transfers them to the report settings. **Cancel** leaves them
 unchanged.
 

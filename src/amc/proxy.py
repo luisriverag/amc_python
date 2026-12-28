@@ -110,12 +110,17 @@ def proxy_record(settings: ProxySettings) -> dict[str, Any]:
 
 _active: ProxySettings | None = None
 _session_password = ""
+_scoped = False
 
 
-def configure(settings: ProxySettings | None) -> None:
+def configure(settings: ProxySettings | None, *, scoped: bool = False) -> None:
     """Use these settings from now on. None goes back to the environment variable."""
-    global _active
-    _active = None if settings is None else checked(settings)
+    global _active, _scoped
+    validated = None if settings is None else checked(settings)
+    if _scoped and (validated != _active or not scoped):
+        set_password("")
+    _scoped = scoped
+    _active = validated
 
 
 def start(option: str | None) -> None:
@@ -131,12 +136,34 @@ def current() -> ProxySettings:
     return parse_proxy(text) if text.strip() else ProxySettings()
 
 
+def validate_password(password: str) -> None:
+    if any(ord(char) < 32 for char in password):
+        raise ValueError("The proxy password cannot contain control characters.")
+
+
 def set_password(password: str) -> None:
     """Keep a password until the program ends."""
     global _session_password
-    if any(ord(char) < 32 for char in password):
-        raise ValueError("The proxy password cannot contain control characters.")
+    validate_password(password)
     _session_password = password
+
+
+def _account(settings: ProxySettings) -> str:
+    return f"proxy/{settings.host.lower()}:{settings.port}/{settings.username}"
+
+
+def remember(settings: ProxySettings, password: str) -> None:
+    from .scripts import system_keyring
+
+    if not settings.username or settings.mode != "manual":
+        raise ValueError("Enter a proxy user name to use the system keyring.")
+    if not password:
+        return
+    validate_password(password)
+    try:
+        system_keyring().set_password("amc-python", _account(settings), password)
+    except Exception:
+        raise ValueError("Configure a supported system keyring for AMC Python") from None
 
 
 def needs_password() -> bool:
@@ -154,7 +181,7 @@ def find_password() -> str:
     from .scripts import keyring_parameter
 
     try:
-        set_password(keyring_parameter(KEYRING_ACCOUNT))
+        set_password(keyring_parameter(_account(current()) if _scoped else KEYRING_ACCOUNT))
     except ValueError:
         return ""
     return _session_password

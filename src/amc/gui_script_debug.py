@@ -253,13 +253,13 @@ class Debugger:
         """Show long and multiline scalar values without invoking any script code."""
         parent = self.dialog
         assert parent is not None
-        value = self.session.inspect_variable(name, expanded=True)
+        value = self.session.inspect_variable(name, expanded=True, pascal=True)
         window = tk.Toplevel(parent)
         window.transient(parent)
         window.title(self.manager.say("Evaluate") + " — " + name)
         text = ScrolledText(window, width=65, height=12, wrap="word")
         text.pack(fill="both", expand=True, padx=8, pady=8)
-        text.insert("1.0", "—" if value is None else value)
+        text.insert("1.0", "?" if value is None else value)
         text.configure(state="disabled")
 
         def close() -> None:

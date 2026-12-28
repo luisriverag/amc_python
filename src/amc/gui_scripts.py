@@ -1347,7 +1347,12 @@ class ScriptManager:
                 self.window.service.catalog.metadata,
             )
             numbers = ScriptSession.new_numbers(kept)
-            result = apply_previews(self.window.service, kept, self.picture_storage())
+            result = apply_previews(
+                self.window.service,
+                kept,
+                self.picture_storage(),
+                extra_storage=self.window._preferences.options.script_extra_pictures,
+            )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
                 local(self.window, "Could not save script changes"),

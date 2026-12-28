@@ -986,8 +986,10 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
     )
     records = copy_extras(movie_copy, range(len(supplementary_rows(movie_copy))))
     if external is not None:
-        # Never follow filesystem references supplied by a system clipboard.
-        records = [{**record, "picture_path": "", "picture_base64": ""} for record in records]
+        # Never copy filesystem references supplied by the system clipboard.
+        # Embedded bytes are validated only if the corresponding row is selected.
+        movie_copy = replace(movie_copy, picture="")
+        records = [{**record, "picture_path": ""} for record in records]
     rows: list[tuple[int, str, object, object]] = []
     for number, movie in targets.items():
         rows.extend(
@@ -995,16 +997,10 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
             for key, value in source.items()
             if key not in PROTECTED and getattr(movie, key) != value
         )
-        # Only private copies can supply cover files. External links must
-        # never be followed as a side effect of reading a system clipboard.
-        if (
-            external is None
-            and (movie_copy.picture or movie_copy.extras.get("native_picture_base64"))
-            and (
-                movie.picture != movie_copy.picture
-                or movie.extras.get("native_picture_base64")
-                != movie_copy.extras.get("native_picture_base64")
-            )
+        if (movie_copy.picture or movie_copy.extras.get("native_picture_base64")) and (
+            movie.picture != movie_copy.picture
+            or movie.extras.get("native_picture_base64")
+            != movie_copy.extras.get("native_picture_base64")
         ):
             rows.append(
                 (
@@ -1067,17 +1063,58 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
                 definitions = {f.tag: f for f in editable_custom_fields(target, metadata)}
                 values = {tag: definitions[tag].validate(text) for tag, text in fields.items()}
                 changed[number] = with_custom_values(target, metadata, values)
+            # A single clipboard image may be selected for many movies. Check
+            # and fit each image once, but count every copy toward the limit.
+            import base64
+
+            from .native import CLIPBOARD_LIMIT
+
+            remaining = CLIPBOARD_LIMIT
+            prepared: dict[tuple[bool, str], tuple[str, str, int]] = {}
+
+            def artwork(encoded: str, path: str, *, extra: bool) -> tuple[str, str]:
+                nonlocal remaining
+                if external is None or not encoded:
+                    return encoded, path
+                key = (extra, encoded)
+                if key not in prepared:
+                    data, suffix = parent.service._checked_upload(
+                        base64.b64decode(encoded, validate=True), extra=extra
+                    )
+                    prepared[key] = (
+                        base64.b64encode(data).decode("ascii"),
+                        "picture" + suffix,
+                        len(data),
+                    )
+                payload, filename, size = prepared[key]
+                remaining -= size
+                if remaining < 0:
+                    raise ValueError("the combined embedded pictures exceed the byte limit")
+                return payload, filename
+
             for number in covers:
                 target = changed.get(number, targets[number])
                 extras = dict(target.extras)
                 extras.pop("native_picture_base64", None)
-                if embedded := movie_copy.extras.get("native_picture_base64"):
+                embedded, path = artwork(
+                    movie_copy.extras.get("native_picture_base64", ""),
+                    movie_copy.picture,
+                    extra=False,
+                )
+                if embedded:
                     extras["native_picture_base64"] = embedded
-                changed[number] = replace(target, picture=movie_copy.picture, extras=extras)
+                changed[number] = replace(target, picture=path, extras=extras)
             for number, indexes in additions.items():
+                selected_records = []
+                for i in sorted(indexes):
+                    record = records[i]
+                    if external is not None and record.get("picture_base64"):
+                        payload, path = artwork(str(record["picture_base64"]), "", extra=True)
+                        record = {**record, "picture_base64": payload, "picture_path": path}
+                    selected_records.append(record)
                 changed[number] = paste_extras(
                     changed.get(number, targets[number]),
-                    [records[i] for i in sorted(indexes)],
+                    selected_records,
                     xml="amc_xml" in metadata,
                 )
             parent.service.replace_many(changed.values())
@@ -1089,11 +1126,16 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
         dialog.destroy()
         parent.refresh()
 
+    def select_movie() -> None:
+        chosen = {rows[int(i)][0] for i in tree.selection()}
+        tree.selection_set([str(i) for i, row in enumerate(rows) if row[0] in chosen])
+
     actions = ttk.Frame(dialog)
     actions.pack(fill="x", padx=6, pady=6)
     for label, callback in (
         ("Select All", lambda: tree.selection_set(tree.get_children())),
         ("Select matching fields", select_field),
+        ("Select whole movie", select_movie),
         ("Clear selection", lambda: tree.selection_remove(*tree.selection())),
     ):
         ttk.Button(actions, text=local(dialog, label), command=callback, width=-5).pack(

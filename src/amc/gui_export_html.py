@@ -75,7 +75,16 @@ class HtmlTemplateDialog:
         self.dialog = dialog = tk.Toplevel(window)
         dialog.title("Export HTML template")
         dialog.transient(window.winfo_toplevel())
-        self.body = body = scrollable_settings(dialog)
+        self.formats = ttk.Notebook(scrollable_settings(dialog))
+        self.formats.pack(fill="both", expand=True)
+        self.body = body = ttk.Frame(self.formats)
+        self.formats.add(body, text="HTML")
+        self.panels: dict[str, ttk.Frame] = {}
+        self.exports: dict[str, ExportDialog] = {}
+        for name in ("csv", "xml", "sql", "json", "amc"):
+            page = ttk.Frame(self.formats)
+            self.panels[name] = page
+            self.formats.add(page, text=name.upper())
         self.full = tk.BooleanVar(value=True)
         self.full_template = tk.StringVar()
         self.individual = tk.BooleanVar(value=False)
@@ -126,8 +135,16 @@ class HtmlTemplateDialog:
         ttk.Button(buttons, text=local(window, "Cancel"), command=self.cancel).pack(
             side="left", padx=(0, 4)
         )
-        ttk.Button(buttons, text=local(window, "Export..."), command=self.accept).pack(side="left")
-        formats = ttk.Menubutton(buttons, text=local(dialog, "Other formats…"))
+        self.preview_button = ttk.Button(
+            buttons, text=local(window, "Preview Export"), command=self.preview_format
+        )
+        self.preview_button.pack(side="left", padx=4)
+        self.preview_button.state(["disabled"])
+        ttk.Button(buttons, text=local(window, "Export..."), command=self.export_format).pack(
+            side="left"
+        )
+        self.formats.bind("<<NotebookTabChanged>>", self.select_format)
+        formats = ttk.Menubutton(buttons, text=local(dialog, "Open separately…"))
         choices = tk.Menu(formats, tearoff=False)
         formats.configure(menu=choices)
         for name in ("csv", "xml", "sql", "json", "amc"):
@@ -154,8 +171,46 @@ class HtmlTemplateDialog:
         )
         make_modal(dialog, focus=full_entry)
 
-    def other_format(self, name: str) -> None:
-        """Keep both HTML drafts open while exporting the same selection elsewhere."""
+    def format_name(self) -> str:
+        # Select by widget identity, independent of how the tab is labeled.
+        selected = self.formats.select()
+        return next((name for name, panel in self.panels.items() if str(panel) == selected), "html")
+
+    def select_format(self, event: tk.Event | None = None) -> None:
+        name = self.format_name()
+        self.preview_button.state(["disabled" if name in ("html", "sql") else "!disabled"])
+        if name == "html" or name in self.exports:
+            return
+        export = ExportDialog(
+            self.window,
+            "",
+            name,
+            destination_exists=False,
+            embedded=(self.dialog, self.panels[name]),
+        )
+        export.scope.set(self.scope.get())
+        export.sort.set_text(self.sort.text())
+        self.exports[name] = export
+
+    def preview_format(self) -> None:
+        self.select_format()
+        if self.format_name() not in ("html", "sql"):
+            self.exports[self.format_name()].preview()
+
+    def export_format(self) -> None:
+        name = self.format_name()
+        if name == "html":
+            self.accept()
+            return
+        self.select_format()
+        target = self.choose_target(name)
+        if target:
+            export = self.exports[name]
+            export.destination = target
+            export.destination_exists = Path(target).exists()
+            export.accept()
+
+    def choose_target(self, name: str) -> str | None:
         target = pick(
             self.window,
             "export",
@@ -166,7 +221,7 @@ class HtmlTemplateDialog:
             filetypes=((name.upper(), "*." + name),),
         )
         if not target:
-            return
+            return None
         path = Path(target)
         if path.suffix.casefold() != "." + name or path.resolve() == self.window.path.resolve():
             self._refuse(
@@ -174,8 +229,14 @@ class HtmlTemplateDialog:
                 if path.resolve() == self.window.path.resolve()
                 else "Check the file extension."
             )
+            return None
+        return str(target)
+
+    def other_format(self, name: str) -> None:
+        target = self.choose_target(name)
+        if not target:
             return
-        export = ExportDialog(self.window, target, name, destination_exists=path.exists())
+        export = ExportDialog(self.window, target, name, destination_exists=Path(target).exists())
         export.scope.set(self.scope.get())
         export.sort.set_text(self.sort.text())
         export.dialog.transient(self.dialog)

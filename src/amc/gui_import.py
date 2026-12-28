@@ -106,6 +106,22 @@ class CsvReading:
         window._save_preferences()
 
 
+@dataclass(frozen=True)
+class CsvSource:
+    window: CatalogWindow
+    path: str
+    reading: CsvReading
+
+    def __call__(self, columns: dict[str, str]) -> Catalog:
+        return self.window.service.prepare_import(
+            self.path,
+            csv_delimiter=self.reading.separator,
+            csv_encoding=self.reading.encoding,
+            csv_format=self.reading.format,
+            csv_columns=columns,
+        )
+
+
 def ask_csv_reading(
     window: CatalogWindow, name: str, guess: CsvGuess | None = None
 ) -> CsvReading | None:
@@ -530,6 +546,69 @@ class ImportReview:
         self.set_checked(self.checked | matched if checked else self.checked - matched)
         return "break"
 
+    def _reader_controls(self, holder: ttk.Frame, source: CsvSource) -> None:
+        """Reparse in the preview, retaining assignments by heading when possible."""
+        from .storage import csv_headers
+
+        bar = ttk.Frame(holder)
+        bar.pack(side="top", anchor="w", pady=(0, 5))
+        ttk.Label(bar, text=local(self.window, "Separator")).pack(side="left")
+        separator = ttk.Combobox(bar, values=tuple(SEPARATORS), width=10)
+        separator.set(separator_name(source.reading.separator))
+        translate_choices(self.window, separator).pack(side="left", padx=4)
+        encoding = ttk.Combobox(bar, values=tuple(_ENCODINGS), state="readonly", width=18)
+        encoding.current(
+            tuple(_ENCODINGS.values()).index(
+                "utf-8-sig" if source.reading.encoding == "utf-8" else source.reading.encoding
+            )
+        )
+        translate_choices(self.window, encoding).pack(side="left", padx=4)
+
+        def reread() -> None:
+            try:
+                current = replace(
+                    source.reading,
+                    separator=parse_separator(separator.get()),
+                    encoding=_ENCODINGS[encoding.get()],
+                )
+                check_characters(current.separator, current.format.quote)
+                columns = csv_headers(
+                    source.path,
+                    encoding=current.encoding,
+                    delimiter=current.separator,
+                    quote=current.format.quote,
+                    metadata=self.window.service.catalog.metadata,
+                    headings=current.format.headings,
+                )
+                loader = replace(source, reading=current)
+                mapped = {
+                    name: self.headers.get(name, field if current.auto_assign else "")
+                    for name, field in columns.items()
+                }
+                movies = loader(mapped)
+            except _SERVICE_ERRORS as exc:
+                messagebox.showerror(
+                    local(self.window, "Could not import catalog"),
+                    local_error(self.dialog, exc),
+                    parent=self.dialog,
+                )
+                return
+            current.remember(self.window)
+            if tuple(mapped) == tuple(self.headers):
+                self.reload = loader
+                self.automatic = columns
+                self.show_file(movies)
+            else:
+                # The column and saved-map controls depend on the exact heading set.
+                fresh = ImportReview(self.window, movies, mapped, loader, automatic=columns)
+                fresh.policy.set(self.policy.get())
+                fresh.match.set(self.match.get())
+                self.dialog.destroy()
+
+        ttk.Button(bar, text=local(self.window, "Read again"), command=reread, width=-1).pack(
+            side="left"
+        )
+
     def _inline_mapping(self, holder: ttk.Frame) -> None:
         def use_saved(mapping: Mapping[str, str]) -> None:
             columns = fitted_columns(
@@ -538,6 +617,8 @@ class ImportReview:
             if columns != self.headers and not self.use_columns(columns, parent=self.dialog):
                 self.saved.show()
 
+        if isinstance(self.reload, CsvSource):
+            self._reader_controls(holder, self.reload)
         self.saved = ColumnMapBar(
             self.window, self.dialog, holder, read=lambda: dict(self.headers), apply=use_saved
         )

@@ -154,3 +154,40 @@ def test_external_paste_preserves_private_copy_and_protected_fields(real_root, t
     assert not supplementary_rows(target)[0].picture
     assert target.title == private.title and target.borrower == private.borrower
     assert w._clipboard == [private]
+
+
+def test_system_artwork_is_checked_and_rebased(real_root, tmp_path):
+    from base64 import b64encode
+    from io import BytesIO
+
+    from PIL import Image
+
+    w = _open_window(real_root, tmp_path)
+    w.table.selection_set("1")
+    stream = BytesIO()
+    Image.new("RGB", (4, 3), "blue").save(stream, "PNG")
+    encoded = b64encode(stream.getvalue()).decode("ascii")
+    source = paste_extras(
+        Movie(8, title="New", picture="../bad", extras={"native_picture_base64": encoded}),
+        [{"title": "Map", "picture_path": "../remote", "picture_base64": encoded}],
+        xml=False,
+    )
+    paste_fields_window(w, external=source)
+    panel = _toplevels(w)[-1]
+    tree = next(c for c in _descendants(panel) if isinstance(c, ttk.Treeview))
+    tree.selection_set(tree.get_children()[0])
+    _buttons(panel)["Select whole movie"].invoke()
+    assert len(tree.selection()) == len(tree.get_children())
+    with (
+        patch("tkinter.messagebox.askokcancel", return_value=True),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        _buttons(panel)["Apply Selected"].invoke()
+        error.assert_not_called()
+    target = w.service.catalog.get(1)
+    assert target.picture == "picture.png"
+    assert target.extras["native_picture_base64"] == encoded
+    extra = target.extras["native_supplementary_records"][0]
+    assert extra["picture_base64"] == encoded and extra["picture_path"] == "picture.png"
+    w.service.undo()
+    assert not supplementary_rows(w.service.catalog.get(1))

@@ -83,6 +83,7 @@ class MediaChoices:
     numbering: str = "next"
     duplicates: str = "add"
     pictures_as_extras: bool = False
+    extra_pictures: str = ""
 
 
 STANDARD_MEDIA = MediaChoices()
@@ -324,7 +325,7 @@ def finished_movies(
             (path, replace(movie, title=clean_filename(path.stem, rules)))
             for path, movie in entries
         ]
-    if choices.pictures:
+    if choices.pictures or choices.extra_pictures:
         try:
             # A relative picture path would be read from the catalog's folder later.
             full = [(path.absolute(), movie) for path, movie in entries]

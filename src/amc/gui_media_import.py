@@ -183,6 +183,7 @@ class MediaImportDialog:
             group,
             text=self.say("Use matching pictures as Extras instead of covers"),
             variable=self.flags["pictures_as_extras"],
+            command=self.update_states,
         )
         self.extra_destination.grid(row=4, column=0, columnspan=2, sticky="w")
         self._box(group, 5, "extra_mode", "Extra pictures", {**MEDIA_PICTURES, "": "Automatic"})
@@ -190,7 +191,9 @@ class MediaImportDialog:
         self._box(group, 3, "duplicates", "Duplicates", DUPLICATES)
         ttk.Label(
             group,
-            text=self.say("A picture has the name of its movie file, or the name “folder”."),
+            text=self.say(
+                "With covers enabled, a separate Extra mode imports the same artwork twice."
+            ),
             wraplength=460,
         ).grid(row=6, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
@@ -219,9 +222,6 @@ class MediaImportDialog:
         for widget in (self.recursive, self.extensions, self.common):
             widget.state(["!disabled" if folder else "disabled"])
 
-        self.boxes["extra_mode"][0].state(
-            ["!disabled" if self.flags["pictures_as_extras"].get() else "disabled"]
-        )
         deep = folder and self.flags["recursive"].get()
         self.depth.state(["!disabled" if deep else "disabled"])
         self.disk_tag.state(["!disabled" if self.flags["merge_parts"].get() else "disabled"])
@@ -300,7 +300,7 @@ class MediaImportDialog:
         choices = choices_from_text(values)
         if choices.pictures_as_extras and values["extra_mode"]:
             return replace(choices, pictures=values["extra_mode"])
-        return choices
+        return replace(choices, extra_pictures=values["extra_mode"])
 
     def scan(self) -> MediaRequest | None:
         try:

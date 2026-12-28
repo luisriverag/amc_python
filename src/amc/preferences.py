@@ -126,6 +126,7 @@ class FieldPlacement:
     height: int = 3  # Zero fits the text.
     new_row: bool = False
     full_width: bool = False
+    bounds: tuple[int, int, int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +174,17 @@ def _field_layouts(records: object) -> tuple[FieldLayout, ...]:
                 and 0 <= height <= 20
             ):
                 break
+            bounds = item.get("bounds")
+            if bounds is not None and not (
+                isinstance(bounds, list)
+                and len(bounds) == 4
+                and all(type(n) is int for n in bounds)
+                and 0 <= bounds[0] <= 8192
+                and 0 <= bounds[1] <= 30000
+                and 120 <= bounds[2] <= 8192
+                and 24 <= bounds[3] <= 2048
+            ):
+                break
             seen.add(tag)
             fields.append(
                 FieldPlacement(
@@ -182,6 +194,7 @@ def _field_layouts(records: object) -> tuple[FieldLayout, ...]:
                     height,
                     item.get("new_row") is True,
                     item.get("full_width") is True,
+                    tuple(bounds) if bounds is not None else None,
                 )
             )
         else:

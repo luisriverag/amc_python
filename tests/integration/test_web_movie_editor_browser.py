@@ -78,7 +78,7 @@ def test_custom_field_layout(tmp_path):
     with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
         base = f"http://127.0.0.1:{request.port}"
         browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
-        page = browser.new_page()
+        page = browser.new_page(has_touch=True)
         page.set_default_timeout(4000)
         page.goto(base + "/login")
         page.locator("[name=secret]").fill("test-editor-secret")
@@ -115,6 +115,17 @@ def test_custom_field_layout(tmp_path):
         page.locator("[name=custom_0]").fill("Room A")
         assert page.evaluate("document.body.scrollWidth <= innerWidth")
         page.get_by_text("Arrange fields", exact=True).click()
+        # Clicking another control commits the position on blur. The same click
+        # must still activate its button even when the row moves.
+        position.fill("1")
+        wide = page.get_by_role("button", name="Full width · Shelf")
+        wide.click()
+        assert wide.get_attribute("aria-pressed") == "true"
+        assert page.locator(".custom-entry").first.locator("[name=custom_0]").count()
+        position.fill("2")
+        wide.tap()
+        assert wide.get_attribute("aria-pressed") == "false"
+        assert page.locator(".custom-entry").first.locator("[name=custom_1]").count()
         page.get_by_text("Reset layout", exact=True).click()
         assert page.locator(".custom-entry").first.locator("[name=custom_0]").count()
         page.get_by_role("combobox", name="Saved layouts").select_option("Library")

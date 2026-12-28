@@ -16,6 +16,7 @@ from .gui_extra_values import ExtraValuesDialog
 from .gui_shortcuts import use_list_keys
 from .preferences import ICON_THEMES, MOVIE_TABLE_COLUMNS
 from .presentation import COLOR_TAGS as _COLOR_TAGS
+from .translations import local
 from .updates import GUIDE_URL
 
 if TYPE_CHECKING:
@@ -97,6 +98,11 @@ def _selection_menu(self: CatalogWindow, menu: tk.Menu) -> None:
     if sys.platform == "win32":
         from .movie_clipboard import exchange
 
+        menu.add_checkbutton(
+            label=local(self, "Share single movie copies with AMC 4.2 this session"),
+            variable=self._share_movie,
+            command=self.update_action_states,
+        )
         for caption, copy in (("Copy for AMC 4.2", True), ("Paste from AMC 4.2...", False)):
             self._add_tracked_menu_command(
                 menu, caption, caption, functools.partial(exchange, self, copy=copy)
@@ -613,7 +619,12 @@ def update_action_states(self: CatalogWindow) -> None:
         ("Paste Movies", writable and bool(getattr(self, "_clipboard", []))),
         (
             "Paste Selected Fields...",
-            writable and bool(selected) and len(getattr(self, "_clipboard", [])) == 1,
+            writable
+            and bool(selected)
+            and (
+                len(getattr(self, "_clipboard", [])) == 1
+                or (sys.platform == "win32" and self._share_movie.get())
+            ),
         ),
     ):
         control = getattr(self, "_toolbar_controls", {}).get("Movie", {}).get(command.rstrip("."))

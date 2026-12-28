@@ -212,6 +212,19 @@ MOVIE_EDITOR_SCRIPT = """
     options.append(columns,chooser,loadLayout,deleteLayout,nameInput,saveLayout,feedback);
     refreshLayouts();
     panel.querySelector("legend").after(bar);
+    // Blurring a position field can move the pressed button before mouseup.
+    // Wait for the click target to be fixed before committing the new order.
+    function pendingPosition(event) {
+      const button = event.target.closest("button");
+      return button && !button.draggable && items.some((item,index) =>
+        item.position === document.activeElement && item.position.value !== String(index+1));
+    }
+    panel.addEventListener("mousedown", event => {
+      if (event.button === 0 && pendingPosition(event)) event.preventDefault();
+    });
+    panel.addEventListener("click", event => {
+      if (pendingPosition(event)) event.target.closest("button").focus({preventScroll:true});
+    }, true);
     let dragged;
     for (const label of panel.querySelectorAll(":scope > label")) {
       const name = label.control.name;

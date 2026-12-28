@@ -26,10 +26,30 @@ class FieldGrid:
         self.labels = {field.tag: field.label for field in fields}
         self.default = FieldLayout("", 1, tuple(FieldPlacement(f.tag, f.kind) for f in fields))
         self.current = next((item for item in self.layouts() if not item.name), self.default)
+        self.editing = False
+        self.floating = False
+        self.handles: dict[str, ttk.Frame] = {}
+        self.start_bounds: dict[str, tuple[int, int, int, int]] = {}
+        self.space = ttk.Frame(group)
         bar = ttk.Frame(group)
         bar.grid(row=0, column=0, sticky="ew", padx=8, pady=4)
-        ttk.Button(
+        self.arranger = ttk.Button(
             bar, text=local(group, "Arrange fields"), command=lambda: ArrangeFields(self)
+        )
+        self.arranger.pack(side="left")
+        self.free = ttk.Button(bar, text=local(group, "Move and resize"), command=self.begin)
+        self.free.pack(side="left", padx=4)
+        self.tools = ttk.Frame(bar)
+        ttk.Button(self.tools, text=local(group, "Apply"), command=lambda: self.finish(True)).pack(
+            side="left"
+        )
+        ttk.Button(
+            self.tools, text=local(group, "Cancel"), command=lambda: self.finish(False)
+        ).pack(side="left", padx=4)
+        ttk.Label(
+            self.tools,
+            text=local(group, "Drag a field to move it or its corner to resize."),
+            wraplength=280,
         ).pack(side="left")
         self.widgets = {field.tag: build_custom_field(editor, group, field) for field in fields}
         for widget in self.widgets.values():
@@ -48,12 +68,18 @@ class FieldGrid:
         ]
 
     def resize(self, _event: tk.Event) -> None:
+        if self.editing:
+            return
         columns = self.column_count(self.current)
-        if columns != self.columns:
+        if columns != self.columns or self.can_place(self.current) != self.floating:
             self.arrange(self.current)
         else:
             for widget in self.widgets.values():
-                if isinstance(widget, ttk.Label) and isinstance(widget.master, ttk.Frame):
+                if (
+                    not self.floating
+                    and isinstance(widget, ttk.Label)
+                    and isinstance(widget.master, ttk.Frame)
+                ):
                     span = int(widget.master.grid_info()["columnspan"])
                     wrap = max(100, self.group.winfo_width() * span // columns - 170)
                     if str(widget.cget("wraplength")) != str(wrap):
@@ -64,6 +90,101 @@ class FieldGrid:
         minimum = max(270, round(205 * float(self.group.tk.call("tk", "scaling"))))
         return max(1, min(layout.columns, self.group.winfo_width() // minimum))
 
+    def can_place(self, layout: FieldLayout) -> bool:
+        return all(
+            f.bounds and f.bounds[0] + f.bounds[2] <= self.group.winfo_width() - 6
+            for f in layout.fields
+        )
+
+    def begin(self) -> None:
+        """Overlay the real inputs so movement never mutates the field contents."""
+        self.group.update_idletasks()
+        self.editing = True
+        self.arranger.pack_forget()
+        self.free.pack_forget()
+        self.tools.pack(side="left")
+        self.original = self.current
+        top = min(w.master.winfo_y() for w in self.widgets.values())
+        existing = {f.tag: f.bounds for f in self.current.fields if self.floating}
+        for tag, w in self.widgets.items():
+            frame = w.master
+            self.start_bounds[tag] = existing.get(tag) or (
+                max(0, frame.winfo_x() - 3),
+                max(0, frame.winfo_y() - top),
+                max(
+                    120,
+                    min(
+                        self.group.winfo_width() - 8 - max(0, frame.winfo_x() - 3),
+                        frame.winfo_width(),
+                    ),
+                ),
+                max(24, min(2048, frame.winfo_height())),
+            )
+            overlay = ttk.Frame(
+                frame, relief="solid", borderwidth=1, cursor="fleur", takefocus=True
+            )
+            overlay.place(relwidth=1, relheight=1)
+            label = ttk.Label(overlay, text=self.labels[tag], anchor="center")
+            label.pack(fill="both", expand=True)
+            grip = ttk.Sizegrip(overlay)
+            grip.place(relx=1, rely=1, anchor="se")
+            self.handles[tag] = overlay
+            for part in (label, overlay, grip):
+                part.bind("<ButtonPress-1>", partial(self.press_field, tag, part is grip))
+                part.bind("<B1-Motion>", partial(self.drag_field, tag))
+                part.bind("<ButtonRelease-1>", lambda e: "break")
+            for key, dx, dy in (("Left", -1, 0), ("Right", 1, 0), ("Up", 0, -1), ("Down", 0, 1)):
+                overlay.bind("<" + key + ">", partial(self.nudge, tag, dx, dy))
+            overlay.bind("<Escape>", lambda e: self.finish(False))
+        self.arrange(self.positioned())
+        next(iter(self.handles.values())).focus_set()
+
+    def positioned(self) -> FieldLayout:
+        fields = tuple(replace(f, bounds=self.start_bounds[f.tag]) for f in self.current.fields)
+        return replace(self.current, name="", fields=fields)
+
+    def press_field(self, tag: str, size: bool, event: tk.Event) -> str:
+        self.handles[tag].focus_set()
+        self.drag_origin = (event.x_root, event.y_root, size, self.start_bounds[tag])
+        return "break"
+
+    def drag_field(self, tag: str, event: tk.Event) -> str:
+        x, y, size, bounds = self.drag_origin
+        return self.change(tag, event.x_root - x, event.y_root - y, size, bounds)
+
+    def nudge(self, tag: str, dx: int, dy: int, event: tk.Event) -> str:
+        return self.change(tag, dx, dy, bool(int(event.state) & 1), self.start_bounds[tag])
+
+    def change(
+        self, tag: str, dx: int, dy: int, size: bool, bounds: tuple[int, int, int, int]
+    ) -> str:
+        x, y, w, h = bounds
+        limit = min(8192, self.group.winfo_width() - 6)
+        if size:
+            w = max(120, min(limit - x, w + dx))
+            h = max(24, min(2048, h + dy))
+        else:
+            x = max(0, min(limit - w, x + dx))
+            y = max(0, min(30000, y + dy))
+        self.start_bounds[tag] = (x, y, w, h)
+        self.arrange(self.positioned())
+        self.widgets[tag].master.tkraise()
+        return "break"
+
+    def finish(self, save: bool) -> str:
+        if save and not _store_layout(self, self.editor.dialog, ""):
+            return "break"
+        self.editing = False
+        for overlay in self.handles.values():
+            overlay.destroy()
+        self.handles.clear()
+        self.tools.pack_forget()
+        self.arranger.pack(side="left")
+        self.free.pack(side="left", padx=4)
+        self.arrange(self.current if save else self.original)
+        self.free.focus_set()
+        return "break"
+
     def arrange(self, layout: FieldLayout) -> None:
         self.current = layout
         self.columns = self.column_count(layout)
@@ -71,6 +192,24 @@ class FieldGrid:
             self.group.columnconfigure(
                 i, weight=int(i < self.columns), uniform="field" if i < self.columns else ""
             )
+        self.floating = self.editing or self.can_place(layout)
+        if self.floating:
+            height = 0
+            for field in layout.fields:
+                assert field.bounds is not None
+                x, y, width, h = field.bounds
+                widget = self.widgets[field.tag]
+                frame = widget.master
+                assert isinstance(frame, ttk.Frame)
+                frame.grid_forget()
+                frame.place(in_=self.space, x=x, y=y, width=width, height=h)
+                frame.rowconfigure(0, weight=1)
+                widget.grid_configure(sticky="nsew" if isinstance(widget, tk.Text) else "ew")
+                height = max(height, y + h)
+            self.space.configure(height=height)
+            self.space.grid(row=1, column=0, columnspan=self.columns, sticky="ew")
+            return
+        self.space.grid_forget()
         row = 1
         column = 0
         for field in layout.fields:
@@ -81,6 +220,8 @@ class FieldGrid:
             widget = self.widgets[field.tag]
             frame = widget.master
             assert isinstance(frame, ttk.Frame)
+            frame.place_forget()
+            frame.rowconfigure(0, weight=0)
             frame.grid(row=row, column=column, columnspan=span, sticky="new")
             # Tk tab traversal follows stacking order.
             frame.tkraise()
@@ -255,10 +396,12 @@ class ArrangeFields:
         fields = list(self.grid.current.fields)
         if 0 <= index + delta < len(fields):
             fields.insert(index + delta, fields.pop(index))
-            self.display(replace(self.grid.current, fields=tuple(fields)), tag)
+            self.display(replace(self.grid.current, name="", fields=tuple(fields)), tag)
         return "break"
 
     def display(self, layout: FieldLayout, tag: str = "") -> None:
+        if layout is not self.original and layout.name == "":
+            layout = replace(layout, fields=tuple(replace(f, bounds=None) for f in layout.fields))
         self.grid.arrange(layout)
         self.columns.set(str(layout.columns))
         self.list.delete(*self.list.get_children())
@@ -344,34 +487,8 @@ class ArrangeFields:
             self.name.set("")
 
     def store(self, name: str, *, delete: bool = False) -> bool:
-        window = self.grid.editor.window
-        layouts = [
-            item
-            for item in window._preferences.field_layouts
-            if not (item.matches(self.original) and item.name.casefold() == name.casefold())
-        ]
-        if not delete:
-            if len(layouts) >= 64:
-                # Retire an old auto-saved view only, never silently delete a named preset.
-                old = next((x for x in layouts if not x.name), None)
-                if old is None:
-                    messagebox.showerror(
-                        self.dialog.title(),
-                        local(self.dialog, "Delete a saved layout to make room."),
-                        parent=self.dialog,
-                    )
-                    return False
-                layouts.remove(old)
-            layouts.append(replace(self.grid.current, name=name))
-        prefs = replace(window._preferences, field_layouts=tuple(layouts))
-        try:
-            save_preferences(prefs, window.preferences_path)
-        except OSError as error:
-            messagebox.showerror(
-                self.dialog.title(), local_error(self.dialog, error), parent=self.dialog
-            )
+        if not _store_layout(self.grid, self.dialog, name, delete):
             return False
-        window._preferences = prefs
         self.names()
         return True
 
@@ -387,3 +504,33 @@ class ArrangeFields:
         self.dialog.destroy()
         self.grid.editor.dialog.grab_set()
         self.grid.editor.jump_to_section(self.grid.group, self.grid.first())
+
+
+def _store_layout(grid: FieldGrid, dialog: tk.Toplevel, name: str, delete: bool = False) -> bool:
+    window = grid.editor.window
+    layouts = [
+        item
+        for item in window._preferences.field_layouts
+        if not (item.matches(grid.default) and item.name.casefold() == name.casefold())
+    ]
+    if not delete:
+        if len(layouts) >= 64:
+            # Retire an old auto-saved view only, never silently delete a named preset.
+            old = next((x for x in layouts if not x.name), None)
+            if old is None:
+                messagebox.showerror(
+                    dialog.title(),
+                    local(dialog, "Delete a saved layout to make room."),
+                    parent=dialog,
+                )
+                return False
+            layouts.remove(old)
+        layouts.append(replace(grid.current, name=name))
+    prefs = replace(window._preferences, field_layouts=tuple(layouts))
+    try:
+        save_preferences(prefs, window.preferences_path)
+    except OSError as error:
+        messagebox.showerror(dialog.title(), local_error(dialog, error), parent=dialog)
+        return False
+    window._preferences = prefs
+    return True

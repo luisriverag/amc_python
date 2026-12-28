@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from .custom_fields import editable_custom_fields
 from .gui_common import _SERVICE_ERRORS, _copy_windows_bytes
+from .import_pictures import move_links
 from .model import Movie
 from .native import CLIPBOARD_LIMIT, decode_clipboard_movie, encode_clipboard_movie
 from .supplementary import copy_extras, supplementary_rows
@@ -28,19 +29,14 @@ def expand_links(movie: Movie, folder: Path, *, standalone: bool = False) -> Mov
             return name
         return str(folder / name.replace("\\", "/"))
 
+    movie = move_links(movie, absolute)
     extras = dict(movie.extras)
-    records = (
-        copy_extras(movie, range(len(supplementary_rows(movie))))
-        if standalone
-        else extras.get("native_supplementary_records")
-    )
-    if isinstance(records, list):
-        extras["native_supplementary_records"] = [
-            {**r, "picture_path": absolute(str(r["picture_path"]))}
-            if r.get("picture_path") and not r.get("picture_base64")
-            else r
-            for r in records
-        ]
+    if standalone:
+        extras["native_supplementary_records"] = copy_extras(
+            movie, range(len(supplementary_rows(movie)))
+        )
+        # Standalone AMC records hold all Extras in the native list above.
+        extras.pop("xml_movie_sections", None)
     return replace(
         movie,
         picture=movie.picture if extras.get("native_picture_base64") else absolute(movie.picture),

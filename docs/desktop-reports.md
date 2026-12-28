@@ -30,10 +30,23 @@ for supported options and limits.
 
 For an older report, choose **Load layout** and select a local `.frf` or
 `.txt` file up to 4 MiB. Check the detected fields before replacing the
-columns. Confirming clears their previous formatting. Only literal references
-such as `[Year]` and `[Label:Year]` are recognized. Repeated fields appear
-once. Layout geometry, scripts and formulas are skipped. The original
-application is required for native FreeReport rendering.
+columns. With recognized FreeReport 2.3 records, the confirmation lists
+first-page paper size and orientation, a matching typeface and size, and
+approximate column widths and alignments. Visible memo fields are ordered
+top to bottom, then left to right. Confirmation replaces the previous
+column formatting and applies the detected settings.
+
+For text or unrecognized layouts, recovery searches for literal references
+such as `[Year]` and `[Label:Year]`. Check the list carefully since this
+fallback cannot distinguish hidden or unused fields. Up to 16 distinct
+columns are imported. Scripts and formulas never run. Use the original
+application to reproduce native FreeReport bands and object placement.
+
+Press F4 to edit the sample. Choose a field and press **Add**, select it in
+the list and use **Up** or **Down** to reorder. Double-click a column to
+edit its heading, width and alignment. The sample updates with your edits.
+**Apply** transfers them to the report settings. **Cancel** leaves them
+unchanged.
 
 ## Choose a sort order
 

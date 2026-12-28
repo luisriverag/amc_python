@@ -36,7 +36,8 @@ The next review remembers the setting from your last import.
 
 For CSV and database rows, choose a source heading and destination above
 the table. **Assign field** rereads the data with that mapping. Check the
-rows again before importing. **Columns** opens the full mapping editor.
+rows again before importing. **Saved column maps** in the review lets you
+apply, save, rename or delete mappings. **Columns** opens the full grid.
 
 **Allow duplicates** keeps both movies and renumbers incoming conflicts.
 Clear it to skip matches. Update policies disable this switch.
@@ -48,7 +49,11 @@ movies** for replacement or selective updates. **Help** or F1 explains the revie
 
 In **File → Import Database**, choose the source, table, columns and filters.
 The live **FROM** and **WHERE** boxes show the table and filters as you edit.
-They are read-only. **Preview SQL** shows a read-only query with placeholders for filter values
+Choose **Edit query** to type a listed table and up to three comparisons,
+using either AND or OR. For example, enter `year >= 1980 AND title CONTAINS 'Alien'`.
+Use double quotes around column names with spaces and double a single quote
+inside text. Apply updates the controls. The app binds values as parameters.
+Joins, expressions and arbitrary SQL are unavailable. **Preview SQL** shows a read-only query with placeholders for filter values
 and limits. PostgreSQL uses a source alias and a placeholder schema in this
 preview. **Clear filters** resets the conditions, sort and limit while keeping
 your columns. Ctrl+Enter runs the query. F5 reloads the table definitions.
@@ -63,10 +68,12 @@ Reload shows that same list. **Import** in the list inspects only the selection.
 Cancel returns to the choices. **Import** in the main dialog still imports all
 matches directly.
 
-To use artwork as Extras, enable **Use matching
-pictures as Extras instead of covers**. Under **Extra pictures**, Automatic
-uses the current picture mode. You can choose a separate mode even when covers are off.
-The dialog remembers the two choices independently.
+Set **Pictures** to link or store the cover. **Extra pictures** can
+independently link, copy or store the same artwork as an Extra. Choosing
+both imports the image twice. Leave Extra pictures on Automatic for just
+a cover. To import only an Extra, turn off covers or select **Use matching
+pictures as Extras instead of covers**. With that box checked, Automatic
+uses the cover storage mode.
 
 ## Catalog properties
 

@@ -6,6 +6,22 @@ then run `python -m coverage json` and `python tools/coverage_report.py`.
 Use a fresh coverage file for each build. The report reads `coverage.json`
 from the repository root.
 
+## Release checks
+
+CI runs a separate Chromium job with Python Playwright, Chromium and ffmpeg.
+To reproduce it with those dependencies installed, run
+`python -m pytest -q -rs tests/integration`. Check the skip summary and the
+folder selection and phone-width custom field tests.
+
+The Windows matrix must complete pytest on Python 3.10 through 3.13.
+A successful installer build alone cannot verify the embedded HTML windows.
+For a focused check, open HTML Template Editor and Print Preview repeatedly
+and run the tests below on Windows before tagging a release.
+
+```bash
+python -m pytest -q tests/gui/test_dialog_keys_gui.py tests/gui/test_gui_amc_reports.py tests/gui/test_gui_amc_output.py tests/gui/test_gui_template_tabs.py
+```
+
 ## Check the preference guides against the app
 
 From a development install, add the Python Playwright package and make

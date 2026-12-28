@@ -26,6 +26,7 @@ from .preferences import (
     save_preferences,
 )
 from .report_design import ACCENTS, FIELDS, SLOTS, TYPEFACES, ColumnStyle, ReportStyle
+from .report_recovery import recover_report
 from .sorting import sort_by_keys
 from .storage import _atomic_text
 from .texts import local_error
@@ -340,7 +341,15 @@ def print_preview(self: CatalogWindow) -> None:
         preset_actions, text=local(dialog, "Remove Print Preset"), command=remove_preset
     ).pack(side="left")
 
-    def content(mode: str, accent: str, *, sample: bool = False, rtf: bool = False) -> str:
+    def content(
+        mode: str,
+        accent: str,
+        *,
+        sample: bool = False,
+        rtf: bool = False,
+        draft_columns: list[str] | None = None,
+        draft_styles: dict[str, ColumnStyle] | None = None,
+    ) -> str:
         items = self._movies_by_scope(scope.get())
         if items is None:
             items = list(self.service.catalog)
@@ -356,14 +365,14 @@ def print_preview(self: CatalogWindow) -> None:
             catalog_path=self.path if artwork.get() else None,
             heading_text=inputs["heading"].get(),
             output="rtf" if rtf else "html",
-            columns=tuple(columns),
+            columns=tuple(columns if draft_columns is None else draft_columns),
             metadata=self.service.catalog.metadata,
             group=group_key(),
             group_pages=flags["breaks"].get(),
             font_size=int(size.get()),
             style=ReportStyle(
                 accent=accent,
-                styles=styles,
+                styles=styles if draft_styles is None else draft_styles,
                 header=inputs["header"].get()[:256],
                 footer=inputs["footer"].get()[:256],
                 numbered=flags["numbered"].get(),
@@ -374,11 +383,26 @@ def print_preview(self: CatalogWindow) -> None:
         )
 
     def preview() -> None:
+        draft_columns = columns.copy()
+        draft_styles = styles.copy()
+
+        def commit(mode: str, accent: str) -> None:
+            layout.update(layout=mode, accent=accent)
+            columns[:] = draft_columns
+            styles.clear()
+            styles.update(draft_styles)
+            refresh()
+
         layouts.designer(
             dialog,
             layout,
-            lambda mode, accent: content(mode, accent, sample=True),
-            lambda mode, accent: layout.update(layout=mode, accent=accent),
+            lambda mode, accent: content(
+                mode, accent, sample=True, draft_columns=draft_columns, draft_styles=draft_styles
+            ),
+            commit,
+            draft_columns,
+            draft_styles,
+            labels,
         )
 
     def transfer(save: bool) -> None:
@@ -403,16 +427,42 @@ def print_preview(self: CatalogWindow) -> None:
                 and path.suffix.casefold() in {".frf", ".txt"}
                 and path.resolve() != self.path.resolve()
             ):
-                recovered = layouts.recover_fields(path, keys)
+                recovered = recover_report(path, keys)
+                info = [recovered.paper]
+                if recovered.landscape is not None:
+                    info.append(local(dialog, "Landscape" if recovered.landscape else "Portrait"))
+                if recovered.font:
+                    info.append(TYPEFACES[recovered.font])
+                if recovered.size:
+                    info.append(str(recovered.size))
+                lines = [" · ".join(filter(None, info))] if any(info) else []
+                for key in recovered.columns:
+                    line = labels[key]
+                    if key in recovered.styles:
+                        style = recovered.styles[key]
+                        line += (
+                            " · "
+                            + local(dialog, layouts.WIDTHS[str(style.weight)])
+                            + " · "
+                            + local(dialog, layouts.ALIGNMENTS[style.alignment])
+                        )
+                    lines.append(line)
                 if messagebox.askyesno(
                     local(dialog, "Recover AMC report fields"),
-                    "\n".join(labels[f] for f in recovered)
-                    + "\n\n"
-                    + local(dialog, "Replace report columns?"),
+                    "\n".join(lines) + "\n\n" + local(dialog, "Replace report columns?"),
                     parent=dialog,
                 ):
-                    columns[:] = recovered
+                    columns[:] = recovered.columns
                     styles.clear()
+                    styles.update(recovered.styles)
+                    if recovered.paper:
+                        paper.set(recovered.paper)
+                    if recovered.landscape is not None:
+                        orientation.current(int(recovered.landscape))
+                    if recovered.font:
+                        font.current(tuple(TYPEFACES).index(recovered.font))
+                    if recovered.size:
+                        size.set(str(recovered.size))
                     refresh()
                     preset_box.set("")
                 return

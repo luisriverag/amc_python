@@ -956,11 +956,18 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
 
 
 def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None) -> None:
+    from dataclasses import replace
+
     from .custom_fields import editable_custom_fields, with_custom_values
     from .maintenance import apply_differences
     from .movie_clipboard import expand_links
     from .supplementary import copy_extras, paste_extras, supplementary_rows
 
+    if external is None and parent._share_movie.get():
+        from .movie_clipboard import exchange
+
+        exchange(parent, copy=False)
+        return
     if external is None and len(parent._clipboard) != 1:
         return
     movie_copy = external or parent._clipboard[0]
@@ -988,6 +995,25 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
             for key, value in source.items()
             if key not in PROTECTED and getattr(movie, key) != value
         )
+        # Only private copies can supply cover files. External links must
+        # never be followed as a side effect of reading a system clipboard.
+        if (
+            external is None
+            and (movie_copy.picture or movie_copy.extras.get("native_picture_base64"))
+            and (
+                movie.picture != movie_copy.picture
+                or movie.extras.get("native_picture_base64")
+                != movie_copy.extras.get("native_picture_base64")
+            )
+        ):
+            rows.append(
+                (
+                    number,
+                    "picture",
+                    movie.picture,
+                    movie_copy.picture or local(parent, "Stored picture"),
+                )
+            )
         for field in editable_custom_fields(movie, metadata):
             if field.tag in custom and field.value != custom[field.tag]:
                 rows.append((number, "custom:" + field.tag, field.value, custom[field.tag]))
@@ -1022,12 +1048,15 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
             standard = []
             changes: dict[int, dict[str, str]] = {}
             additions: dict[int, list[int]] = {}
+            covers: list[int] = []
             for row in selected:
                 number, key, _, value = row
                 if parent.service.catalog.get(number) != targets[number]:
                     raise ValueError("Fields changed. Review the differences again.")
                 if key.startswith("custom:"):
                     changes.setdefault(number, {})[key[7:]] = str(value)
+                elif key == "picture":
+                    covers.append(number)
                 elif key.startswith("Extra #"):
                     additions.setdefault(number, []).append(int(key[7:]) - 1)
                 else:
@@ -1038,6 +1067,13 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
                 definitions = {f.tag: f for f in editable_custom_fields(target, metadata)}
                 values = {tag: definitions[tag].validate(text) for tag, text in fields.items()}
                 changed[number] = with_custom_values(target, metadata, values)
+            for number in covers:
+                target = changed.get(number, targets[number])
+                extras = dict(target.extras)
+                extras.pop("native_picture_base64", None)
+                if embedded := movie_copy.extras.get("native_picture_base64"):
+                    extras["native_picture_base64"] = embedded
+                changed[number] = replace(target, picture=movie_copy.picture, extras=extras)
             for number, indexes in additions.items():
                 changed[number] = paste_extras(
                     changed.get(number, targets[number]),

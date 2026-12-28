@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tkinter as tk
 from concurrent.futures import Future
 from pathlib import Path
@@ -28,6 +29,53 @@ _OPERATORS = {
     "null": "Is null",
     "not_null": "Is not null",
 }
+
+
+# Only this small grammar is accepted. The provider receives the same validated
+# column names and bound parameters as it does from the filter controls.
+_TERM = re.compile(
+    r'(?P<field>"(?:[^"]|"")+"|\w+)\s*'
+    r"(?:(?P<null>IS\s+(?:NOT\s+)?NULL)\b|"
+    r"(?P<op><>|<=|>=|=|<|>|CONTAINS\b)\s*(?P<value>'(?:[^']|'')*'|[+-]?\d+(?:\.\d+)?))",
+    re.I,
+)
+
+
+def parse_conditions(text: str, columns: list[str]) -> tuple[bool, list[tuple[str, str, str]]]:
+    """Parse a flat WHERE expression without executing any of its text."""
+    text = text.strip()
+    join = ""
+    terms: list[tuple[str, str, str]] = []
+    ops = {v: k for k, v in web_sqlite.OPERATORS.items()}
+    ops["CONTAINS"] = "contains"
+    while text:
+        match = _TERM.match(text)
+        if not match or len(terms) >= len(web_sqlite.FILTERS):
+            raise ValueError("Choose a listed SQLite comparison or order.")
+        name = match["field"]
+        if name.startswith('"'):
+            name = name[1:-1].replace('""', '"')
+        if name not in columns:
+            raise ValueError("Choose listed SQLite columns.")
+        if match["null"]:
+            op = "not_null" if len(match["null"].split()) == 3 else "null"
+            value = ""
+        else:
+            op = ops[match["op"].upper()]
+            value = match["value"]
+            if value.startswith("'"):
+                value = value[1:-1].replace("''", "'")
+        if len(value) > 1024:
+            raise ValueError("Use up to 1024 characters per SQLite filter.")
+        terms.append((name, op, value))
+        text = text[match.end() :]
+        if text:
+            connector = re.match(r"\s+(AND|OR)\s+(?=\S)", text, re.I)
+            if not connector or join and join != connector[1].upper():
+                raise ValueError("Choose a listed SQLite comparison or order.")
+            join = connector[1].upper()
+            text = text[connector.end() :]
+    return join == "OR", terms
 
 
 class DatabaseImport:
@@ -131,6 +179,10 @@ class DatabaseImport:
             actions, text=say("Preview SQL"), command=self.preview, state="disabled"
         )
         self.sql.pack(side="left", padx=4)
+        self.edit = ttk.Button(
+            actions, text=say("Edit query"), command=self.edit_query, state="disabled"
+        )
+        self.edit.pack(side="left")
         self.run = ttk.Button(body, text=say("Run query"), command=self.execute, state="disabled")
         self.run.grid(row=3, column=2, sticky="ew")
         ttk.Button(body, text=say("Cancel"), command=d.destroy).grid(
@@ -186,6 +238,7 @@ class DatabaseImport:
         self.alias = self.sources[self.source.current()]
         self.run.state(["disabled"])
         self.sql.state(["disabled"])
+        self.edit.state(["disabled"])
         for var in self.clauses.values():
             var.set("")
         self.tables = {}
@@ -233,6 +286,7 @@ class DatabaseImport:
         self.sort.current(0)
         self.run.state(["!disabled"])
         self.sql.state(["!disabled"])
+        self.edit.state(["!disabled"])
         self.refresh_clauses()
 
     def clear_filters(self) -> None:
@@ -263,6 +317,72 @@ class DatabaseImport:
                 parts.clear()
         for key, var in self.clauses.items():
             var.set(parts.get(key, ""))
+
+    def edit_query(self) -> None:
+        panel = tk.Toplevel(self.dialog)
+        panel.transient(self.dialog)
+        panel.title(self.say("Edit query"))
+        panel.columnconfigure(1, weight=1)
+        source = ttk.Combobox(panel, values=tuple(self.tables), width=54)
+        source.set(self.table.get())
+        where = ttk.Entry(panel, width=54, font="TkFixedFont")
+        for index, (name, box) in enumerate((("FROM", source), ("WHERE", where))):
+            ttk.Label(panel, text=name).grid(row=index, column=0, padx=8)
+            box.grid(row=index, column=1, sticky="ew", padx=8, pady=5)
+        terms = []
+        for field, op, value in self.filters:
+            if not field.get():
+                continue
+            key = tuple(_OPERATORS)[op.current()]
+            column = '"' + field.get().replace('"', '""') + '"'
+            token = _OPERATORS[key].upper()
+            operand = (
+                "" if key in ("null", "not_null") else " '" + value.get().replace("'", "''") + "'"
+            )
+            terms.append(f"{column} {token}{operand}")
+        where.insert(0, (" OR " if self.match.current() else " AND ").join(terms))
+        ttk.Label(
+            panel,
+            text=self.say(
+                "Up to three conditions joined by AND or OR. Quote text with single quotes."
+            ),
+            wraplength=460,
+        ).grid(row=2, columnspan=2, padx=8, sticky="w")
+
+        def close() -> None:
+            panel.destroy()
+            self.dialog.grab_set()
+
+        def apply() -> None:
+            table = source.get()
+            try:
+                if table not in self.tables:
+                    raise ValueError("Choose a listed SQLite table.")
+                any_match, rows = parse_conditions(where.get(), self.tables[table])
+            except ValueError as exc:
+                messagebox.showerror(self.say("Edit query"), local_error(panel, exc), parent=panel)
+                return
+            if table != self.table.get():
+                self.table.set(table)
+                self.set_table()
+            self.match.current(int(any_match))
+            for i, (field, op, value) in enumerate(self.filters):
+                name, key, raw = rows[i] if i < len(rows) else ("", "eq", "")
+                field.set(name)
+                op.current(tuple(_OPERATORS).index(key))
+                value.delete(0, "end")
+                value.insert(0, raw)
+            self.refresh_clauses()
+            close()
+
+        actions = ttk.Frame(panel)
+        actions.grid(row=3, columnspan=2, sticky="e", padx=8, pady=8)
+        ttk.Button(actions, text=self.say("Cancel"), command=close).pack(side="left", padx=6)
+        ttk.Button(actions, text=self.say("Apply"), command=apply).pack(side="left")
+        panel.protocol("WM_DELETE_WINDOW", close)
+        panel.bind("<Escape>", lambda _event: close())
+        panel.bind("<Return>", lambda _event: apply())
+        make_modal(panel, focus=where)
 
     def preview(self) -> None:
         """Show placeholders only. Resolve provider names on the server at execution."""

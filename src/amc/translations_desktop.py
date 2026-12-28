@@ -1,6 +1,33 @@
 """Spanish and French sentences of the desktop windows."""
 
 DESKTOP_TEXTS = {
+    "Share single movie copies with AMC 4.2 this session": (
+        "Compartir copias de una película con AMC 4.2 durante esta sesión",
+        "Partager les copies d’un seul film avec AMC 4.2 pendant cette session",
+    ),
+    "Stored picture": ("Imagen guardada", "Image intégrée"),
+    "Edit query": ("Editar consulta", "Modifier la requête"),
+    "Up to three conditions joined by AND or OR. Quote text with single quotes.": (
+        "Hasta tres condiciones unidas con AND u OR. El texto va entre comillas simples.",
+        "Jusqu’à trois conditions reliées par AND ou OR. Placer le texte entre apostrophes.",
+    ),
+    "With covers enabled, a separate Extra mode imports the same artwork twice.": (
+        "Con carátulas activadas, un modo de extra distinto importa dos veces la misma imagen.",
+        "Avec les affiches activées, un mode supplémentaire importe deux fois la même image.",
+    ),
+    "Ctrl+↑ / Ctrl+↓   Next / previous free number": (
+        "Ctrl+↑ / Ctrl+↓   Número libre siguiente / anterior",
+        "Ctrl+↑ / Ctrl+↓   Numéro libre suivant / précédent",
+    ),
+    "Move and resize": ("Mover y cambiar tamaño", "Déplacer et redimensionner"),
+    "Drag a field to move it or its corner to resize.": (
+        "Arrastra un campo para moverlo o su esquina para ajustar el tamaño.",
+        "Faites glisser un champ pour le déplacer ou son coin pour le redimensionner.",
+    ),
+    "Relative link": ("Enlace relativo", "Lien relatif"),
+    "Custom PNG icon folder": ("Carpeta de iconos PNG", "Dossier des icônes PNG"),
+    "Show password": ("Mostrar contraseña", "Afficher le mot de passe"),
+    "Find setting": ("Buscar opción", "Trouver un réglage"),
     "Copy for AMC 4.2": ("Copiar para AMC 4.2", "Copier pour AMC 4.2"),
     "Paste from AMC 4.2": ("Pegar desde AMC 4.2", "Coller depuis AMC 4.2"),
     "Paste from AMC 4.2...": ("Pegar desde AMC 4.2...", "Coller depuis AMC 4.2..."),
@@ -383,6 +410,19 @@ DESKTOP_TEXTS = {
         "Usa UTF-8 para conservar todos los caracteres.",
         "Utilisez UTF-8 pour conserver tous les caractères.",
     ),
+    "Choose an XML encoding from the list.": (
+        "Elige una codificación XML de la lista.",
+        "Choisissez un encodage XML dans la liste.",
+    ),
+    "Other formats…": ("Otros formatos…", "Autres formats…"),
+    "Check the file extension.": (
+        "Comprueba la extensión del archivo.",
+        "Vérifiez l’extension du fichier.",
+    ),
+    "A web server may execute these files. Only publish trusted templates and catalog data. Continue?": (
+        "Un servidor web podría ejecutar estos archivos. Publica solo plantillas y datos de confianza. ¿Continuar?",
+        "Un serveur web peut exécuter ces fichiers. Publiez uniquement des modèles et données de confiance. Continuer ?",
+    ),
     "Export draft XML...": ("Exportar borrador XML...", "Exporter le brouillon XML..."),
     "Copy WMF": ("Copiar WMF", "Copier WMF"),
     "Copy SVG": ("Copiar SVG", "Copier le SVG"),
@@ -414,4 +454,32 @@ DESKTOP_TEXTS = {
         "Afficher un aperçu du dernier script lors de la recherche d’informations sur un film",
     ),
     "Allow clearing fields": ("Permitir borrar campos", "Autoriser l’effacement des champs"),
+    "Use up to 24 watches.": (
+        "Puedes seguir hasta 24 variables.",
+        "Vous pouvez surveiller jusqu’à 24 variables.",
+    ),
+    "Open the Script Manager to run scripts that do not get movie information.": (
+        "Abre el gestor de scripts para ejecutar scripts que no buscan datos de películas.",
+        "Ouvrez le gestionnaire de scripts pour exécuter des scripts qui ne recherchent pas de données de films.",
+    ),
+    "Lookup lists scripts that get movie information. It starts with selected movies.": (
+        "La búsqueda muestra scripts que obtienen datos de películas. Empieza con las películas seleccionadas.",
+        "La recherche affiche les scripts qui récupèrent des données de films. Elle commence par les films sélectionnés.",
+    ),
+    "F5 refreshes the list. Ctrl+Tab opens the editor. F9 previews changes.": (
+        "F5 actualiza la lista. Ctrl+Tab abre el editor. F9 muestra los cambios.",
+        "F5 actualise la liste. Ctrl+Tab ouvre l’éditeur. F9 affiche un aperçu des modifications.",
+    ),
+    "Enable movie information to list the script during lookup. Save a user copy to keep a bundled script unchanged.": (
+        "Activa la búsqueda de datos de películas para incluir este script en la lista de búsqueda. Guarda una copia de usuario para conservar el original.",
+        "Activez la recherche de données de films pour inclure ce script dans la liste de recherche. Enregistrez une copie personnelle pour préserver l’original.",
+    ),
+    "Set one numbered value per line. Choose a default from the available numbers.": (
+        "Introduce un valor numerado por línea. Elige un número predeterminado entre los disponibles.",
+        "Saisissez une valeur numérotée par ligne. Choisissez un numéro par défaut parmi les numéros disponibles.",
+    ),
+    "Parameters are requested before running. Keep private credentials out of script files.": (
+        "Los parámetros se solicitan antes de la ejecución. Evita guardar credenciales privadas en los scripts.",
+        "Les paramètres sont demandés avant l’exécution. Évitez de stocker des identifiants privés dans les scripts.",
+    ),
 }

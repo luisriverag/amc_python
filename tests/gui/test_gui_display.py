@@ -4276,13 +4276,18 @@ def test_large_dialog_commands_are_reachable(real_root, tmp_path, language):
             from time import monotonic
 
             dialog.geometry("960x360")
-            dialog.focus_force()
-            # X11 can deliver the resize and focus notifications in separate cycles.
+            # Finish geometry changes before moving focus. A late Map/FocusIn
+            # can otherwise return it to the dialog's default button on X11.
             deadline = monotonic() + 2
-            while dialog.winfo_height() > 360 or dialog.focus_get() is not dialog:
+            while dialog.winfo_height() > 360:
                 real_root.update()
                 assert monotonic() < deadline
+            dialog.focus_force()
             real_root.update()
+            while dialog.focus_get() is not dialog:
+                assert monotonic() < deadline, dialog.focus_get()
+                dialog.focus_force()
+                real_root.update()
             assert canvas.yview()[1] < 1
             dialog.event_generate("<Next>")
             real_root.update()

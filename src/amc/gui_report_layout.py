@@ -14,6 +14,7 @@ from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
 from .library_tools import LABELS, REPORTS
 from .preferences import PRINT_MARGINS, PRINT_PAPERS
 from .report_design import ACCENTS, ALIGNMENTS, SLOTS, TYPEFACES, WIDTHS, ColumnStyle
+from .report_recovery import recover_report
 from .texts import local_error
 from .translations import local
 
@@ -134,6 +135,9 @@ def designer(
     options: Mapping[str, str],
     render: Callable[[str, str], str],
     commit: Callable[[str, str], None],
+    columns: list[str],
+    styles: dict[str, ColumnStyle],
+    labels: dict[str, str],
 ) -> None:
     """Preview up to four movies with the same renderer used for the final file."""
     from tkinterweb import HtmlFrame
@@ -161,8 +165,75 @@ def designer(
         translate_choices(panel, box)
         box.grid(row=1, column=index, sticky="ew", padx=5)
         boxes.append(box)
-    preview = HtmlFrame(panel, messages_enabled=False)
-    preview.grid(row=1, sticky="nsew")
+    split = ttk.Panedwindow(panel, orient="horizontal")
+    split.grid(row=1, sticky="nsew")
+    controls = ttk.Frame(split, padding=6)
+    split.add(controls, weight=0)
+    preview = HtmlFrame(split, messages_enabled=False)
+    split.add(preview, weight=1)
+    field = ttk.Combobox(controls, values=tuple(labels.values()), state="readonly", width=22)
+    field.current(0)
+    field.pack(fill="x")
+    chosen = tk.Listbox(controls, exportselection=False, height=6)
+    actions = ttk.Frame(controls)
+    actions.pack(side="bottom", fill="x", pady=4)
+    chosen.pack(expand=True, fill="both", pady=5)
+    keys = list(labels)
+
+    def list_columns(index: int = 0) -> None:
+        chosen.delete(0, "end")
+        for key in columns:
+            chosen.insert("end", styles.get(key, ColumnStyle()).caption or labels[key])
+        if columns:
+            index = min(index, len(columns) - 1)
+            chosen.selection_set(index)
+            chosen.see(index)
+
+    def edit(action: str) -> None:
+        index = next(iter(chosen.curselection()), 0)
+        if action == "Add":
+            key = keys[field.current()]
+            if key in columns:
+                list_columns(columns.index(key))
+                return
+            if len(columns) >= len(SLOTS):
+                panel.bell()
+                return
+            index = len(columns)
+            columns.append(key)
+        elif not columns:
+            field.focus_set()
+            return
+        elif action == "Remove":
+            styles.pop(columns.pop(index), None)
+        elif action == "Format…":
+            key = columns[index]
+
+            def update(style: ColumnStyle) -> None:
+                styles[key] = style
+                list_columns(index)
+                refresh()
+
+            column_settings(panel, labels[key], styles.get(key, ColumnStyle()), update)
+            return
+        else:
+            target = index + (-1 if action == "Up" else 1)
+            if not 0 <= target < len(columns):
+                return
+            columns.insert(target, columns.pop(index))
+            index = target
+        list_columns(index)
+        refresh()
+
+    actions.columnconfigure((0, 1), weight=1)
+    for i, action in enumerate(("Add", "Remove", "Up", "Down", "Format…")):
+        ttk.Button(actions, text=local(dialog, action), command=partial(edit, action)).grid(
+            row=i // 2, column=i % 2, columnspan=2 if i == 4 else 1, sticky="ew"
+        )
+    chosen.bind("<Double-1>", lambda event: edit("Format…"))
+    chosen.bind("<Return>", lambda event: edit("Format…"))
+    chosen.bind("<Delete>", lambda event: edit("Remove"))
+    list_columns()
 
     def settings() -> tuple[str, str]:
         return tuple(LAYOUTS)[boxes[0].current()], tuple(ACCENTS)[boxes[1].current()]
@@ -198,7 +269,6 @@ def designer(
 
 def preview_pages(document: str, capacity: int) -> list[str]:
     """Split only the escaped markup produced by render_report. Keep groups and rows intact."""
-    import re
 
     document = re.sub(r'<button onclick="window.print\(\)">.*?</button>', "", document, count=1)
     cards = "<main>" in document
@@ -374,25 +444,4 @@ def page_viewer(
 
 
 def recover_fields(path: Path, fields: list[str]) -> list[str]:
-    """Recover literal AMC field references only. Never interpret FreeReport code."""
-    limit = 4 * 1024 * 1024
-    with path.open("rb") as stream:
-        raw = stream.read(limit + 1)
-    if len(raw) > limit:
-        raise ValueError("File exceeds 4 MiB.")
-    names = {"formattedtitle": "title", "disks": "media_count", "size": "file_size"}
-    for field in fields:
-        name = field[7:] if field.startswith("custom:") else field.replace("_", "")
-        names.setdefault(name.casefold(), field)
-    selected: list[str] = []
-    pattern = re.compile(r"\[(?:label:)?([a-z_][a-z0-9_]{0,99})\]", re.I | re.ASCII)
-    for data, codec in ((raw, "cp1252"), (raw, "utf-16-le"), (raw[1:], "utf-16-le")):
-        for match in pattern.finditer(data.decode(codec, errors="replace")):
-            key = names.get(match[1].casefold())
-            if key and key in fields and key not in selected:
-                selected.append(key)
-                if len(selected) == len(SLOTS):
-                    return selected
-    if not selected:
-        raise ValueError("No matching fields.")
-    return selected
+    return recover_report(path, fields).columns

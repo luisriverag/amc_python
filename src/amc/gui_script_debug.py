@@ -7,6 +7,7 @@ import tkinter as tk
 from functools import partial
 from pathlib import Path
 from tkinter import ttk
+from tkinter.scrolledtext import ScrolledText
 from typing import TYPE_CHECKING
 
 from .gui_layout import _wrap_toolbar
@@ -37,8 +38,10 @@ class Debugger:
         self.path = path
         self.step = not manager.debug_run
         self.depth: int | None = None
-        self.cursor = manager.debug_cursor
-        self.lines = manager.breakpoints.setdefault(path, set())
+        self.cursor = ("", manager.debug_cursor)
+        self.unit = ""
+        self.stops = manager.unit_stops.setdefault(path, {})
+        self.stops[""] = manager.breakpoints.setdefault(path, set())
         self.watches = manager.watches.setdefault(path, [])
         self.dialog: tk.Toplevel | None = None
         self.number = 0
@@ -90,19 +93,16 @@ class Debugger:
         horizontal = ttk.Scrollbar(dialog, orient="horizontal", command=self.code.xview)
         horizontal.grid(row=3, column=0, sticky="ew", padx=(8, 0))
         self.code.configure(yscrollcommand=scroll.set, xscrollcommand=horizontal.set)
-        source = self.session.source.split("\n")
-        self.code.insert(
-            "1.0", "\n".join(f"{n:>5}  {line.rstrip(chr(13))}" for n, line in enumerate(source, 1))
-        )
-        self.code.configure(state="disabled")
         self.code.tag_configure("current", background="#ffedac", foreground="#26221a")
         self.code.tag_configure("stop", background="#952629", foreground="white")
-        self.code.bind("<Double-Button-1>", self.double_click)
-        for line in self.lines:
-            self.code.tag_add("stop", f"{line}.0", f"{line}.5")
+        self.code.bind("<Button-1>", self.click_gutter)
+        self.code.bind("<Double-Button-1>", self.keep_stop)
+        self.show_source("")
         self.code_menu = tk.Menu(self.code, tearoff=False)
         self.code_menu.add_command(
-            label=say("Evaluate"), accelerator="Ctrl+F7", command=self.inspect
+            label=say("Evaluate"),
+            accelerator="Ctrl+F7",
+            command=lambda: self.inspect(expanded=True),
         )
         self.code_menu.add_command(
             label=say("Add watch"), accelerator="Ctrl+F5", command=lambda: self.inspect(True)
@@ -143,6 +143,8 @@ class Debugger:
         table_scroll.grid(row=5, column=1, sticky="ns")
         self.table.configure(yscrollcommand=table_scroll.set)
         self.table.bind("<Delete>", lambda _: self.remove(False))
+        self.table.bind("<Return>", lambda _: self.open_watch())
+        self.table.bind("<Double-Button-1>", lambda _: self.open_watch())
         self.watch_menu = tk.Menu(self.table, tearoff=False)
         self.watch_menu.add_command(
             label=say("Remove"), accelerator="Del", command=lambda: self.remove(False)
@@ -161,8 +163,10 @@ class Debugger:
         ):
             dialog.bind(f"<{key}>", partial(self.resume, cmd))
         dialog.bind("<F5>", lambda _: self.toggle())
-        dialog.bind("<Control-F5>", lambda _: self.inspect(True))
-        dialog.bind("<Control-F7>", lambda _: self.inspect())
+        dialog.bind("<Control-F5>", lambda e: self.inspect(True, at_cursor=e.widget is self.code))
+        dialog.bind(
+            "<Control-F7>", lambda e: self.inspect(at_cursor=e.widget is self.code, expanded=True)
+        )
         dialog.protocol("WM_DELETE_WINDOW", lambda: self.action.set("stop"))
 
     def menu(self, event: tk.Event) -> str:
@@ -191,7 +195,28 @@ class Debugger:
     def resume(self, cmd: str, _event: tk.Event) -> None:
         self.action.set(cmd)
 
-    def double_click(self, event: tk.Event) -> str | None:
+    @property
+    def lines(self) -> set[int]:
+        return self.stops.setdefault(self.unit, set())
+
+    def show_source(self, unit: str) -> None:
+        self.unit = unit
+        source = self.session.source_for(unit).split("\n")
+        self.code.configure(state="normal")
+        self.code.delete("1.0", "end")
+        self.code.insert(
+            "1.0", "\n".join(f"{n:>5}  {line.rstrip(chr(13))}" for n, line in enumerate(source, 1))
+        )
+        self.code.configure(state="disabled")
+        for line in self.lines:
+            if line <= len(source):
+                self.code.tag_add("stop", f"{line}.0", f"{line}.5")
+
+    def keep_stop(self, event: tk.Event) -> str | None:
+        pos = self.code.index(f"@{event.x},{event.y}")
+        return "break" if int(pos.split(".")[1]) < 6 else None
+
+    def click_gutter(self, event: tk.Event) -> str | None:
         pos = self.code.index(f"@{event.x},{event.y}")
         if int(pos.split(".")[1]) < 6:
             self.code.mark_set("insert", pos)
@@ -207,22 +232,51 @@ class Debugger:
         if line in self.lines:
             self.lines.remove(line)
             self.code.tag_remove("stop", f"{line}.0", f"{line}.5")
-        elif len(self.lines) < 24:
+        else:
             self.lines.add(line)
             self.code.tag_add("stop", f"{line}.0", f"{line}.5")
-        else:
-            self.feedback.set(self.manager.say("Use up to 24 breakpoints or watches."))
 
     def clear(self) -> None:
-        self.lines.clear()
+        for stops in self.stops.values():
+            stops.clear()
         self.code.tag_remove("stop", "1.0", "end")
 
     def read(self, name: str) -> str:
         value = self.session.inspect_variable(name)
         return "—" if value is None else value
 
-    def inspect(self, add: bool = False) -> None:
-        name = watch_name(self.code, self.name.get())
+    def open_watch(self) -> None:
+        if selection := self.table.selection():
+            self.show_value(selection[0])
+
+    def show_value(self, name: str) -> None:
+        """Show long and multiline scalar values without invoking any script code."""
+        parent = self.dialog
+        assert parent is not None
+        value = self.session.inspect_variable(name, expanded=True)
+        window = tk.Toplevel(parent)
+        window.transient(parent)
+        window.title(self.manager.say("Evaluate") + " — " + name)
+        text = ScrolledText(window, width=65, height=12, wrap="word")
+        text.pack(fill="both", expand=True, padx=8, pady=8)
+        text.insert("1.0", "—" if value is None else value)
+        text.configure(state="disabled")
+
+        def close() -> None:
+            window.destroy()
+            parent.grab_set()
+            self.code.focus_set()
+
+        ttk.Button(window, text=self.manager.say("Close"), command=close).pack(pady=(0, 8))
+        window.protocol("WM_DELETE_WINDOW", close)
+        window.bind("<Escape>", lambda _: close())
+        window.grab_set()
+        text.focus_set()
+
+    def inspect(
+        self, add: bool = False, *, at_cursor: bool = False, expanded: bool = False
+    ) -> None:
+        name = watch_name(self.code, "" if at_cursor else self.name.get())
         self.code.tag_remove("sel", "1.0", "end")
         if not name:
             self.feedback.set(self.manager.say("Use non-sensitive variable names only."))
@@ -230,9 +284,11 @@ class Debugger:
         self.name.set(name)
         value = self.read(name)
         self.feedback.set(f"{name} = {value}")
+        if expanded:
+            self.show_value(name)
         if add and not self.table.exists(name):
             if len(self.table.get_children()) >= 24:
-                self.feedback.set(self.manager.say("Use up to 24 breakpoints or watches."))
+                self.feedback.set(self.manager.say("Use up to 24 watches."))
                 return
             self.table.insert("", "end", iid=name, values=(name, value))
             self.watches.append(name)
@@ -245,22 +301,23 @@ class Debugger:
         self.feedback.set("")
 
     def trace(self, unit: str, line: int, token: str) -> None:
-        hit = not unit and (line == self.cursor or line in self.lines)
+        hit = (unit, line) == self.cursor or line in self.stops.get(unit, ())
         over = self.depth is not None and self.session.call_depth <= self.depth
         if not (self.step or over or hit):
             return
-        if not unit and line == self.cursor:
-            self.cursor = 0
+        if (unit, line) == self.cursor:
+            self.cursor = ("", 0)
         if self.dialog is None:
             self.build()
         dialog = self.dialog
         assert dialog is not None
         self.location.set(f"#{self.number}  ·  {unit or self.path.name}:{line}  ·  {token[:90]}")
         self.code.tag_remove("current", "1.0", "end")
-        if not unit:
-            self.code.tag_add("current", f"{line}.5", f"{line}.end")
-            self.code.mark_set("insert", f"{line}.7")
-            self.code.see("insert")
+        if self.unit != unit:
+            self.show_source(unit)
+        self.code.tag_add("current", f"{line}.5", f"{line}.end")
+        self.code.mark_set("insert", f"{line}.7")
+        self.code.see("insert")
         for name in self.table.get_children():
             self.table.set(name, "value", self.read(name))
         self.feedback.set(
@@ -283,7 +340,7 @@ class Debugger:
         self.step = cmd == "step"
         self.depth = self.session.call_depth if cmd == "over" else None
         if cmd == "cursor":
-            self.cursor = self.current_line()
+            self.cursor = self.unit, self.current_line()
 
     def close(self) -> None:
         if self.dialog is not None:

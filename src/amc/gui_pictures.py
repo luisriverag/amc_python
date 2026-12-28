@@ -896,11 +896,14 @@ class PictureManager:
         self.sources = {}
         frame = ttk.LabelFrame(self.dialog, text=local(window, "Change pictures that are"))
         frame.grid(row=3, column=0, columnspan=2, sticky="ew", padx=8, pady=4)
+        self.source_boxes = {}
         for key, label in SOURCES.items():
             self.sources[key] = tk.BooleanVar(self.dialog, value=True)
-            ttk.Checkbutton(
+            box = ttk.Checkbutton(
                 frame, text=local(window, label), variable=self.sources[key], command=self.clear
-            ).pack(anchor="w", padx=6)
+            )
+            box.pack(anchor="w", padx=6)
+            self.source_boxes[key] = box
         self._build_size()
         self._build_names()
         self.status = ttk.Label(self.dialog, wraplength=460, justify="left")
@@ -920,8 +923,8 @@ class PictureManager:
         for button in (self.preview_button, self.apply_button, self.cancel_button):
             button.pack(side="left", padx=(4, 0))
         self.action.bind("<<ComboboxSelected>>", self.action_changed)
-        for box in (self.scope, self.include):
-            box.bind("<<ComboboxSelected>>", self.clear)
+        for choice in (self.scope, self.include):
+            choice.bind("<<ComboboxSelected>>", self.clear)
         self.dialog.bind("<Escape>", lambda _event: self.close())
         self.dialog.protocol("WM_DELETE_WINDOW", self.close)
         self.action_changed()
@@ -970,6 +973,10 @@ class PictureManager:
 
     def action_changed(self, _event: tk.Event | None = None) -> None:
         action = self.actions[self.action.get()]
+        for key, box in self.source_boxes.items():
+            box.state(["disabled" if action == "rename" and key != "copied" else "!disabled"])
+        if action == "rename":
+            self.sources["copied"].set(True)
         copying = action in {"catalog_folder", "pictures_folder"}
         self.rename_box.state(["!disabled" if copying else "disabled"])
         self.naming = action == "rename" or (copying and self.rename.get())
@@ -995,7 +1002,9 @@ class PictureManager:
             sides = [None, None]
         return numbers, PictureJob(
             action,
-            frozenset(key for key, value in self.sources.items() if value.get()),
+            frozenset({"copied"})
+            if action == "rename"
+            else frozenset(key for key, value in self.sources.items() if value.get()),
             self.includes[self.include.get()],
             max_width=sides[0],
             max_height=sides[1],

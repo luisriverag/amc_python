@@ -15,6 +15,7 @@ from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Any
 
 from . import proxy
+from .accessibility import choose as choose_setting
 from .desktop_options import (
     DOUBLE_CLICK,
     MAX_PICTURE_SIDE,
@@ -133,6 +134,11 @@ class DisplayPage(Page):
         self.icon_set = self.choice(
             "Toolbar Icon Theme", {key: key for key in ICON_THEMES}, self.preferences.icon_theme
         )
+        self.icon_folder = self.file(
+            self.row("Custom PNG icon folder"),
+            self.options.icon_folder,
+            lambda: filedialog.askdirectory(parent=self.frame, mustexist=True),
+        )
         self.live = self.check("Refresh the row while editing", self.options.live_movie_row)
         self.heading("Movie Columns")
         self.checked = self.check(
@@ -168,6 +174,7 @@ class DisplayPage(Page):
                 preferences.options,
                 stretch_columns=self.stretch.get(),
                 live_movie_row=self.live.get(),
+                icon_folder=self.icon_folder.get().strip(),
                 expand_thumbnails=self.expand.get(),
                 side_by_side=self.side_by_side.get(),
                 details_background=self.details_background.value(),
@@ -551,6 +558,12 @@ class NetworkPage(Page):
             entry = ttk.Entry(grid, textvariable=variable, width=width, show=show)
             entry.grid(row=index, column=1, sticky="w")
             self.fields.append(entry)
+        self.reveal = tk.BooleanVar(grid)
+        self.reveal_box = ttk.Checkbutton(
+            grid, text=self.say("Show password"), variable=self.reveal, command=self.mask
+        )
+        self.reveal_box.grid(row=4, column=1, sticky="w")
+        self.fields[-1].bind("<FocusOut>", lambda e: self.mask(True))
         self.note(
             "The password is never saved. You can also set AMC_PYTHON_PROXY_PASSWORD, or save it"
             " in the system keyring as amc-python, account proxy."
@@ -562,7 +575,14 @@ class NetworkPage(Page):
         )
         self.enable()
 
+    def mask(self, hide: bool = False) -> None:
+        if hide:
+            self.reveal.set(False)
+        self.fields[-1].configure(show="" if self.reveal.get() else "•")
+
     def enable(self) -> None:
+        self.mask(True)
+        self.reveal_box.state(["!disabled" if self.mode.get() == "manual" else "disabled"])
         for entry in self.fields:
             entry.state(["!disabled" if self.mode.get() == "manual" else "disabled"])
 
@@ -646,6 +666,10 @@ class PreferencesWindow:
         self.save_button = ttk.Button(buttons, text=local(window, "Save"), command=self.accept)
         self.save_button.pack(side="left")
         self.page_list.bind("<KeyPress>", self.jump)
+        ttk.Button(buttons, text=local(window, "Find setting"), command=self.find).pack(
+            side="left", before=self.save_button, padx=6
+        )
+        dialog.bind("<Control-f>", self.find)
         self.page_list.bind("<<ListboxSelect>>", lambda _event: self.show())
         dialog.bind("<Control-Next>", lambda _event: self.step(1))
         dialog.bind("<Control-Prior>", lambda _event: self.step(-1))
@@ -654,6 +678,31 @@ class PreferencesWindow:
         self.open([kind.title for kind in PAGES].index(page) if page else 0)
         dialog.resizable(False, False)
         make_modal(dialog, focus=self.page_list)
+
+    def find(self, _event: tk.Event | None = None) -> str:
+        def show(index: int, widget: tk.Misc) -> None:
+            self.open(index)
+            self.dialog.update_idletasks()
+            target = widget.tk_focusNext() if isinstance(widget, ttk.Label) else widget
+            if target:
+                target.focus_set()
+
+        commands = []
+        for index, page in enumerate(self.pages):
+            widgets: list[tk.Misc] = [page.frame]
+            for widget in widgets:
+                widgets.extend(widget.winfo_children())
+                if isinstance(widget, (ttk.Label, ttk.Checkbutton, ttk.Radiobutton, ttk.Button)):
+                    label = str(widget.cget("text"))
+                    if label and len(label) < 100:
+                        commands.append(
+                            (
+                                self.page_list.get(index) + " · " + label,
+                                functools.partial(show, index, widget),
+                            )
+                        )
+        choose_setting(self.dialog, "Find setting", commands)
+        return "break"
 
     def jump(self, event: tk.Event) -> str | None:
         """Cycle among categories starting with the typed letter."""
@@ -719,7 +768,10 @@ class PreferencesWindow:
         title_changed = preferences.title_style != window._preferences.title_style
         window._preferences = preferences
         window._use_preferences()
-        if old.icon_theme != preferences.icon_theme:
+        if (
+            old.icon_theme != preferences.icon_theme
+            or old.options.icon_folder != preferences.options.icon_folder
+        ):
             window.icon_theme.set(preferences.icon_theme)
             window._change_icon_theme()
         if (

@@ -40,6 +40,7 @@ _CHOICES = {
     "start_with": START_WITH,
     "double_click": DOUBLE_CLICK,
     "script_pictures": SCRIPT_PICTURE_PLACES,
+    "script_scope": ("selected", "visible", "checked", "all"),
 }
 _LIMITS = {
     "recent_catalogs": MAX_RECENT,
@@ -78,6 +79,7 @@ class DesktopOptions:
     live_movie_row: bool = False
     expand_thumbnails: bool = True
     side_by_side: bool = False
+    icon_folder: str = ""
     log_loans: bool = False
     loan_file: str = ""
     picture_background: str = ""
@@ -93,13 +95,16 @@ class DesktopOptions:
     drop_languages: bool = True
     drop_subtitles: bool = True
     drop_channels: bool = True
-    # Open the Script Manager with the last script, and preview it.
+    # Lookup and general scripting remember independent execution choices.
     script_show_results: bool = True
     lookup_show_results: bool = True
     script_allow_clear: bool = True
     lookup_allow_clear: bool = True
     run_last_script: bool = False
-    last_script: str = ""
+    last_script: str = ""  # Movie lookup, including existing autorun preferences.
+    last_manager_script: str = ""
+    lookup_close: bool = True
+    script_scope: str = "selected"
     # How pictures that a script adds are kept, and whether Apply closes the Script Manager.
     script_pictures: str = "store"
     script_close: bool = True

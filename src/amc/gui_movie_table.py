@@ -38,6 +38,7 @@ class MovieTable(ttk.Treeview):
     def __init__(self, master: tk.Misc, **options: Any) -> None:
         super().__init__(master, **options)
         # The rows after the first one, by movie number.
+        self._flat: dict[str, tuple[tuple[object, ...], tuple[str, ...]]] = {}
         self._copies: dict[str, tuple[str, ...]] = {}
         self.tag_checkboxes = False
         self.check_colors: dict[int, str] = {}
@@ -106,6 +107,43 @@ class MovieTable(ttk.Treeview):
 
     # Content
 
+    def item(self, item: Any, option: Any = None, **kw: Any) -> Any:
+        # A live editor preview may replace values between two refreshes.
+        if "values" in kw or "tags" in kw:
+            self._flat.pop(str(item), None)
+        return super().item(item, option, **kw)
+
+    def _show_flat(
+        self,
+        order: Iterable[str],
+        row: Callable[[str], tuple[Sequence[object], tuple[str, ...]]],
+        stripes: bool,
+    ) -> None:
+        """Keep existing Treeview items when sorting, filtering or editing a flat list."""
+        numbers = tuple(order)
+        previous = super().get_children()
+        existing = set(previous)
+        removed = existing.difference(numbers)
+        if removed:
+            self.delete(*removed)
+            for number in removed:
+                self._flat.pop(number, None)
+        for index, number in enumerate(numbers):
+            values, tags = row(number)
+            if stripes and not tags and index % 2:
+                tags = ("stripe",)
+            current = (tuple(values), tags)
+            if number not in existing:
+                self.insert("", "end", iid=number, values=current[0], tags=tags)
+            elif self._flat.get(number) != current:
+                super().item(number, values=current[0], tags=tags)
+            self._flat[number] = current
+        if previous and numbers and numbers != previous:
+            self.set_children("", *numbers)
+        self._copies = dict.fromkeys(numbers, ())
+        if self._near not in self._copies:
+            self._near = ""
+
     def show_rows(
         self,
         order: Iterable[str],
@@ -121,6 +159,10 @@ class MovieTable(ttk.Treeview):
         With *keep*, headings stay open or closed as they are.
         """
         self.schedule_colors()
+        if headings is None and not self._headings:
+            self._show_flat(order, row, stripes)
+            return
+        self._flat.clear()
         state = self.heading_states() if keep else {}
         chosen = self._headings.get(super().focus())
         near = super().focus() or self._near

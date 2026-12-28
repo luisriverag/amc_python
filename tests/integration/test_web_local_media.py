@@ -62,6 +62,12 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         check=True,
     )
     (root / "B" / "film.webm").write_bytes(b"not media")
+    # Keep both directory selections stable while Chromium enumerates them.
+    # Moving the active clip can race a pending read from the blob player.
+    ambiguous = tmp_path / "ambiguous"
+    for folder_name in ("B", "C"):
+        (ambiguous / folder_name).mkdir(parents=True)
+        (ambiguous / folder_name / "film.webm").write_bytes(b"not media")
     with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
         base = f"http://127.0.0.1:{request.port}"
         browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
@@ -79,25 +85,27 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         single = panel.locator("#local-file")
         single.set_input_files(service.path)
         status = panel.locator("[role=status]")
-        assert "No matching filename" in status.inner_text()
+        playwright.expect(status).to_contain_text("No matching filename")
         folder = panel.locator("#local-folder")
+        playwright.expect(folder).to_be_visible()
         folder.set_input_files(root)
         video = panel.locator("video")
-        video.wait_for()
-        assert "A/film.webm" in status.inner_text()
-        video.evaluate("""player => player.readyState >= 1 || new Promise((resolve,reject) => {
-          player.addEventListener("loadedmetadata", resolve, {once:true});
-          player.addEventListener("error", reject, {once:true});
-          setTimeout(() => reject(new Error("No video metadata")), 5000);
-        })""")
+        playwright.expect(status).to_contain_text("A/film.webm")
+        playwright.expect(video).to_be_visible()
+        page.wait_for_function("""() => {
+          const player = document.querySelector("#local-media video");
+          if (player.error) throw new Error(player.error.message || "Video metadata unavailable");
+          return player.readyState >= player.HAVE_METADATA;
+        }""")
         assert video.evaluate("el => el.controls && el.paused && el.src.startsWith('blob:')")
         video.evaluate("el => el.play()")
         assert video.evaluate("el => !el.paused")
         panel.locator("button").click()
-        assert video.is_hidden() and video.get_attribute("src") is None
-        (root / "A").rename(root / "C")
-        folder.set_input_files(root)
-        assert "Several files match" in status.inner_text()
+        playwright.expect(video).to_be_hidden()
+        assert video.get_attribute("src") is None
+        playwright.expect(folder).to_have_value("")
+        folder.set_input_files(ambiguous)
+        playwright.expect(status).to_contain_text("Several files match")
         assert video.is_hidden() and not requests
         page.goto(base + "/login")
         page.locator("[name=secret]").fill("test-editor-secret")
@@ -108,7 +116,7 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         info = page.locator(".media-info")
         info.locator("summary").click()
         info.get_by_label("Read duration", exact=False).check()
-        info.locator("input[type=file]").set_input_files(root / "C" / "film.webm")
+        info.locator("input[type=file]").set_input_files(clip)
         info.locator("button").click()
         playwright.expect(page.locator("[name=resolution]")).to_have_value("32x32")
         assert page.locator("[name=length]").input_value() == "1"

@@ -961,14 +961,16 @@ Leave the list empty for the report defaults. Choose a grouping field, page
 breaks, heading, header, footer, typeface, font size, grid and row shading.
 
 Use **Format…** on a selected field to change its heading, width and alignment.
-In **Report designer**, preview a sample and choose a layout and color.
+In **Report designer**, add, remove, reorder and format columns while
+previewing the sample. Choose a layout and color, then press **Apply**.
 [Load and save JSON layouts](desktop-workspace.md#design-and-exchange-reports)
 to exchange designs with the web interface.
 
 **Save and Preview** writes HTML. Use the browser print dialog for a printer
 or PDF. **Export to RTF** writes a separate document for a word processor.
-Both formats contain catalog data. These are AMC Python reports. The desktop
-designer cannot open native FreeReport layouts.
+Both formats contain catalog data. **Load layout** can
+[recover fields and selected FreeReport 2.3 settings](desktop-reports.md).
+Use the original application for native FreeReport rendering.
 
 Use **Save Print Preset** to name the current design, paper size, orientation and
 margin. Scope, sorting, language, artwork and report type are separate.

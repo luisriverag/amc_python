@@ -240,7 +240,7 @@ class ScriptEditor:
         self.code.bind("<<Modified>>", self.modified)
         self.code.bind("<Configure>", self.schedule_paint)
         self.code.bind("<Destroy>", self.stop_paint)
-        self.gutter.bind("<Button-1>", self.select_line)
+        self.gutter.bind("<Button-1>", self.gutter_click)
         for modifier in ("Control", "Command") if sys.platform == "darwin" else ("Control",):
             for widget in (self.dialog, self.code):
                 widget.bind(f"<{modifier}-s>", self.save_shortcut)
@@ -317,7 +317,7 @@ class ScriptEditor:
         if not name:
             self.found.set(self.manager.say("Use non-sensitive variable names only."))
         elif name not in watches and len(watches) >= 24:
-            self.found.set(self.manager.say("Use up to 24 breakpoints or watches."))
+            self.found.set(self.manager.say("Use up to 24 watches."))
         else:
             if name not in watches:
                 watches.append(name)
@@ -331,23 +331,28 @@ class ScriptEditor:
             self.close()
             ScriptBrowser(self.manager)
 
-    def gutter_stop(self, event: tk.Event) -> str:
+    def gutter_click(self, event: tk.Event) -> None:
         self.select_line(event)
-        self.toggle_stop()
+        if event.x <= 14:
+            self.toggle_stop()
+
+    def gutter_stop(self, event: tk.Event) -> str:
+        if event.x > 14:
+            self.select_line(event)
+            self.toggle_stop()
         return "break"
 
     def toggle_stop(self) -> None:
         line = int(self.code.index("insert").split(".")[0])
         if line in self.stops:
             self.stops.remove(line)
-        elif len(self.stops) < 24:
-            self.stops.add(line)
         else:
-            self.found.set(self.manager.say("Use up to 24 breakpoints or watches."))
+            self.stops.add(line)
         self.schedule_paint()
 
     def clear_stops(self) -> None:
         self.stops.clear()
+        self.manager.unit_stops.pop(self.path, None)
         self.schedule_paint()
 
     def run(self, *, cursor: bool = False, step: bool = False) -> None:
@@ -909,7 +914,21 @@ class ScriptPropertiesForm:
         ).pack(side="left", padx=(6, 0))
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         self.dialog.bind("<Escape>", lambda _event: self.cancel())
+        self.dialog.bind("<F1>", self.help)
         make_modal(self.dialog, focus=first)
+
+    def help(self, _event: tk.Event | None = None) -> str:
+        guidance = (
+            "Enable movie information to list the script during lookup. Save a user copy to keep a bundled script unchanged.",
+            "Set one numbered value per line. Choose a default from the available numbers.",
+            "Parameters are requested before running. Keep private credentials out of script files.",
+        )
+        messagebox.showinfo(
+            self.manager.say("Script Properties"),
+            self.manager.say(guidance[self.tabs.index("current")]),
+            parent=self.dialog,
+        )
+        return "break"
 
     def _build_texts(self, languages: Sequence[str]) -> tk.Widget:
         frame = ttk.Frame(self.tabs, padding=8)

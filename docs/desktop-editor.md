@@ -5,7 +5,8 @@ as you scroll. The number beside **Previous** and **Next** identifies the
 record and the counter shows its position in the current results.
 
 - **Go to section** navigates the form. **Find a field** (Ctrl+F, or
-  Command+F on macOS) locates an input by name. Press F1 for the current field.
+  Command+F on macOS) locates an input by name. Ctrl+1 through Ctrl+9
+  jump to the numbered sections in the menu. Press F1 for the current field.
 - **Ctrl+Page Up** and **Ctrl+Page Down** follow the same filtered order
   as **Previous** and **Next**. With unsaved changes you can save, discard
   or stay on the current record. Enter in a multiline field adds a line.
@@ -19,7 +20,15 @@ record and the counter shows its position in the current results.
 
 In **Preferences**, focus the category list and type a letter to cycle
 through matching names. **Ctrl+Page Up** and **Ctrl+Page Down** change
-categories from inside a page.
+categories from inside a page. Use **Find setting** (Ctrl+F) to search
+labels across pages. Under **Network and scripts**, **Show password**
+reveals a manually entered session password. Preferences omit that value.
+
+To supply toolbar artwork, choose **Movie list → Custom PNG icon folder**.
+Name each PNG after the English command in lowercase, replacing spaces
+with hyphens, for example `add.png` or `toggle-checked.png`. Use images up
+to 512 pixels per side and 1 MiB. Missing images use the built-in theme.
+Text only hides all icons.
 
 - Open **Movie list** to choose a toolbar icon theme. Turn on **List and
   details side by side at startup** and reopen the app to place the list
@@ -36,7 +45,14 @@ categories from inside a page.
 
 ## Arrange custom fields
 
-Choose **Custom Fields → Arrange fields**. The editor previews the layout
+For free placement choose **Custom Fields → Move and resize**. Drag the
+outlined field to move it or drag its bottom right corner to resize it.
+Arrow keys move a focused field by one pixel. Hold Shift to resize.
+**Apply** saves these positions in your preferences. **Cancel** restores
+the previous layout. A narrow editor temporarily uses the grid when
+the saved positions would extend beyond the right edge.
+
+For grid alignment choose **Custom Fields → Arrange fields**. The editor previews the layout
 without replacing your inputs or changing the AMC field definitions.
 
 1. Drag a field to another position in the list or use **Move up** and

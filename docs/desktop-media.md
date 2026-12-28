@@ -4,10 +4,10 @@
 
 In the Media section, choose a previous borrower or type a new one. Save to record the loan. Clear the name and save to record a return. Changing the borrower records the return before the next loan. Undo restores both the previous name and loan history. Cancel leaves both untouched.
 
-Use the custom field layout controls to arrange fields without discarding unsaved values. The desktop editor uses a grid and retains the original catalog coordinates.
+Use the custom field layout controls to arrange fields without discarding unsaved values. The editor saves grid layouts and free positions in preferences, preserving the original catalog coordinates.
 
 Open **Preferences → Movies and pictures** and choose **New movies** or
-**New Extras**. The corresponding tab in **Default Values** opens. Movie
+**New Extras**. A dedicated dialog opens for that record type. The catalog menu still offers both types in **Default Values**. Movie
 and Extra comments accept multiple lines. **Clear movie defaults** clears
 both movie tabs while preserving Extra defaults. **Clear Extra defaults**
 leaves the movie tabs alone. Save inside this dialog updates the current
@@ -76,3 +76,12 @@ leave the file unchanged.
 ## Copy a chart
 
 Choose **Copy Chart** in Statistics to paste a picture into another application. The clipboard carries a Windows bitmap or a PNG on macOS and X11. On X11 keep the main window open until the paste completes. On macOS copying uses the system osascript tool.
+
+## Picture links and names
+
+For a picture supplied by a script, choose the pictures folder in the
+Script Manager or movie lookup. **Relative link** switches between a path
+relative to the catalog and a full path. The file stays in the pictures
+folder. **Manage Pictures → Give copied pictures new names** limits
+renaming to copies in the catalog or pictures folder. The original files
+remain available to Undo.

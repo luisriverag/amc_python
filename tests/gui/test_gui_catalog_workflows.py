@@ -1,0 +1,200 @@
+"""Desktop catalog refresh, reviewed clipboard exchange and import controls."""
+
+import sqlite3
+from contextlib import closing
+from tkinter import ttk
+from unittest.mock import patch
+
+import pytest
+from PIL import Image
+from test_gui_display import _buttons, _descendants, _open_window, _toplevels, real_root
+
+from amc.catalog import Catalog
+from amc.gui_database import DatabaseImport, parse_conditions
+from amc.gui_import import ImportReview
+from amc.gui_media_import import MediaImportDialog
+from amc.gui_movie_table import Heading, MovieTable
+from amc.model import Movie
+from amc.review import paste_fields_window
+from amc.supplementary import supplementary_rows
+
+__all__ = ["real_root"]
+
+
+def test_flat_refresh_preserves_rows(real_root):
+    table = MovieTable(real_root, columns=("number", "title"))
+    table.pack()
+    rows = {str(i): ([str(i), f"Title {i}"], ()) for i in range(1, 201)}
+    table.show_rows(rows, rows.__getitem__, stripes=True)
+    table.selection_set("4")
+    table.focus("4")
+    table.item("2", values=("2", "Draft"))
+    rows["3"][0][1] = "Saved"
+    with (
+        patch.object(table, "insert", wraps=table.insert) as insert,
+        patch.object(table, "delete", wraps=table.delete) as delete,
+    ):
+        table.show_rows(reversed(rows), rows.__getitem__, stripes=True)
+        insert.assert_not_called()
+        delete.assert_not_called()
+    assert table.get_children()[0] == "200"
+    assert table.set("2", "title") == "Title 2"
+    assert table.set("3", "title") == "Saved"
+    assert table.selection() == ("4",) and table.focus() == "4"
+    assert table.item("199", "tags") == ("stripe",)
+    table.show_rows(["4", "2"], rows.__getitem__)
+    assert table.get_children() == ("4", "2")
+    table.show_rows(
+        rows, rows.__getitem__, [Heading("a", "A", ["4", "2"]), Heading("b", "B", ["2"])]
+    )
+    table.show_rows(rows, rows.__getitem__)
+    assert table.get_children() == tuple(rows)
+
+
+def test_edit_query(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    path = tmp_path / "source.sqlite"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("create table movies(title text)")
+        db.execute("create table films(title text, year integer)")
+    query = DatabaseImport(w, path)
+    query.edit.invoke()
+    panel = _toplevels(query.dialog)[-1]
+    source, where = (c for c in _descendants(panel) if isinstance(c, ttk.Entry))
+    source.set("films")
+    where.insert(0, "title CONTAINS 'O''Brien' OR year >= 2000")
+    _buttons(panel)["Apply"].invoke()
+    assert query.table.get() == "films"
+    assert query.options()["sqlite_value_1"] == "O'Brien"
+    assert query.options()["sqlite_match"] == "any"
+    assert query.clauses["WHERE"].get() == 'instr("title", ?) > 0 OR "year" >= ?'
+    query.dialog.destroy()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "x=1; DROP TABLE movies",
+        "unknown=3",
+        "x=1 AND x=2 OR x=3",
+        "x IS NULL OR",
+        "x=1 AND x=2 AND x=3 AND x=4",
+    ],
+)
+def test_query_rejects_unrepresentable_expressions(text):
+    with pytest.raises(ValueError):
+        parse_conditions(text, ["x"])
+
+
+def test_review_saved_maps(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+
+    def reload(columns):
+        return Catalog([Movie(1, **{columns["Film"]: "Metropolis"})])
+
+    review = ImportReview(w, Catalog([Movie(1, title="Metropolis")]), {"Film": "title"}, reload)
+    saved = review.saved.make("Original")
+    review.saved.store(saved, None)
+    review.destination.set("Director")
+    _buttons(review.dialog)["Assign field"].invoke()
+    assert review.incoming.get(1).director == "Metropolis"
+    review.saved.use(saved)
+    assert review.incoming.get(1).title == "Metropolis"
+    assert len(w.service.catalog) == 1
+
+
+def test_independent_cover_and_extra(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    media = tmp_path / "Film.mkv"
+    media.touch()
+    Image.new("RGB", (8, 8), "blue").save(media.with_suffix(".jpg"))
+    dialog = MediaImportDialog(w)
+    dialog.files = [media]
+    for name, key in (("pictures", "relative"), ("extra_mode", "store")):
+        box, options = dialog.boxes[name]
+        assert box.instate(["!disabled"])
+        box.set(next(label for label, value in options.items() if value == key))
+    dialog.accept()
+    with patch("tkinter.messagebox.showinfo"):
+        w._import_media_paths(dialog.request.paths, dialog.request.choices)
+    movie = w.service.catalog.get(2)
+    assert movie.picture == "Film.jpg"
+    assert movie.extras["native_supplementary_records"][0]["picture_base64"]
+    assert supplementary_rows(movie)[0].title == "Film"
+    w.service.undo()
+    assert len(w.service.catalog) == 1
+
+
+def test_private_cover_and_opt_in_exchange(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="Target"))
+    w.service.replace(1, Movie(1, title="Source", picture="poster.jpg"))
+    w.refresh()
+    w.table.selection_set("1")
+    with patch("amc.movie_clipboard.exchange") as exchange:
+        w.copy_movies()
+        exchange.assert_not_called()
+        w._share_movie.set(True)
+        w.copy_movies()
+        exchange.assert_called_once_with(w, copy=True)
+        w.table.selection_set("2")
+        paste_fields_window(w)
+        exchange.assert_called_with(w, copy=False)
+    w._share_movie.set(False)
+    paste_fields_window(w)
+    panel = _toplevels(w)[-1]
+    tree = next(c for c in _descendants(panel) if isinstance(c, ttk.Treeview))
+    tree.selection_set(
+        next(i for i in tree.get_children() if tree.item(i, "values")[1] == "picture")
+    )
+    with patch("tkinter.messagebox.askokcancel", return_value=True):
+        _buttons(panel)["Apply Selected"].invoke()
+    assert w.service.catalog.get(2).picture == "poster.jpg"
+    assert w.service.catalog.get(2).title == "Target"
+    w.service.undo()
+    assert not w.service.catalog.get(2).picture
+
+
+def test_reused_number_never_inherits_a_selection(real_root, tmp_path):
+    from amc.application import CatalogService
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="Moon"))
+    w.service.enable_identities()
+    w.refresh()
+    w.table.selection_set("1", "2")
+    w.table.focus("1")
+    other = CatalogService(w.path)
+    other.remove(1)
+    other.renumber(1)
+    w.reload_catalog()
+    real_root.update()
+    assert w.service.catalog.get(1).title == "Moon"
+    assert not w.table.selection() and not w.table.focus()
+
+
+def test_number_gap_navigation(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.add_many([Movie(title="B"), Movie(title="C")])
+    w.refresh()
+    w._reveal_movie_row("1")
+    seen = []
+
+    def navigate():
+        dialog = _toplevels(real_root)[0]
+        field = next(c for c in _descendants(dialog) if isinstance(c, ttk.Spinbox))
+        field.focus_force()
+        real_root.update()
+        field.set("1")
+        field.event_generate("<Control-Up>")
+        seen.append(field.get())
+        field.set("5")
+        field.event_generate("<Control-Down>")
+        seen.append(field.get())
+        _buttons(dialog)["Cancel"].invoke()
+
+    timer = w.after(3000, lambda: [d.destroy() for d in _toplevels(real_root)])
+    w.after(100, navigate)
+    w.change_number()
+    w.after_cancel(timer)
+    assert seen == ["4", "4"]

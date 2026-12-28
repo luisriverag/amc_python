@@ -6,6 +6,7 @@ import functools
 import tkinter as tk
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
@@ -204,6 +205,16 @@ def _set_toolbar_icon(self: CatalogWindow, button: ttk.Button, name: str) -> Non
             ink = accent
         for stroke in _TOOLBAR_STROKES[name]:
             draw.line(tuple(value * 3 for value in stroke), fill=ink, width=4, joint="curve")
+        folder = self._preferences.options.icon_folder
+        if folder and Path(folder).is_absolute():
+            icon = Path(folder) / (name.lower().replace(" ", "-") + ".png")
+            try:
+                if icon.is_file() and icon.stat().st_size <= 1024 * 1024:
+                    with Image.open(icon, formats=("PNG",)) as custom:
+                        if max(custom.size) <= 512:
+                            glyph = custom.convert("RGBA")
+            except (OSError, ValueError, Image.DecompressionBombError):
+                pass
         size = max(12, round(self.winfo_fpixels("12p")))
         self._toolbar_icons[name] = _tk_photo(
             glyph.resize((size, size), Image.Resampling.LANCZOS), master=self

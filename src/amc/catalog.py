@@ -268,10 +268,15 @@ class Catalog:
         shown = "title" in fields and not current_style().standard
 
         def matches(movie: Movie) -> bool:
-            values = [str(getattr(movie, key)).casefold() for key in fields]
-            if shown:
-                values.append(shown_title(movie).casefold())
-            return any((needle == value) if whole_field else (needle in value) for value in values)
+            # A title hit should not require folding a long description or comments.
+            for key in fields:
+                value = str(getattr(movie, key)).casefold()
+                if needle == value if whole_field else needle in value:
+                    return True
+            if not shown:
+                return False
+            title = shown_title(movie).casefold()
+            return needle == title if whole_field else needle in title
 
         return [movie for movie in self if matches(movie) != reverse]
 

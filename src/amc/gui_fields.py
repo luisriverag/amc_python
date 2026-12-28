@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import re
 import tkinter as tk
 import webbrowser
@@ -109,6 +110,25 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
 
     initial_encoding: str
 
+    def choose_encoding() -> bool:
+        value = encoding.get().strip().lower()
+        if value not in XML_COPY_ENCODINGS:
+            try:
+                canonical = codecs.lookup(value).name
+                value = next(
+                    name for name in XML_COPY_ENCODINGS if codecs.lookup(name).name == canonical
+                )
+            except (LookupError, ValueError, StopIteration):
+                messagebox.showerror(
+                    dialog.title(),
+                    local(dialog, "Choose an XML encoding from the list."),
+                    parent=dialog,
+                )
+                encoding.focus_set()
+                return False
+        encoding.set(value)
+        return True
+
     def remember_encoding() -> None:
         nonlocal initial_encoding
         initial_encoding = encoding.get()
@@ -120,6 +140,8 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         self._save_preferences()
 
     def save_edit() -> None:
+        if not choose_encoding():
+            return
         replacement = read_properties()
         try:
             if replacement != properties:
@@ -137,6 +159,8 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         dialog.destroy()
 
     def export_copy(draft: bool = False) -> None:
+        if not choose_encoding():
+            return
         destination = pick(
             self,
             "export",
@@ -174,7 +198,7 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
     encoding = ttk.Combobox(
         xml,
         values=XML_COPY_ENCODINGS,
-        state="readonly",
+        state="normal",
         width=14,
     )
     previous = find_setting(self._preferences.export_settings, "xml_copy", "")
@@ -351,6 +375,15 @@ def edit_new_record_defaults(
 
     pages.bind("<<NotebookTabChanged>>", caption)
     pages.select(2 if extra else 0)
+    if parent is not None:
+        dialog.title(
+            local(self, "Default Values")
+            + " · "
+            + local(self, "New Extras" if extra else "New movies")
+        )
+        for index in (0, 1) if extra else (2,):
+            pages.hide(index)
+        dialog.update_idletasks()
     caption()
     ttk.Button(buttons, text=local(self, "Cancel"), command=dialog.destroy).pack(side="left")
     ttk.Button(buttons, text=local(self, "Save"), command=accept, default="active").pack(

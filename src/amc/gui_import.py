@@ -531,6 +531,20 @@ class ImportReview:
         return "break"
 
     def _inline_mapping(self, holder: ttk.Frame) -> None:
+        def use_saved(mapping: Mapping[str, str]) -> None:
+            columns = fitted_columns(
+                mapping.items(), self.headers, self.window.service.catalog.metadata
+            )
+            if columns != self.headers and not self.use_columns(columns, parent=self.dialog):
+                self.saved.show()
+
+        self.saved = ColumnMapBar(
+            self.window, self.dialog, holder, read=lambda: dict(self.headers), apply=use_saved
+        )
+        self.saved.box.configure(width=17)
+        for button in self.saved.buttons:
+            button.configure(width=-1)
+        self.saved.frame.pack(side="top", anchor="w", pady=(0, 5))
         bar = ttk.Frame(holder)
         bar.pack(side="top", anchor="w", pady=(0, 5))
         self.heading = ttk.Combobox(bar, state="readonly", values=tuple(self.headers), width=20)
@@ -557,7 +571,8 @@ class ImportReview:
 
         def apply() -> None:
             proposed = {**self.headers, self.heading.get(): targets[self.destination.current()]}
-            self.use_columns(proposed, parent=self.dialog)
+            if self.use_columns(proposed, parent=self.dialog):
+                self.saved.show()
             sync()
 
         ttk.Button(bar, text=local(self.window, "Assign field"), command=apply).pack(

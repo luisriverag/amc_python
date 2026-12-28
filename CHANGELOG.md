@@ -7,6 +7,18 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Changed initial dialog focus to skip embedded HTML views and avoid
+  processing idle callbacks during window mapping. Fixed Windows script
+  folder publication, deterministic NFO ordering and the mobile editor’s
+  first tap. Added a dedicated Chromium and Playwright CI job.
+- Reviewed 79 desktop differences. Seventeen more controls now match AMC.
+  Added direct field placement, shared-unit debugging, partial FreeReport
+  layout recovery, editable database filters and independent Extra artwork.
+- Reuse flat movie rows and stop searching after a match. Clear stale
+  selections on identity changes. Keep imported history out of loan logs,
+  rebase copied Extra links and use the current movie number for Windows copies.
+
+
 - Reviewed all 103 desktop differences. The checklist now records 79,
   including repeated routes. Added side-by-side panes, live row previews,
   custom layout keyboard controls, optional loan logs and collision previews.

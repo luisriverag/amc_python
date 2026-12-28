@@ -349,6 +349,7 @@ class CatalogWindow(ttk.Frame):
         self._use_preferences()
         self._clipboard: list[Movie] = []
         self._copied_custom: dict[str, str] = {}
+        self._share_movie = tk.BooleanVar(self, value=False)
         self._clipboard_dir = path.resolve().parent
         self._typed = ""
         self._typed_at = 0.0
@@ -906,11 +907,14 @@ class CatalogWindow(ttk.Frame):
 
     def _reset_catalog_layout(self) -> None:
         self.layout.set("Details")
+        self.stretched.set(False)
+        self.saved_sash = 0
         self.details_tabs.select(0)
         self.apply_layout()
         self.update_idletasks()
-        self.catalog_panes.sashpos(0, gui_layout.pane_extent(self) // 2)
-        self._keep_results_visible()
+        if len(self.catalog_panes.panes()) == 2:
+            self.catalog_panes.sashpos(0, gui_layout.pane_extent(self) // 2)
+            self._keep_results_visible()
         self._save_preferences()
 
     def _restore_view(self) -> bool:
@@ -1007,6 +1011,10 @@ class CatalogWindow(ttk.Frame):
             self._row_ids = ids
             index = selection.index(focused) if focused in selection else 0
             selection = self._resolve_rows(selection, row_keys)
+            if not selection:
+                # Reused numbers may now identify different movies in retained Tk rows.
+                self.table.selection_set()
+                self.table.focus("")
             focused = selection[index] if selection else ""
         self._row_ids = ids
         revision = self.service.file_revision
@@ -1165,6 +1173,10 @@ class CatalogWindow(ttk.Frame):
             self._clipboard = [Movie.from_dict(m.to_dict()) for m in selected]
             self._clipboard_dir = self.path.resolve().parent
             self.update_action_states()
+            if len(selected) == 1 and self._share_movie.get():
+                from .movie_clipboard import exchange
+
+                exchange(self, copy=True)
 
     def _remember_custom(self, selected: list[Movie]) -> None:
         from .custom_fields import editable_custom_fields

@@ -33,6 +33,8 @@ open on the individual pages tab. The editor keeps its original draft.
    for both tabs or **Export** for the boxes checked on the left. The movie
    selection is independent of these buttons. An edited draft keeps the
    window open after export so that you can save the template separately.
+5. For CSV, XML, SQL, JSON or AMC, use **Other formats…**. The options dialog
+   inherits the current selection and sort order. Both HTML drafts stay open.
 
 Settings remember file paths and options. Draft text and the local-path
 permission remain in this window. Only use trusted templates when opening
@@ -67,8 +69,10 @@ order. You can preview an unsaved draft before deciding whether to export
 it. Close the preview to resume editing the same draft.
 
 Preview uses restricted structural HTML. It omits scripts, external styles
-and linked resources, and uses the catalog name even when local path output
-is enabled. Verify the exported site separately for final styling.
+and linked resources. The editor uses the catalog name by default.
+**Include local catalog path in $$FILEPATH** applies to the current preview,
+print and export. Opening another template in the editor clears this choice.
+Verify the exported site separately for final styling.
 **Help** and F1 give local instructions in both editors.
 
 ## Remember destinations and resize exported artwork
@@ -79,8 +83,10 @@ rules still choose the directory. Confirm the destination each time.
 Disabling the setting clears the saved name when you save Preferences.
 
 For individual HTML pages, a pattern such as `movie-{number:03d}` inherits
-`.htm` or `.html` from the main page. Supply an explicit HTML suffix to
-override it. Server-side script extensions are unsupported.
+the main page extension. The picker offers `.htm`, `.html`, `.php`, `.asp`
+and `.shtml`. A web server may execute code in the last three types,
+including content drawn from movie fields. Each such export requires
+confirmation. Use static HTML for untrusted catalogs or templates.
 
 Choose **Copy pictures** and **Include Extra pictures** to set separate
 maximum widths and heights for movies and Extras in pixels. Leave both

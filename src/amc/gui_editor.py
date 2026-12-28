@@ -631,11 +631,15 @@ class MovieEditor:
         navigation = ttk.Menubutton(shortcuts, text=local(self.dialog, "Go to section"))
         section_menu = tk.Menu(navigation, tearoff=False)
 
-        def jump(label: str) -> None:
+        def jump(label: str, event: tk.Event | None = None) -> None:
             self.jump_to_section(*self.section_targets[label])
 
-        for label in self.section_targets:
+        for number, label in enumerate(self.section_targets, 1):
+            shortcut = f"Ctrl+{number}" if number <= 9 else ""
+            if shortcut:
+                self.dialog.bind(f"<Control-Key-{number}>", functools.partial(jump, label))
             section_menu.add_command(
+                accelerator=shortcut,
                 label=local(self.dialog, label),
                 command=functools.partial(jump, label),
             )

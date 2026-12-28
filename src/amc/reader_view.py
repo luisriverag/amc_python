@@ -77,7 +77,9 @@ class ReaderView(CatalogService):
     def is_writable(self) -> bool:
         return False
 
-    def _persist(self, mutation: Callable[[Catalog], _Result]) -> _Result:
+    def _persist(
+        self, mutation: Callable[[Catalog], _Result], *, log_loans: bool = False
+    ) -> _Result:
         raise ValueError("Sign in as an editor to change the catalog.")
 
     def _write(self, catalog: Catalog) -> Catalog:

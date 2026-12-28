@@ -19,7 +19,13 @@ the run finishes. Saving preferences for script options and applying changes
 are disabled for drafts. Save the script and run it again to review and
 apply the proposed changes.
 
-**Movie → Get Information from Script** opens a separate lookup mode.
+**Movie → Get Information from Script** opens lookup mode with selected
+movies. Scripts marked `GetInfo=0` only appear in the regular manager.
+Press F5 in the manager to refresh the list after changing script files.
+Each mode remembers its last selection from the bundled and user folders,
+plus its **Close after Apply** setting. The regular manager also remembers
+the movie scope. F1 explains the active mode or script properties tab.
+
 **Preferences → Network and scripts** can automatically preview the last
 script for the selected movies on lookup. Opening the regular manager
 always waits for a manual preview. Each mode remembers its own **Show
@@ -56,16 +62,17 @@ movie number, script or shared unit, source line and statement.
 | --- | --- | --- |
 | Step | Button | Stop at the next statement, including inside a routine. |
 | Step over | F8 | Stop at the next statement at this call depth or above, unless a breakpoint fires first. |
-| Breakpoint | F5 | Toggle a stop on the cursor line. You can also double-click the line number. |
-| Run to cursor | F4 | Click an executable line in the main script first. Resume until that line or a breakpoint. |
+| Breakpoint | F5 | Toggle a stop on the cursor line. Click a debugger line number or the left edge of the editor gutter. |
+| Run to cursor | F4 | Click an executable line in the displayed source first. Resume until that line or a breakpoint. |
 | Run | F9 | Continue until the next stop or the end of the preview. |
 | Evaluate | Ctrl+F7 | Read a scalar variable at this stop. |
 | Add watch | Ctrl+F5 | Watch a variable at subsequent stops. |
 | Stop | Ctrl+F2 or Esc | Discard the batch preview. |
 
-The source pane shows the main script as it was when preview started. Stepping into a shared unit
-shows its location in the heading. Breakpoints and cursor targets apply to
-the main script only. Blank lines and comments have no statement to stop on.
+Stepping into a shared unit displays its source as loaded for this preview,
+including any pinned copy. Returning to the main script restores its source.
+Breakpoints and cursor targets follow the file where you set them.
+Blank lines and comments have no statement to stop on.
 Use **Clear breakpoints** to remove all stops set with F5.
 
 Select an identifier in the source or type it in **Variable**. **Evaluate**
@@ -74,8 +81,10 @@ functions or property access. A dash means no readable value is available.
 Names suggesting credentials are rejected. Keep the display private because
 regular variables can also contain sensitive values. Use **Remove** or Delete
 on selected watches, or **Clear list** to remove them all. The debugger holds
-up to 24 watch names and 24 breakpoint line numbers per script until the
-manager closes. The debugger reads fresh values at every stop. Check them again after inserting or removing lines.
+up to 24 watch names per script until the manager closes and reads fresh
+values at every stop. Press Ctrl+F7 over a name or double-click a watch to
+inspect up to 65,536 characters in a scrollable window. Check breakpoint
+positions after inserting or removing lines.
 
 At completion, review the proposed changes in the manager. **Apply** saves
 the checked changes. Network requests already approved and sent cannot be

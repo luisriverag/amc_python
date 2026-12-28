@@ -324,6 +324,13 @@ class TemplateEditor:
         self.picker.pack(side="left", padx=2)
         self._button(bar, "Insert Field", lambda: insert_tag(self.source, self.picker.get()))
         self._button(bar, "Export...", self.export_site)
+        self.include_path = tk.BooleanVar(self.dialog)
+        ttk.Checkbutton(
+            self.dialog,
+            text=self._tr("Include local catalog path in $$FILEPATH"),
+            variable=self.include_path,
+            command=self.changed,
+        ).pack(anchor="w", padx=8)
         self.whole = tk.BooleanVar(self.dialog)
         ttk.Checkbutton(bar, text=self._tr("Print entire catalog"), variable=self.whole).pack(
             side="left", padx=8
@@ -422,7 +429,7 @@ class TemplateEditor:
             landscape=self.landscape.get(),
             margin=int(self.margin.get()),
             whole_catalog=printing and self.whole.get(),
-            source_name=self.path.name,
+            source_name=str(self.path.resolve()) if self.include_path.get() else self.path.name,
         )
 
     def refresh(self) -> None:
@@ -460,6 +467,7 @@ class TemplateEditor:
         )
 
     def _show(self, text: str, path: Path | None) -> None:
+        self.include_path.set(False)
         self.source.delete("1.0", "end")
         self.source.insert("1.0", text)
         self.source.edit_reset()
@@ -561,6 +569,7 @@ class TemplateEditor:
         draft = TemplateDraft(self.text(), self.template_path)
         full = "$$ITEM_BEGIN" in draft.text
         site.include[not full].set(False)
+        site.include_path.set(self.include_path.get())
         site.set_draft(full, draft)
         site.dialog.transient(self.dialog)
 

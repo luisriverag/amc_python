@@ -1404,6 +1404,8 @@ def encode_clipboard_movie(movie: Movie, fields: dict[str, str], encoding: str =
     for tag in fields:
         check_tag(tag)
     extras = dict(movie.extras)
+    # An imported catalog can retain an earlier number after renumbering.
+    extras["native_movie_number"] = movie.number
     extras["native_custom_values"] = [{"tag": tag, "value": value} for tag, value in fields.items()]
     writer = _BoundedWriter(data, CLIPBOARD_LIMIT, CLIPBOARD_LIMIT)
     _write_movie_42(

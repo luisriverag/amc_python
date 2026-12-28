@@ -191,6 +191,21 @@ def ask_number(
         suggested = next(i for i in range(1, len(used) + 2) if i not in used)
     destination = tk.StringVar(dialog, str(suggested))
 
+    def next_gap(start: int, step: int) -> int:
+        number = start + step
+        while 0 < number <= maximum and number in used:
+            number += step
+        return number if 0 < number <= maximum else start
+
+    def jump(step: int) -> str:
+        target = destination if shift.get() == "move" and dialog.focus_get() is alternate else value
+        try:
+            start = int(target.get())
+        except ValueError:
+            start = suggested
+        target.set(str(next_gap(start, step)))
+        return "break"
+
     def free() -> None:
         value.set(str(suggested))
         field.focus_set()
@@ -298,6 +313,12 @@ def ask_number(
         changes.configure(text="\n".join(rows))
         ok.configure(state="normal" if allowed else "disabled")
 
+    for control in (field, alternate):
+        control.bind("<Control-Up>", lambda _: jump(1))
+        control.bind("<Control-Down>", lambda _: jump(-1))
+    ttk.Label(body, text=local(window, "Ctrl+↑ / Ctrl+↓   Next / previous free number")).grid(
+        row=7, columnspan=3, sticky="w"
+    )
     destination.trace_add("write", validate)
     value.trace_add("write", lambda *_: shift.set(""))
     shift.trace_add("write", validate)

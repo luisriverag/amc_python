@@ -410,7 +410,7 @@ class CatalogService:
                 append_events(catalog, [(added, added.borrower)], action="out")
             return added
 
-        return self._persist(change)
+        return self._persist(change, log_loans=track_loan)
 
     def replace(
         self, number: int, movie: Movie, *, learn: bool = False, track_loan: bool = False
@@ -427,7 +427,7 @@ class CatalogService:
                     append_events(catalog, [(saved, saved.borrower)], action="out")
             return saved
 
-        return self._persist(change)
+        return self._persist(change, log_loans=track_loan)
 
     def remove(self, number: int) -> Movie:
         return self._persist(lambda catalog: catalog.remove(number))
@@ -636,23 +636,24 @@ class CatalogService:
                 ready = [into_comments(fit_values(movie), tags) for movie in ready]
             self.add_many(ready, fill_gaps=choices.numbering == "gaps")
 
-        if not choices.pictures:
+        cover_mode = "" if choices.pictures_as_extras else choices.pictures
+        extra_mode = choices.pictures if choices.pictures_as_extras else choices.extra_pictures
+        if not cover_mode and not extra_mode:
             save(kept)
             return len(kept), left_out, PictureResult()
         rows = range(len(kept))
         settings = settings or PictureSettings()
-        pictures = ImportPictures(choices.pictures, settings=settings)
-        if choices.pictures_as_extras:
+        pictures = ImportPictures(cover_mode, extras=extra_mode, settings=settings)
+        if extra_mode:
             metadata = self.catalog.metadata
             xml = "amc_xml" in metadata and "native" not in metadata
-            if xml and choices.pictures == "store":
+            if xml and extra_mode == "store":
                 raise ValueError("XML Extras require a linked or copied picture.")
             for index, movie in enumerate(kept):
                 if movie.picture:
                     row = new_supplementary_row(movie, xml=xml)
                     updated = row.update(movie, Path(movie.picture).stem, "", movie.picture)
-                    kept[index] = replace(updated, picture="")
-            pictures = ImportPictures(extras=choices.pictures, settings=settings)
+                    kept[index] = updated if cover_mode else replace(updated, picture="")
         result = place_pictures(self.path, Catalog(kept), pictures, rows, rows, save)
         return len(kept), left_out, result
 
@@ -979,7 +980,7 @@ class CatalogService:
             append_events(catalog, events, action="out")
             return updated
 
-        return self._persist(assign_all)
+        return self._persist(assign_all, log_loans=True)
 
     def check_in(
         self,
@@ -1036,7 +1037,7 @@ class CatalogService:
             append_events(catalog, events, action="in")
             return updated
 
-        return self._persist(clear_all)
+        return self._persist(clear_all, log_loans=True)
 
     def loan_group(
         self,
@@ -1090,7 +1091,7 @@ class CatalogService:
                 return lent[0].borrower  # The name came only from these loans.
             return remove_borrower(catalog, name)
 
-        return self._persist(update)
+        return self._persist(update, log_loans=return_movies)
 
     def loan_history_tsv(self) -> str:
         """Return the catalog's upstream-style TSV without creating a file."""
@@ -2053,7 +2054,9 @@ class CatalogService:
             replace_files=replace_files,
         )
 
-    def _persist(self, mutation: Callable[[Catalog], _Result]) -> _Result:
+    def _persist(
+        self, mutation: Callable[[Catalog], _Result], *, log_loans: bool = False
+    ) -> _Result:
         """Save a mutation before publishing it as current application state."""
         self._require_working_format(self.path)
         self._require_editable_version()
@@ -2069,7 +2072,9 @@ class CatalogService:
         self._undo.append(previous)
         del self._undo[: -self.history_limit]
         self._redo.clear()
-        if self.loan_listener is not None:
+        # Replacing or importing a catalog can also extend history. Only a
+        # local loan transaction should publish borrowers to the external log.
+        if log_loans and self.loan_listener is not None:
             self.loan_listener(previous, persisted)
         return result
 

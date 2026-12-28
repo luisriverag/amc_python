@@ -58,14 +58,17 @@ def script_languages(info: ScriptInfo) -> tuple[str, ...]:
     return tuple(dict.fromkeys(names)) or (NO_LANGUAGE,)
 
 
-def languages_of(paths: Iterable[Path]) -> dict[Path, tuple[str, ...]]:
+def languages_of(paths: Iterable[Path], *, lookup: bool = False) -> dict[Path, tuple[str, ...]]:
     """Read the languages of several scripts. Unreadable scripts count as not stated."""
     result = {}
     for path in paths:
         try:
-            result[path] = script_languages(inspect_script(path))
+            info = inspect_script(path)
+            if not lookup or info.get_info:
+                result[path] = script_languages(info)
         except (OSError, ValueError):
-            result[path] = (NO_LANGUAGE,)
+            if not lookup:
+                result[path] = (NO_LANGUAGE,)
     return result
 
 

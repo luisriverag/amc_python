@@ -67,17 +67,18 @@ the review began, 422 were missing on the desktop. The latest review matched
 the remaining 49 distinct desktop controls to commands and regression tests.
 The review of 99 partial desktop rows brought the Different count to 243.
 The next pass checked all 243 against the forms, handlers and desktop
-workflows, leaving 103 differences. The latest review covered all 103 and
-moved 24 more to Available. The desktop now has **1,286 Available, 79 Different,
-0 Partial and 395 N/A**. Counts include each menu, toolbar and action row.
+workflows, leaving 103 differences. The following review reduced that to
+79. The latest review covered all 79 and moved 17 more to Available.
+The desktop now has **1,303 Available, 62 Different, 0 Partial and 395 N/A**.
+Counts include each menu, toolbar and action row.
 
 | Latest review by workflow | Reviewed | Moved to Available | Still different |
 | --- | ---: | ---: | ---: |
-| [Script Manager, lookup and related commands](desktop-debugger.md) | 40 | 3 | 37 |
-| [List layout, preferences, movie fields and pictures](desktop-editor.md) | 23 | 8 | 15 |
-| [Reports and charts](desktop-reports.md), [templates](desktop-templates.md), exports and catalog properties | 23 | 12 | 11 |
+| [Script Manager, lookup and related commands](desktop-debugger.md) | 37 | 9 | 28 |
+| [List layout, preferences, movie fields and pictures](desktop-editor.md) | 15 | 5 | 10 |
+| [Reports and charts](desktop-reports.md), [templates](desktop-templates.md), exports and catalog properties | 11 | 2 | 9 |
 | [Movie clipboard and numbering](desktop-workspace.md) | 9 | 0 | 9 |
-| [File, media and database import](desktop-wizards.md) | 8 | 1 | 7 |
+| [File, media and database import](desktop-wizards.md) | 7 | 1 | 6 |
 
 The largest remaining group is scripting. Test the original scripts against
 the supported interpreter and compare stepping, result selection and Apply.

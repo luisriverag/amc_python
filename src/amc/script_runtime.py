@@ -844,7 +844,7 @@ def _load_program(
     hashes: dict[str, str] | None = None,
     pinned_units: dict[str, str] | None = None,
     fetch_unit: Callable[[str], str] | None = None,
-    trace_statements: bool = False,
+    trace_sources: dict[str, str] | None = None,
 ) -> tuple[_ScriptScope, list[_ScriptScope]]:
     page = code_page(source) or DEFAULT_CODE_PAGE
     active: set[str] = set()
@@ -897,8 +897,9 @@ def _load_program(
         scope = _ScriptScope({}, {}, {}, [])
         # Chr and #nnn follow the main script. A unit may name its own language.
         parser = _Parser(recode(text, code_page(text) or page), page)
-        if trace_statements:
+        if trace_sources is not None:
             parser.trace_unit = unit or ""
+            trace_sources[parser.trace_unit] = text
         parser.header(unit=unit)
 
         def include(name: str) -> None:
@@ -963,13 +964,14 @@ class _Host:
         self.trace_locals: dict[str, Any] | None = None
         self.call_depth = 0
         hashes: dict[str, str] = {}
+        self.trace_sources: dict[str, str] = {}
         self.scope, self.units = _load_program(
             source,
             unit_root,
             fallback_units_dir,
             hashes=hashes,
             pinned_units=pinned_units,
-            trace_statements=trace is not None,
+            trace_sources=self.trace_sources if trace is not None else None,
         )
         digest = hashlib.sha256(source.encode())
         if hashes:
@@ -2621,7 +2623,11 @@ class ScriptSession:
     def call_depth(self) -> int:
         return self.host.call_depth if self.host else 0
 
-    def inspect_variable(self, name: str) -> str | None:
+    def source_for(self, unit: str) -> str:
+        """Show the exact source parsed for this run, including pinned shared units."""
+        return self.host.trace_sources.get(unit, "") if self.host and unit else self.source
+
+    def inspect_variable(self, name: str, *, expanded: bool = False) -> str | None:
         """Read a scalar at a trace stop. Never resolve a name as a call or property."""
         host = self.host
         if host is None or host.trace_locals is None:
@@ -2633,7 +2639,7 @@ class ScriptSession:
                 if isinstance(value, _VariableReference):
                     value = value.scope.get(value.name)
                 if type(value) in (str, int, float, bool):
-                    return str(value)[:500]
+                    return str(value)[: 65536 if expanded else 500]
                 return None
         return None
 

@@ -183,3 +183,118 @@ def test_properties_xml_draft(real_root, tmp_path):  # noqa:F811
     w.edit_catalog_properties()
     dialog = _toplevels(real_root)[0]
     assert next(c for c in _descendants(dialog) if isinstance(c, ttk.Combobox)).get() == "koi8-r"
+
+
+def test_frf_layout_and_designer(real_root, tmp_path):  # noqa:F811
+    from struct import pack
+
+    from test_gui_display import _labeled_widget
+
+    from amc.report_recovery import recover_report
+
+    def string(data):
+        return pack("<H", len(data)) + data + b"\0"
+
+    def cell(x, width, tag, alignment, visible=1):
+        return (
+            b"\x00\x00"
+            + string(b"Memo1")
+            + pack("<4i", x, 50, width, 20)
+            + bytes(22)
+            + string(b"")
+            + b"\x01\0"
+            + string(tag)
+            + b"\x01\0"
+            + string(b"[Director]")
+            + pack("<H", visible)
+            + string(b"Georgia")
+            + pack("<i6xH14x", 13, alignment)
+            + string(b"")
+        )
+
+    path = tmp_path / "layout.frf"
+    path.write_bytes(
+        b"\x17"
+        + bytes(4)
+        + string(b"printer")
+        + b"\xff"
+        + pack("<i24xB12x", 11, 1)
+        + cell(180, 40, b"[Year]", 1)
+        + cell(20, 140, b"[FormattedTitle]", 2)
+        + cell(230, 70, b"[Actors]", 0, 0)
+        + b"\xfe"
+    )
+    recovered = recover_report(path, ["year", "title", "director", "actors"])
+    assert recovered.columns == ["title", "year"]
+    assert recovered.styles["year"].weight == 2 and recovered.styles["year"].alignment == "right"
+    assert recovered.styles["title"].weight == 7 and recovered.styles["title"].alignment == "center"
+    assert recovered.size == 13 and recovered.font == "serif"
+    w = _open_window(real_root, tmp_path)
+    w.print_preview()
+    dialog = _toplevels(real_root)[0]
+    with (
+        patch("tkinter.filedialog.askopenfilename", return_value=str(path)),
+        patch("tkinter.messagebox.askyesno", return_value=True),
+    ):
+        _buttons(dialog)["Load layout"].invoke()
+    assert _labeled_widget(dialog, "Paper").get() == "A5"
+    assert _labeled_widget(dialog, "Orientation").get() == "Landscape"
+    assert _labeled_widget(dialog, "Font size").get() == "13"
+    columns = next(c for c in _descendants(dialog) if isinstance(c, tk.Listbox))
+    for action in ("Cancel", "Apply"):
+        _buttons(dialog)["Report designer"].invoke()
+        panel = _toplevels(dialog)[0]
+        _buttons(panel)["Down"].invoke()
+        _buttons(panel)[action].invoke()
+        assert columns.get(0) == ("Title" if action == "Cancel" else "Year")
+
+
+def test_export_workspace(real_root, tmp_path):  # noqa:F811
+    from amc.model import Movie
+    from amc.template_editor import TemplateEditor
+
+    w = _open_window(real_root, tmp_path)
+    editor = TemplateEditor(w, Movie(1, title="Film"))
+    editor._show("<p>$$FILEPATH</p>", None)
+    assert str(w.path.resolve()) not in editor.render()
+    editor.include_path.set(True)
+    assert str(w.path.resolve()) in editor.render()
+    editor._show("Film", None)
+    assert not editor.include_path.get()
+    editor.close()
+    site = HtmlTemplateDialog(w, str(tmp_path / "index.html"))
+    site.set_draft(False, TemplateDraft("Movie $$ITEM_NUMBER"))
+    with patch("tkinter.filedialog.asksaveasfilename", return_value=str(tmp_path / "list.xml")):
+        site.other_format("xml")
+    options = next(t for t in _toplevels(real_root) if t.title() == "Export options")
+    _buttons(options)["Cancel"].invoke()
+    assert site.dialog.grab_current() == site.dialog
+    assert site.text(False) == "Movie $$ITEM_NUMBER"
+    for suffix in (".php", ".asp", ".shtml"):
+        site.individual_filename.set("{number}" + suffix)
+        assert site.pattern() == "{number}" + suffix
+    with (
+        patch("tkinter.messagebox.askyesno", side_effect=[False, True]),
+        patch("tkinter.messagebox.showinfo"),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        site.export_tabs(False)
+        assert not (tmp_path / "1.shtml").exists()
+        site.export_tabs(False)
+        error.assert_not_called()
+        assert (tmp_path / "1.shtml").read_text() == "Movie 1"
+
+
+def test_encoding_alias(real_root, tmp_path):  # noqa:F811
+    w = _open_window(real_root, tmp_path)
+    w.edit_catalog_properties()
+    dialog = _toplevels(real_root)[0]
+    chooser = next(c for c in _descendants(dialog) if isinstance(c, ttk.Combobox))
+    chooser.set("bad-codec")
+    with patch("tkinter.messagebox.showerror") as error:
+        _buttons(dialog)["Save"].invoke()
+        error.assert_called_once()
+    chooser.set("UTF8")
+    with patch("tkinter.filedialog.asksaveasfilename", return_value=""):
+        _buttons(dialog)["Export saved XML..."].invoke()
+    assert chooser.get() == "utf-8"

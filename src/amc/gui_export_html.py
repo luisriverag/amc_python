@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from .custom_fields import custom_field_definitions
 from .dialog_keys import keep_tab
 from .gui_common import _SERVICE_ERRORS, make_modal, scrollable_settings
-from .gui_export import flag_text, open_exported, remember_export
+from .gui_export import ExportDialog, flag_text, open_exported, remember_export
 from .gui_folders import pick
 from .gui_saved_choices import SettingsBar
 from .html_template import FilesExistError, TemplateDraft, _read_template, template_tags
@@ -37,6 +37,8 @@ def _pixels(text: str) -> int | None:
     return int(text)
 
 
+_SERVER_SUFFIXES = (".php", ".asp", ".shtml")
+_PAGE_SUFFIXES = (".html", ".htm", *_SERVER_SUFFIXES)
 _TEXTS = (
     "full_template",
     "individual_template",
@@ -125,6 +127,12 @@ class HtmlTemplateDialog:
             side="left", padx=(0, 4)
         )
         ttk.Button(buttons, text=local(window, "Export..."), command=self.accept).pack(side="left")
+        formats = ttk.Menubutton(buttons, text=local(dialog, "Other formats…"))
+        choices = tk.Menu(formats, tearoff=False)
+        formats.configure(menu=choices)
+        for name in ("csv", "xml", "sql", "json", "amc"):
+            choices.add_command(label=name.upper(), command=partial(self.other_format, name))
+        formats.pack(side="left", padx=4)
         self.build_editor(row + 3)
         dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         body.columnconfigure(1, weight=1)
@@ -145,6 +153,38 @@ class HtmlTemplateDialog:
             side="left", padx=4
         )
         make_modal(dialog, focus=full_entry)
+
+    def other_format(self, name: str) -> None:
+        """Keep both HTML drafts open while exporting the same selection elsewhere."""
+        target = pick(
+            self.window,
+            "export",
+            filedialog.asksaveasfilename,
+            parent=self.dialog,
+            title=local(self.dialog, "Export catalog"),
+            defaultextension="." + name,
+            filetypes=((name.upper(), "*." + name),),
+        )
+        if not target:
+            return
+        path = Path(target)
+        if path.suffix.casefold() != "." + name or path.resolve() == self.window.path.resolve():
+            self._refuse(
+                "Choose another name. This file is the open catalog."
+                if path.resolve() == self.window.path.resolve()
+                else "Check the file extension."
+            )
+            return
+        export = ExportDialog(self.window, target, name, destination_exists=path.exists())
+        export.scope.set(self.scope.get())
+        export.sort.set_text(self.sort.text())
+        export.dialog.transient(self.dialog)
+
+        def restore(event: tk.Event) -> None:
+            if event.widget == export.dialog and self.dialog.winfo_exists():
+                self.dialog.grab_set()
+
+        export.dialog.bind("<Destroy>", restore, add="+")
 
     def display(self, full: bool) -> None:
         """Show the active draft without saving files or running template code."""
@@ -377,9 +417,9 @@ class HtmlTemplateDialog:
         pattern = self.individual_filename.get() or "{number}"
         if not Path(pattern).suffix:
             extension = Path(self.destination).suffix.lower()
-            pattern += extension if extension in {".htm", ".html"} else ".html"
+            pattern += extension if extension in _PAGE_SUFFIXES else ".html"
         if not re.fullmatch(
-            r'[^{}\\/:*?"<>|\x00-\x1f]{0,80}\{number(?::0[1-9]d)?\}[^{}\\/:*?"<>|\x00-\x1f]{0,80}\.html?',
+            r'[^{}\\/:*?"<>|\x00-\x1f]{0,80}\{number(?::0[1-9]d)?\}[^{}\\/:*?"<>|\x00-\x1f]{0,80}\.(?:html?|php|asp|shtml)',
             pattern,
         ):
             raise ValueError("Use a filename such as movie-{number}.html.")
@@ -477,16 +517,18 @@ class HtmlTemplateDialog:
         filename_entry = ttk.Entry(dialog, textvariable=self.individual_filename, width=40)
         filename_entry.grid(row=5, column=1, sticky="we", pady=(4, 8))
         self._follow(self.individual, [page_entry, page_browse, dir_entry, dir_browse])
-        extension = ttk.Combobox(dialog, values=(".html", ".htm", ""), state="readonly", width=7)
+        extension = ttk.Combobox(dialog, values=(*_PAGE_SUFFIXES, ""), state="readonly", width=7)
         extension.grid(row=5, column=2, padx=8, pady=(4, 8))
 
         def update_extension(*_args: str) -> None:
             suffix = Path(self.individual_filename.get()).suffix
-            extension.set(suffix if suffix in (".html", ".htm") else "")
+            extension.set(suffix if suffix in _PAGE_SUFFIXES else "")
 
         def set_extension(_event: tk.Event) -> None:
             current = self.individual_filename.get() or "{number}"
-            self.individual_filename.set(re.sub(r"(?i)\.html?$", "", current) + extension.get())
+            self.individual_filename.set(
+                re.sub(r"(?i)\.(?:html?|php|asp|shtml)$", "", current) + extension.get()
+            )
 
         update_extension()
         extension.bind("<<ComboboxSelected>>", set_extension)
@@ -666,6 +708,18 @@ class HtmlTemplateDialog:
 
         try:
             try:
+                if individual and Path(self.pattern()).suffix in _SERVER_SUFFIXES:
+                    if not messagebox.askyesno(
+                        local(self.dialog, "Export HTML template"),
+                        local(
+                            self.dialog,
+                            "A web server may execute these files. Only publish trusted templates and catalog data. Continue?",
+                        ),
+                        parent=self.dialog,
+                        default=messagebox.NO,
+                        icon=messagebox.WARNING,
+                    ):
+                        return
                 written = export(False)
             except FilesExistError as existing:
                 if not self._may_replace(existing.paths):

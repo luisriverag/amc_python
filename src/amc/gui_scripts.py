@@ -9,7 +9,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
 
-from .gui_common import _SERVICE_ERRORS, BUNDLED_SCRIPTS, make_modal, show_context_help
+from .gui_common import _SERVICE_ERRORS, BUNDLED_SCRIPTS, make_modal
 from .gui_folders import pick
 from .gui_layout import _wrap_toolbar
 from .gui_preferences import proxy_ready
@@ -108,10 +108,13 @@ class ScriptManager:
             self.dialog, options.lookup_show_results if lookup else options.script_show_results
         )
         self.breakpoints: dict[Path, set[int]] = {}
+        self.unit_stops: dict[Path, dict[str, set[int]]] = {}
         self.debug_cursor = 0
         self.debug_run = False
         self.remember_options = tk.BooleanVar(self.dialog, value=False)
-        self.dialog.title(_TITLE)
+        self.dialog.title(
+            _TITLE + (" — " + self.say("Get Information from Script") if lookup else "")
+        )
         self.dialog.transient(self.window.winfo_toplevel())
         self.dialog.columnconfigure(0, weight=1)
         self.dialog.rowconfigure(5, weight=1)
@@ -131,7 +134,7 @@ class ScriptManager:
             chooser,
             text=self.say("Help"),
             width=-1,
-            command=lambda: show_context_help(self.dialog, _TITLE),
+            command=self.help,
         ).grid(row=0, column=4, padx=(6, 0))
         self._build_scope()
         self.sources = ttk.Frame(self.dialog)
@@ -153,7 +156,11 @@ class ScriptManager:
         ttk.Label(movies, text=local(self.window, "Movies to include:")).pack(side="left")
         self.scope_choice = ttk.Combobox(movies, state="readonly", width=24)
         self.scope_choice.pack(side="left", padx=(6, 0))
-        self.fill_scopes("selected" if self.movies else "visible")
+        options = self.window._preferences.options
+        scope = "selected" if self.lookup else options.script_scope
+        if not self.lookup and scope == "selected" and not self.movies:
+            scope = "visible"
+        self.fill_scopes(scope)
         self.scope_choice.bind("<<ComboboxSelected>>", self.choose_scope)
         self.scope_title = ttk.Label(movies)
         self.scope_title.pack(side="left", padx=(6, 0))
@@ -166,14 +173,25 @@ class ScriptManager:
         )
         self.picture_choice.bind("<<ComboboxSelected>>", self.choose_pictures)
         self.picture_choice.pack(side="left", padx=(6, 0))
+        self.relative_picture = tk.BooleanVar(self.dialog)
+        self.relative_box = ttk.Checkbutton(
+            pictures,
+            text=local(self.window, "Relative link"),
+            variable=self.relative_picture,
+            command=self.change_link,
+        )
+        self.relative_box.pack(side="left", padx=4)
+        self.sync_link()
         self.close_after = tk.BooleanVar(
-            self.dialog, value=self.window._preferences.options.script_close
+            self.dialog, value=options.lookup_close if self.lookup else options.script_close
         )
         close = ttk.Checkbutton(
             self.scope_bar,
             text=local(self.window, "Close after Apply"),
             variable=self.close_after,
-            command=lambda: self.window._set_options(script_close=self.close_after.get()),
+            command=lambda: self.window._set_options(
+                **{"lookup_close" if self.lookup else "script_close": self.close_after.get()}
+            ),
         )
         self.arrange_scope = _wrap_toolbar(self.scope_bar, [movies, pictures, close])
         self.show_scope()
@@ -201,11 +219,29 @@ class ScriptManager:
         self.scope_title.configure(text=title if len(title) <= 40 else title[:39] + "…")
 
     def choose_scope(self, _event: tk.Event | None = None) -> None:
+        if not self.lookup:
+            self.window._set_options(script_scope=self.scope())
         self.show_scope()
         self.arrange_scope()
         self.clear_preview()
 
+    def change_link(self) -> None:
+        self.picture_choice.current(
+            tuple(SCRIPT_PICTURES).index(
+                "pictures_folder" if self.relative_picture.get() else "link"
+            )
+        )
+        self.choose_pictures()
+
+    def sync_link(self) -> None:
+        storage = self.picture_storage()
+        self.relative_picture.set(storage in {"catalog_folder", "pictures_folder"})
+        self.relative_box.state(
+            ["!disabled" if storage in {"pictures_folder", "link"} else "disabled"]
+        )
+
     def choose_pictures(self, _event: tk.Event | None = None) -> None:
+        self.sync_link()
         self.window._set_options(script_pictures=self.picture_storage())
 
     def picture_storage(self) -> str:
@@ -349,12 +385,29 @@ class ScriptManager:
         self.dialog.bind("<Escape>", lambda _event: self.cancel_or_close())
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel_or_close)
         self.dialog.bind("<F9>", lambda _: self.run_saved())
+        self.dialog.bind("<F5>", lambda _: self.reload_scripts())
+        self.dialog.bind("<F1>", self.help)
         self.dialog.bind(
             "<Control-F2>", lambda _: self.cancel_or_close() if self.preview_running else None
         )
         self.dialog.bind(
             "<Control-Tab>", lambda _: self.edit_script() if not self.preview_running else None
         )
+
+    def help(self, _event: tk.Event | None = None) -> str:
+        topic = (
+            "Lookup lists scripts that get movie information. It starts with selected movies."
+            if self.lookup
+            else "Choose a script and movie scope. Preview changes and check protected fields before applying."
+        )
+        messagebox.showinfo(
+            self.say("Help") + " · " + self.dialog.title(),
+            self.say(topic)
+            + "\n\n"
+            + self.say("F5 refreshes the list. Ctrl+Tab opens the editor. F9 previews changes."),
+            parent=self.dialog,
+        )
+        return "break"
 
     def change_results(self) -> None:
         key = "lookup_show_results" if self.lookup else "script_show_results"
@@ -380,7 +433,10 @@ class ScriptManager:
         self.debug_cursor = cursor
         self.debug_run = not step
         try:
-            self.preview_script(debug=bool(step or cursor or self.breakpoints.get(path or Path())))
+            stops = path and (
+                self.breakpoints.get(path) or any(self.unit_stops.get(path, {}).values())
+            )
+            self.preview_script(debug=bool(step or cursor or stops))
         finally:
             self.draft = None
             self.debug_cursor = 0
@@ -401,9 +457,11 @@ class ScriptManager:
         self.arrange_scope()
         self.arrange_sources()
         self.arrange_recording()
-        last = Path(self.window._preferences.options.last_script)
-        if self.lookup and self.window._preferences.options.run_last_script and last in self.paths:
+        options = self.window._preferences.options
+        last = Path(options.last_script if self.lookup else options.last_manager_script)
+        if last in self.paths:
             self.list_scripts([last], self.window._preferences.script_language)
+        if self.lookup and options.run_last_script and last in self.paths:
 
             def preview_last() -> None:
                 if (
@@ -414,6 +472,26 @@ class ScriptManager:
                     self.preview_script()
 
             self.dialog.after_idle(preview_last)
+
+    def remember_selection(self) -> None:
+        path = self.selected_path()
+        if path:
+            key = "last_script" if self.lookup else "last_manager_script"
+            self.window._set_options(**{key: str(path)})
+
+    def reload_scripts(self) -> None:
+        """Rescan the script folders and revalidate the current selection on F5."""
+        if self.preview_running:
+            return
+        current = self.selected_path()
+        folders = (BUNDLED_SCRIPTS, self.user_scripts)
+        paths = [path for folder in folders for path in sorted(folder.glob("*.ifs"))]
+        paths.extend(path for path in self.paths if path.parent not in folders and path.is_file())
+        self.paths.clear()
+        self.languages.clear()
+        self.add_paths(paths, refresh=True)
+        if current in self.paths and current is not None:
+            self.list_scripts([current], self.window._preferences.script_language)
 
     def finish_update(self) -> None:
         """Take back an update that was interrupted, so the old files work again."""
@@ -441,6 +519,7 @@ class ScriptManager:
         if self.preview_running:
             self.cancel_requested = True
         else:
+            self.remember_selection()
             self.dialog.destroy()
 
     def poll_cancel(self) -> bool:
@@ -519,13 +598,20 @@ class ScriptManager:
         self.debug_button.configure(state="normal")
         self.preview_button.configure(state="normal")
 
-    def add_paths(self, new_paths: list[Path]) -> None:
-        if not new_paths:
+    def add_paths(self, new_paths: list[Path], *, refresh: bool = False) -> None:
+        if not new_paths and not refresh:
             return
+        languages = languages_of(new_paths, lookup=self.lookup)
+        if self.lookup:
+            excluded = set(new_paths) - languages.keys()
+            self.paths = [path for path in self.paths if path not in excluded]
+            for path in excluded:
+                self.languages.pop(path, None)
+        new_paths = list(languages)
         for path in new_paths:
             if path not in self.paths:
                 self.paths.append(path)
-        self.languages.update(languages_of(new_paths))
+        self.languages.update(languages)
         self.language_names = language_names(self.languages.values())
         self.language_choice.configure(
             values=[
@@ -556,7 +642,10 @@ class ScriptManager:
                 for path in self.listed
             ]
         )
-        self.script_choice.current(self.listed.index(chosen) if chosen else 0)
+        if self.listed:
+            self.script_choice.current(self.listed.index(chosen) if chosen else 0)
+        else:
+            self.script_choice.set("")
         self.select_script()
 
     def choose_language(self, _event: tk.Event | None = None) -> None:
@@ -1004,6 +1093,13 @@ class ScriptManager:
             info = (
                 script_metadata(self.draft.payload, path) if self.draft else self.script_info(path)
             )
+            if self.lookup and not info.get_info:
+                self.show(
+                    self.say(
+                        "Open the Script Manager to run scripts that do not get movie information."
+                    )
+                )
+                return
             if (
                 self.approved_hosts
                 and not self.response_file
@@ -1050,7 +1146,7 @@ class ScriptManager:
             self.show(local_error(self.window, error))
             return
         if self.draft is None:
-            self.window._set_options(last_script=str(path))
+            self.remember_selection()
             remember_script(self.window, path)
         self.set_running(True)
         try:

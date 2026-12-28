@@ -12,12 +12,20 @@ file. The page counter shows your position and the number of preview pages.
 | First or last page | Ctrl+Home or Ctrl+End |
 | Previous or next page | Page Up or Page Down |
 | Go to a page | Ctrl+G, page number, Enter |
+| Save the selected pages for printing | Ctrl+P |
 | Zoom in or out | Ctrl+Page Up or Ctrl+Page Down |
 | Return to report settings | Escape |
 
 Choose **Full page**, **Two pages** or **Page width** to fit the preview to
 the window. For a fixed zoom, enter a percentage from 25 to 400 and press
 Enter. The plus and minus buttons adjust the zoom by ten percentage points.
+
+To print part of the report, enter **From page** and **To page** in the viewer.
+**Current page** selects the first visible sheet. Choose **Save and Preview**
+or press Ctrl+P, choose a separate HTML file, then print from the browser.
+The file contains only the selected sheets, with the original page numbers
+if enabled and a page break between sheets. The movie count still refers to
+the entire report. **Refresh** resets the range to all sheets.
 
 Preview pagination estimates row heights from paper, margins, type size and
 content. It respects requested group breaks. Wide columns and long descriptions
@@ -35,7 +43,15 @@ columns. With recognized FreeReport 2.3 records, the confirmation lists
 first-page paper size and orientation, a matching typeface and size, and
 approximate column widths and alignments. Visible memo fields are ordered
 top to bottom, then left to right. Confirmation replaces the previous
-column formatting and applies the detected settings.
+column formatting and applies the detected settings. All four margins must
+agree and match one of the menu choices to replace the current margin.
+
+When recovery detects a visible `[Picture]` object in a data band, the
+confirmation offers to switch to **Details** and include artwork in HTML.
+This includes the movie cover and Extra pictures. Uncheck **Include artwork
+in Details reports** before saving if those images should stay private.
+The report reads pictures from your catalog. It skips image bytes embedded in
+the template.
 
 The importer matches first-page bands by vertical position. It can recover a
 literal report title, header, footer, `[PAGE#]` numbering, framed data cells
@@ -50,11 +66,14 @@ columns are imported. Scripts and formulas never run. Use the original
 application to reproduce native FreeReport bands and object placement.
 
 Press F4 to edit the sample. Choose a field and press **Add**, select it in
-the list and use **Up** or **Down** to reorder. Double-click a column to
+the list and use **Up** or **Down** to reorder. You can also drag a column or
+press Ctrl+Up or Ctrl+Down. Double-click a column to
 edit its heading, width and alignment. Edit the report heading, page
 header or footer above the sample. Press Enter or leave the field to refresh
 the preview. **Page numbers** toggles the footer counter.
-**Apply** transfers them to the report settings. **Cancel** leaves them
+Try different typefaces, sizes, grid lines, shading and grouping in the
+sample. Select **New page per group** to separate groups in the full preview.
+**Apply** transfers these changes to the report settings. **Cancel** leaves them
 unchanged.
 
 ## Choose a sort order

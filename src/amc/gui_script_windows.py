@@ -118,6 +118,20 @@ class ScriptChoiceList:
             self.review_menu.add_command(
                 label=local(owner, label), command=partial(self.review, choice)
             )
+        self.popup = tk.Menu(self.table, tearoff=False)
+        for label, wanted in (("Check Selection", True), ("Uncheck Selection", False)):
+            self.popup.add_command(
+                label=local(owner, label), command=partial(self.mark_selection, wanted)
+            )
+        self.popup.add_separator()
+        for label, wanted in (("Check all", True), ("Check none", False)):
+            self.popup.add_command(
+                label=local(owner, label), command=partial(self.check_all, wanted)
+            )
+        self.table.bind("<Button-3>", self.change_menu)
+        self.table.bind("<Shift-F10>", self.change_menu)
+        self.table.bind("<Control-Down>", lambda _: self.review("next"))
+        self.table.bind("<Control-Up>", lambda _: self.review("previous"))
         self.counts = ttk.Label(actions)
         self.counts.pack(side="left", padx=6)
 
@@ -149,7 +163,31 @@ class ScriptChoiceList:
             self.review_button.pack_forget()
         self.update_marks()
 
-    def review(self, action: str) -> None:
+    def mark_selection(self, wanted: bool) -> None:
+        self.set_rows(self.table.selection(), wanted)
+
+    def change_menu(self, event: tk.Event) -> str:
+        table = self.table
+        if event.num == 3:
+            row = table.identify_row(event.y)
+            if row and row not in table.selection():
+                table.selection_set(row)
+                table.focus(row)
+            x, y = event.x_root, event.y_root
+        else:
+            x, y = table.winfo_rootx(), table.winfo_rooty()
+            if table.focus() and (box := table.bbox(table.focus())):
+                x, y = x + box[0], y + box[1] + box[3]
+        for index in (0, 1):
+            self.popup.entryconfigure(index, state="normal" if table.selection() else "disabled")
+        try:
+            self.popup.tk_popup(x, y)
+        finally:
+            self.popup.grab_release()
+            table.winfo_toplevel().grab_set()
+        return "break"
+
+    def review(self, action: str) -> str:
         """Review one movie at a time without committing the batch."""
         selection = self.table.selection()
         numbers = list(self.labels)
@@ -169,6 +207,7 @@ class ScriptChoiceList:
         self.table.focus(row)
         self.table.item(row, open=True)
         self.table.see(row)
+        return "break"
 
     def update_marks(self, changed: set[int] | None = None) -> None:
         for number in self.labels if changed is None else changed:
@@ -241,10 +280,10 @@ class ScriptEditor:
         self.dialog: tk.Toplevel = tk.Toplevel(manager.dialog)
         self.dialog.title(f"{local(self.window, 'Edit Script')} — {path.name}")
         self.dialog.transient(manager.dialog)
-        self.tabs = ttk.Notebook(self.dialog)
+        self.tabs: ttk.Notebook = ttk.Notebook(self.dialog)
         self.tabs.pack(fill="both", expand=True)
-        self.scripts = ttk.Frame(self.tabs)
-        self.page = ttk.Frame(self.tabs)
+        self.scripts: ttk.Frame = ttk.Frame(self.tabs)
+        self.page: ttk.Frame = ttk.Frame(self.tabs)
         self.tabs.add(self.scripts, text=manager.say("Scripts"))
         self.tabs.add(self.page, text=manager.say("Edit Script"))
         self.tabs.select(self.page)
@@ -371,6 +410,12 @@ class ScriptEditor:
             )
 
         menu.add_command(label=say("Help"), command=help_text)
+        menu.add_command(
+            label=say("User Guide"),
+            accelerator="Shift+F1",
+            command=lambda: self.manager.guide("follow-an-execution"),
+        )
+        self.dialog.bind("<Shift-F1>", lambda _: self.manager.guide("follow-an-execution"))
         self.dialog.bind("<F1>", lambda _: help_text())
 
     def build_watches(self) -> None:
@@ -448,6 +493,8 @@ class ScriptEditor:
         return "break"
 
     def tab_changed(self, _event: tk.Event) -> None:
+        if self.manager.debug_editor is self:
+            return
         listing = self.on_list()
         self.menu.entryconfigure(0, label=self.manager.say("Edit Script" if listing else "Scripts"))
         self.menu.entryconfigure(1, state="disabled" if listing else "normal")
@@ -504,9 +551,11 @@ class ScriptEditor:
             self.manager.take_grab()
             self.manager.show("")
             try:
+                self.manager.debug_editor = self
                 self.manager.run_saved(cursor=line, step=step, draft=draft)
                 summary = self.manager.results.get("1.0", "end-1c")
             finally:
+                self.manager.debug_editor = None
                 # The editor can change again immediately. Never leave an
                 # applicable snapshot under the selected file's name.
                 self.manager.select_script()
@@ -531,8 +580,14 @@ class ScriptEditor:
                 self.dialog.title(), local_error(self.dialog, error), parent=self.dialog
             )
             return
-        self.close()
-        self.manager.run_saved(cursor=line, step=step)
+        self.dialog.withdraw()
+        self.manager.take_grab()
+        self.manager.debug_editor = self
+        try:
+            self.manager.run_saved(cursor=line, step=step)
+        finally:
+            self.manager.debug_editor = None
+            self.close()
 
     def modified(self, _event: tk.Event) -> None:
         if self.code.edit_modified():
@@ -638,11 +693,8 @@ class ScriptEditor:
             side="right"
         )
         label = "Save User Copy" if self.manager.is_bundled(self.path) else "Save Script"
-        ttk.Button(
-            actions,
-            text=local(self.window, label),
-            command=self.save,
-        ).pack(side="right", padx=4)
+        self.save_button = ttk.Button(actions, text=local(self.window, label), command=self.save)
+        self.save_button.pack(side="right", padx=4)
         ttk.Button(actions, text=local(self.window, "Save As…"), command=self.save_as).pack(
             side="right"
         )
@@ -774,6 +826,13 @@ class ScriptEditor:
                 self.close()
             else:
                 if self.path != path:
+                    self.dialog.title(f"{self.manager.say('Edit Script')} — {self.path.name}")
+                    self.save_button.configure(text=self.manager.say("Save Script"))
+                    self.manager.unit_stops[self.path] = {
+                        unit: stops.copy()
+                        for unit, stops in self.manager.unit_stops.get(path, {}).items()
+                        if unit
+                    }
                     self.stops = self.manager.breakpoints[self.path] = self.stops.copy()
                     self.manager.watches[self.path] = self.manager.watches.get(path, []).copy()
                 self.on_disk = payload
@@ -1040,7 +1099,7 @@ class ScriptPropertiesForm:
         self.dialog.transient(manager.dialog)
         self.dialog.columnconfigure(0, weight=1)
         self.dialog.rowconfigure(0, weight=1)
-        self.tabs = ttk.Notebook(self.dialog)
+        self.tabs: ttk.Notebook = ttk.Notebook(self.dialog)
         self.tabs.grid(row=0, column=0, sticky="nsew", padx=8, pady=8)
         first = self._build_texts(languages)
         self.options = _ItemList(self, self.tabs, "option", self.info.options)
@@ -1062,6 +1121,12 @@ class ScriptPropertiesForm:
         ).pack(side="left", padx=(6, 0))
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         self.dialog.bind("<Escape>", lambda _event: self.cancel())
+        ttk.Button(
+            actions,
+            text=manager.say("User Guide"),
+            command=lambda: manager.guide("edit-option-values"),
+        ).pack(side="right", padx=4)
+        self.dialog.bind("<Shift-F1>", lambda _: manager.guide("edit-option-values"))
         self.dialog.bind("<F1>", self.help)
         make_modal(self.dialog, focus=first)
 

@@ -4,7 +4,7 @@
 
 1. Open **File → Import Database**. Use **Browse** to choose a closed SQLite file, or select a configured source. **File → Import Catalog** also recognizes `.sqlite`, `.sqlite3`, `.db` and `.db3`.
 2. Pick the table and toggle the columns to include. Set up to three comparisons. Choose **All** to require every condition or **Any condition** to accept one. Leave the value empty for **Is null** and **Is not null**.
-3. Choose an optional sort column, direction and row limit. Press **Ctrl+Enter** or **Run query** to open the review. Cancel during the query to discard its result.
+3. Choose an optional sort column, direction and row limit. In **Edit query**, use **Preview SQL** to check all of these choices together before applying them. Press **Ctrl+Enter** or **Run query** to open the review. Cancel during the query to discard its result.
 4. Choose **Columns** to map source fields to movie fields. Remapping uses the same query result. **Back to query** returns to the conditions without writing any records. Use **Reload** or **F5** to reread the source and reset the column selection and filters.
 5. Check the planned additions, replacements and skipped rows. Only **Import** changes the catalog.
 

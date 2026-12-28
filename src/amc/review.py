@@ -955,15 +955,17 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     make_modal(dialog, focus=tag)
 
 
-def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None) -> None:
+def paste_fields_window(
+    parent: CatalogWindow, *, external: Movie | None = None, private: bool = False
+) -> None:
     from dataclasses import replace
 
     from .custom_fields import editable_custom_fields, with_custom_values
     from .maintenance import apply_differences
     from .movie_clipboard import expand_links
-    from .supplementary import copy_extras, paste_extras, supplementary_rows
+    from .supplementary import copy_extras, paste_extras, remove_extras, supplementary_rows
 
-    if external is None and parent._share_movie.get():
+    if external is None and not private and parent._share_movie.get():
         from .movie_clipboard import exchange
 
         exchange(parent, copy=False)
@@ -985,6 +987,7 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
         }
     )
     records = copy_extras(movie_copy, range(len(supplementary_rows(movie_copy))))
+    linked_cover = bool(external and external.picture)
     if external is not None:
         # Never copy filesystem references supplied by the system clipboard.
         # Embedded bytes are validated only if the corresponding row is selected.
@@ -1017,6 +1020,19 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
             rows.append(
                 (number, f"Extra #{index + 1}", "", record.get("title") or record.get("url") or "…")
             )
+    # Keep destructive operations out of ordinary bulk selections. A missing
+    # cover must not be inferred from a linked file stripped during exchange.
+    removals: list[tuple[int, str, object, object]] = []
+    for number, movie in targets.items():
+        if not (
+            linked_cover or movie_copy.picture or movie_copy.extras.get("native_picture_base64")
+        ) and (movie.picture or movie.extras.get("native_picture_base64")):
+            removals.append(
+                (number, "picture", movie.picture or local(parent, "Stored picture"), "")
+            )
+        for index, extra in enumerate(supplementary_rows(movie)):
+            removals.append((number, f"− Extra #{index + 1}", extra.title or extra.url or "…", ""))
+    normal = len(rows)
     dialog, tree = review_table(
         parent,
         local(parent, "Paste Selected Fields — {count} differences").format(count=len(rows)),
@@ -1025,17 +1041,38 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
     )
     tree.configure(selectmode="extended")
 
+    show_removals = tk.BooleanVar(dialog)
+
+    def toggle_removals() -> None:
+        if show_removals.get():
+            for record in removals:
+                tree.insert("", "end", iid=str(len(rows)), values=record)
+                rows.append(record)
+            tree.see(str(normal))
+        else:
+            tree.delete(*(str(i) for i in range(normal, len(rows))))
+            del rows[normal:]
+        dialog.title(
+            local(parent, "Paste Selected Fields — {count} differences").format(count=len(rows))
+        )
+
     def select_field() -> None:
         chosen = {rows[int(i)][1] for i in tree.selection()}
         tree.selection_set([str(i) for i, row in enumerate(rows) if row[1] in chosen])
 
     def apply() -> None:
         selected = [rows[int(i)] for i in tree.selection()]
+        deleted = sum(int(i) >= normal for i in tree.selection())
+        warning = local(dialog, "Replace {count} values, including any selected blanks?").format(
+            count=len(selected)
+        )
+        if deleted:
+            warning += "\n" + local(dialog, "Pictures or Extras to remove: {count}").format(
+                count=deleted
+            )
         if not selected or not messagebox.askokcancel(
             local(dialog, "Paste Selected Fields"),
-            local(dialog, "Replace {count} values, including any selected blanks?").format(
-                count=len(selected)
-            ),
+            warning,
             parent=dialog,
             default="cancel",
         ):
@@ -1044,6 +1081,7 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
             standard = []
             changes: dict[int, dict[str, str]] = {}
             additions: dict[int, list[int]] = {}
+            deletions: dict[int, list[int]] = {}
             covers: list[int] = []
             for row in selected:
                 number, key, _, value = row
@@ -1053,6 +1091,8 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
                     changes.setdefault(number, {})[key[7:]] = str(value)
                 elif key == "picture":
                     covers.append(number)
+                elif key.startswith("− Extra #"):
+                    deletions.setdefault(number, []).append(int(key.split("#")[1]) - 1)
                 elif key.startswith("Extra #"):
                     additions.setdefault(number, []).append(int(key[7:]) - 1)
                 else:
@@ -1104,6 +1144,8 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
                 if embedded:
                     extras["native_picture_base64"] = embedded
                 changed[number] = replace(target, picture=path, extras=extras)
+            for number, indexes in deletions.items():
+                changed[number] = remove_extras(changed.get(number, targets[number]), indexes)
             for number, indexes in additions.items():
                 selected_records = []
                 for i in sorted(indexes):
@@ -1130,6 +1172,35 @@ def paste_fields_window(parent: CatalogWindow, *, external: Movie | None = None)
         chosen = {rows[int(i)][0] for i in tree.selection()}
         tree.selection_set([str(i) for i, row in enumerate(rows) if row[0] in chosen])
 
+    toolbar = ttk.Frame(dialog)
+    toolbar.pack(fill="x", padx=8)
+    if removals:
+        ttk.Checkbutton(
+            toolbar,
+            text=local(dialog, "Include picture and Extra removals"),
+            variable=show_removals,
+            command=toggle_removals,
+        ).pack(side="left")
+
+    def invert() -> None:
+        selected = set(tree.selection())
+        tree.selection_set([i for i in tree.get_children() if i not in selected])
+
+    ttk.Button(toolbar, text=local(dialog, "Invert Selection"), command=invert).pack(side="right")
+    ttk.Button(
+        toolbar,
+        text=local(dialog, "Fill empty fields"),
+        command=lambda: tree.selection_set(
+            [
+                str(i)
+                for i, (_, key, old, new) in enumerate(rows[:normal])
+                if old in ("", None)
+                and new not in ("", None)
+                and key != "picture"
+                and not key.startswith("Extra #")
+            ]
+        ),
+    ).pack(side="right", padx=4)
     actions = ttk.Frame(dialog)
     actions.pack(fill="x", padx=6, pady=6)
     for label, callback in (

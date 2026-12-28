@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes as c
+import hashlib
 from dataclasses import replace
 from pathlib import Path, PureWindowsPath
 from tkinter import messagebox
@@ -98,12 +99,24 @@ def exchange(window: CatalogWindow, *, copy: bool) -> None:
                 expand_links(movie, window.path.resolve().parent, standalone=True), fields, "mbcs"
             )
             if _copy_windows_bytes(hwnd, fmt, data):
+                # A local round trip can keep relative links and lossless text.
+                # Never trust a path taken from an external clipboard record.
+                window._published_movie = (
+                    hashlib.sha256(data).digest()
+                    if window._clipboard == [movie]
+                    and window._clipboard_dir == window.path.resolve().parent
+                    and window._copied_custom == fields
+                    else None
+                )
                 window._report_catalog_action("Movie copied.")
                 return
         elif fmt and window.service.is_writable and window.selected_movies():
             data = _read_windows_bytes(hwnd, fmt)
             if data:
-                paste_fields_window(window, external=decode_clipboard_movie(data, "mbcs"))
+                if window._published_movie == hashlib.sha256(data).digest():
+                    paste_fields_window(window, private=True)
+                else:
+                    paste_fields_window(window, external=decode_clipboard_movie(data, "mbcs"))
                 return
         messagebox.showerror(
             label, local(window, "AMC movie clipboard unavailable."), parent=window

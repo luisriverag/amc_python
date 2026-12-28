@@ -207,9 +207,15 @@ def ask_number(
         return "break"
 
     def free() -> None:
-        value.set(str(suggested))
-        field.focus_set()
-        field.selection_range(0, tk.END)
+        # When displacing a movie, keep the requested number intact.
+        if shift.get() == "move":
+            destination.set(str(suggested))
+            control = alternate
+        else:
+            value.set(str(suggested))
+            control = field
+        control.focus_set()
+        control.selection_range(0, tk.END)
 
     if current:
         ttk.Label(body, text=shown_title(used[current]), wraplength=390).grid(
@@ -323,6 +329,12 @@ def ask_number(
     ttk.Label(body, text=local(window, "Ctrl+↑ / Ctrl+↓   Next / previous free number")).grid(
         row=7, columnspan=3, sticky="w"
     )
+
+    def find_free(_event: tk.Event) -> str:
+        free()
+        return "break"
+
+    dialog.bind("<Control-f>", find_free)
     destination.trace_add("write", validate)
     value.trace_add("write", lambda *_: shift.set(""))
     shift.trace_add("write", validate)

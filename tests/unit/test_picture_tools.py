@@ -314,6 +314,20 @@ def test_picture_names_follow_the_original_rules():
         PictureNaming(movie="director")
 
 
+def test_planned_picture_names_match_apply_without_writing(service):
+    from amc.picture_tools import preview_picture_names
+
+    service.convert_pictures([2, 3], PictureJob("catalog_folder", include="movies"))
+    (service.path.parent / "movies_2.png").write_bytes(b"occupied")
+    job = PictureJob("rename", naming=PictureNaming("catalog"))
+    files, saved = _files(service), service.path.read_bytes()
+    plan = preview_picture_names(service.catalog, service.path, [2, 3], job)
+    assert _files(service) == files and service.path.read_bytes() == saved
+    assert len(plan.renamed) == 2 and plan.changed == 3
+    assert plan.renamed[0][1] == "movies_2_2.png"
+    assert service.convert_pictures([2, 3], job).renamed == plan.renamed
+
+
 def test_copied_pictures_get_new_names_and_undo_restores_them(service):
     service.convert_pictures([2, 3], PictureJob("catalog_folder", include="movies"))
     before, link = _files(service), service.catalog.get(2).picture

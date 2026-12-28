@@ -60,10 +60,25 @@ def test_edit_query(real_root, tmp_path):
     query = DatabaseImport(w, path)
     query.edit.invoke()
     panel = _toplevels(query.dialog)[-1]
-    source, where = (c for c in _descendants(panel) if isinstance(c, ttk.Entry))
+    source, where, sort, direction, limit = (
+        c for c in _descendants(panel) if isinstance(c, ttk.Entry)
+    )
     source.set("films")
+    source.event_generate("<<ComboboxSelected>>")
+    sort.set("year")
+    direction.current(1)
+    limit.insert(0, "50001")
+    with patch("tkinter.messagebox.showerror") as invalid:
+        _buttons(panel)["Apply"].invoke()
+        invalid.assert_called_once()
+    assert not query.limit.get()
+    limit.delete(0, "end")
+    limit.insert(0, "12")
     where.insert(0, "title CONTAINS 'O''Brien' OR year >= 2000")
     _buttons(panel)["Apply"].invoke()
+    assert query.options()["sqlite_limit"] == "12"
+    assert query.options()["sqlite_direction"] == "desc"
+    assert query.options()["sqlite_sort"] == "year"
     assert query.table.get() == "films"
     assert query.options()["sqlite_value_1"] == "O'Brien"
     assert query.options()["sqlite_match"] == "any"
@@ -219,11 +234,33 @@ def test_reparse_csv_from_review(real_root, tmp_path):
     assert list(review.incoming)[0].title == "Café"
     assert list(review.incoming)[0].year == 2025
     assert len(w.service.catalog) == 1
+    _buttons(review.dialog)["CSV import"].invoke()
+    notebook = next(
+        c
+        for c in review.dialog.winfo_children()
+        if isinstance(c, ttk.Frame) and c is not review.body
+    )
+    tabs = next(c for c in notebook.winfo_children() if isinstance(c, ttk.Notebook))
+    settings, grid = tabs.winfo_children()
+    controls = [c for c in settings.winfo_children() if isinstance(c, ttk.Combobox)]
+    controls[2].set("'")
+    replacement = tmp_path / "replacement.csv"
+    replacement.write_bytes("title;year\n'Café;noir';2024\n".encode("cp1252"))
+    with patch("tkinter.filedialog.askopenfilename", return_value=str(replacement)):
+        _buttons(notebook)["Browse"].invoke()
+    tabs.select(grid)
+    choices = [c for c in _descendants(grid) if isinstance(c, ttk.Combobox)]
+    choices[1].current(0)
+    _buttons(notebook)["Apply"].invoke()
+    assert list(review.incoming)[0].title == "Café;noir"
+    assert review.headers["year"] == ""
+    button.invoke()
+    assert list(review.incoming)[0].title == "Café;noir"
     separator.set("bad")
     with patch("tkinter.messagebox.showerror") as error:
         button.invoke()
         error.assert_called_once()
-    assert list(review.incoming)[0].year == 2025
+    assert list(review.incoming)[0].title == "Café;noir"
 
 
 def test_query_editor_projection(real_root, tmp_path):
@@ -243,6 +280,13 @@ def test_query_editor_projection(real_root, tmp_path):
     where = next(c for c in _descendants(panel) if type(c) is ttk.Entry)
     assert where.get() == '"release year" '
     where.insert("end", ">= 1970")
+    _buttons(panel)["Preview SQL"].invoke()
+    assert any(
+        'WHERE "release year" >= ?' in c.cget("text")
+        for c in _descendants(panel)
+        if isinstance(c, ttk.Label)
+    )
+    assert query.options()["sqlite_value_1"] == ""
     _buttons(panel)["Apply"].invoke()
     assert query.options()["sqlite_columns"] == "title"
     assert query.options()["sqlite_filter_1"] == "release year"

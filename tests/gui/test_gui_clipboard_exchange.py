@@ -191,3 +191,83 @@ def test_system_artwork_is_checked_and_rebased(real_root, tmp_path):
     assert extra["picture_base64"] == encoded and extra["picture_path"] == "picture.png"
     w.service.undo()
     assert not supplementary_rows(w.service.catalog.get(1))
+
+
+def test_review_replace_extras_and_remove_cover(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    target = paste_extras(
+        Movie(1, title="Target", picture="old.jpg"), [{"title": "Old"}], xml=False
+    )
+    w.service.replace(1, target)
+    w.refresh()
+    w.table.selection_set("1")
+    source = paste_extras(Movie(2, title="Source", director="Lee"), [{"title": "New"}], xml=False)
+    paste_fields_window(w, external=source)
+    dialog = _toplevels(w)[-1]
+    tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+    toggle = next(c for c in _descendants(dialog) if isinstance(c, ttk.Checkbutton))
+    buttons = _buttons(dialog)
+    buttons["Fill empty fields"].invoke()
+    assert [tree.item(i, "values")[1] for i in tree.selection()] == ["director"]
+    buttons["Invert Selection"].invoke()
+    assert all(tree.item(i, "values")[1] != "director" for i in tree.selection())
+    original = tree.get_children()
+    toggle.invoke()
+    assert len(tree.get_children()) == len(original) + 2
+    toggle.invoke()
+    assert tree.get_children() == original
+    toggle.invoke()
+    buttons["Select All"].invoke()
+    with (
+        patch("tkinter.messagebox.askokcancel", return_value=True) as confirm,
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        buttons["Apply Selected"].invoke()
+        error.assert_not_called()
+        assert "remove: 2" in confirm.call_args.args[1]
+    updated = w.service.catalog.get(1)
+    assert not updated.picture and updated.title == "Source"
+    assert [e.title for e in supplementary_rows(updated)] == ["New"]
+    w.service.undo()
+    assert w.service.catalog.get(1) == target
+
+
+def test_shared_copy_keeps_own_links_only(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.replace(1, Movie(1, title="Source", picture="poster.jpg"))
+    w.service.add(Movie(title="Destination"))
+    w.refresh()
+    w.table.selection_set("1")
+    w._share_movie.set(True)
+    with (
+        patch.object(ctypes, "windll", MagicMock(), create=True),
+        patch("amc.movie_clipboard._copy_windows_bytes", return_value=True) as publish,
+        patch(
+            "amc.movie_clipboard.encode_clipboard_movie",
+            side_effect=lambda m, f, _: encode_clipboard_movie(m, f),
+        ),
+        patch(
+            "amc.movie_clipboard.decode_clipboard_movie",
+            side_effect=lambda data, _: decode_clipboard_movie(data),
+        ),
+        patch("amc.movie_clipboard._read_windows_bytes") as read,
+    ):
+        w.copy_movies()
+        read.return_value = publish.call_args.args[-1]
+        assert decode_clipboard_movie(read.return_value).picture == str(
+            tmp_path.resolve() / "poster.jpg"
+        )
+        w.table.selection_set("2")
+        for own in (True, False):
+            if not own:
+                read.return_value = encode_clipboard_movie(
+                    Movie(1, title="Other", picture="foreign.jpg"), {}
+                )
+            paste_fields_window(w)
+            dialog = _toplevels(w)[-1]
+            tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+            fields = {
+                tree.item(i, "values")[1]: tree.item(i, "values")[3] for i in tree.get_children()
+            }
+            assert fields.get("picture") == ("poster.jpg" if own else None)
+            dialog.destroy()

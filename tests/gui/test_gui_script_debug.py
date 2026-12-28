@@ -33,7 +33,7 @@ def test_debug_breakpoint_watch_cursor_and_protected_fields(real_root, tmp_path,
         if len(tracker) == 1:
             name.insert(0, "secret")
             buttons["Add watch"].invoke()
-            assert not table.get_children()
+            assert not table.get_children() and not table.winfo_manager()
             name.delete(0, "end")
             name.insert(0, "a")
             buttons["Add watch"].invoke()
@@ -41,16 +41,17 @@ def test_debug_breakpoint_watch_cursor_and_protected_fields(real_root, tmp_path,
             buttons["Breakpoint  F5"].invoke()
             buttons["Run  F9"].invoke()
         elif len(tracker) == 2:
-            assert table.set("a", "value") == "Edited"
+            assert table.winfo_manager() == "grid"
+            assert table.set("a", "value") == "'Edited'"
             buttons["Evaluate"].invoke()
             buttons["Clear breakpoints"].invoke()
             buttons["Step over  F8"].invoke()
         elif len(tracker) == 3:
             buttons["Remove"].invoke()
-            assert not table.get_children()
+            assert not table.get_children() and not table.winfo_manager()
             buttons["Add watch"].invoke()
             buttons["Clear list"].invoke()
-            assert not table.get_children()
+            assert not table.get_children() and not table.winfo_manager()
             code.mark_set("insert", "6.0")
             buttons["Run to cursor  F4"].invoke()
         else:

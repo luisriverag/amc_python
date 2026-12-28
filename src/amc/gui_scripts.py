@@ -54,6 +54,7 @@ from .scripts import (
 from .texts import local_error
 from .title_display import shown_title
 from .translations import local
+from .updates import GUIDE_URL
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
@@ -109,6 +110,7 @@ class ScriptManager:
         )
         self.breakpoints: dict[Path, set[int]] = {}
         self.unit_stops: dict[Path, dict[str, set[int]]] = {}
+        self.debug_editor: ScriptEditor | None = None
         self.debug_cursor = 0
         self.debug_run = False
         self.remember_options = tk.BooleanVar(self.dialog, value=False)
@@ -387,12 +389,18 @@ class ScriptManager:
         self.dialog.bind("<F9>", lambda _: self.run_saved())
         self.dialog.bind("<F5>", lambda _: self.reload_scripts())
         self.dialog.bind("<F1>", self.help)
+        self.dialog.bind("<Shift-F1>", lambda _: self.guide())
         self.dialog.bind(
             "<Control-F2>", lambda _: self.cancel_or_close() if self.preview_running else None
         )
         self.dialog.bind(
             "<Control-Tab>", lambda _: self.edit_script() if not self.preview_running else None
         )
+
+    def guide(self, section: str = "") -> str:
+        page = GUIDE_URL.rsplit("/", 1)[0] + "/desktop-debugger.md"
+        webbrowser.open(page + ("#" + section if section else ""))
+        return "break"
 
     def help(self, _event: tk.Event | None = None) -> str:
         topic = (
@@ -469,7 +477,7 @@ class ScriptManager:
                     and self.scope() == "selected"
                     and not self.approved_hosts
                 ):
-                    self.preview_script()
+                    self.run_saved()
 
             self.dialog.after_idle(preview_last)
 
@@ -1309,6 +1317,8 @@ class ScriptManager:
         )
         self.results_panel.rowconfigure(0, weight=1)
         self.choices.frame.grid(row=0, column=0, columnspan=2, sticky="nsew", pady=(0, 6))
+        if self.show_results.get() and not self.draft:
+            self.choices.table.focus_set()
 
     def choices_changed(self) -> None:
         chosen = self.choices is not None and any(self.choices.checked.values())

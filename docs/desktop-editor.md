@@ -42,8 +42,11 @@ Text only hides all icons.
   to the left of the details. Drag the divider to adjust the split.
   **Stretch List** hides the details and restores the split when toggled
   again. **Edit in the details pane** keeps the list visible while editing
-  ten common fields, including the titles, year, director and borrower.
-  **Full editor** transfers the draft to the full movie form. In a narrow
+  titles, borrower, check mark, ratings, credits, notes, media, technical
+  details and catalog custom fields. **Go to section** jumps within the
+  pane. Virtual fields are read-only. Ctrl+S saves the draft and Escape
+  cancels. **Full editor** transfers the draft, including multiline text
+  and custom values, for artwork changes or layout editing. In a narrow
   or hidden details pane the full editor opens directly.
   Clear **Stretch the list in thumbnail view** to see details
   alongside thumbnails.

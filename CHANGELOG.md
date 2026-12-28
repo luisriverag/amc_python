@@ -7,6 +7,17 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Reviewed all 53 remaining desktop differences. Fourteen more controls match
+  AMC workflows, leaving 39 differences across the five areas.
+- Edit standard and custom fields beside the list, inspect Pascal values in
+  the Debugger tab and preview the full list of picture name changes.
+- Change CSV sources, decoding and column mappings within import review.
+  Preview sorting and row limits in the database query editor.
+- Keep local picture links when pasting your own shared movie. Review cover
+  and Extra removals separately and undo the batch in one step.
+- Choose print page ranges, reorder report columns and preview grouping,
+  fonts and table styling. Recover more FreeReport settings on import.
+
 - Edit common movie fields beside the list, keep scripts open in tabs, review
   results per movie and switch between six export formats in one window.
 - Adjust CSV decoding during review, choose database columns in the query

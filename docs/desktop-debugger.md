@@ -27,9 +27,12 @@ Press F5 in the manager to refresh the list after changing script files.
 Each mode remembers its last selection from the bundled and user folders,
 plus its **Close after Apply** setting. The regular manager also remembers
 the movie scope. F1 explains the active mode or script properties tab.
+Shift+F1 opens this online guide. In the editor it jumps to execution
+instructions, and in Properties it opens the option instructions.
 
 **Preferences → Network and scripts** can automatically preview the last
-script for the selected movies on lookup. Opening the regular manager
+installed script for the selected movies on lookup. It runs the same
+preview as F9 and leaves the changes for review. Opening the regular manager
 always waits for a manual preview. Each mode remembers its own **Show
 results** and **Allow clearing fields** settings.
 
@@ -46,7 +49,11 @@ first remaining value. Choose **OK**, then save the script properties.
 Start with one movie. Clear **Allow clearing fields**
 to exclude proposed changes from a populated value to empty text. Changing
 this setting clears an existing preview. Clear **Show results** to see a
-summary instead of full change text. The checkboxes and Apply remain available.
+summary instead of full change text. With full results enabled, a saved
+script's preview focuses the changes table. Ctrl+Up and Ctrl+Down move
+between movies. Select multiple rows and right-click or press Shift+F10
+to check or uncheck the selection. The checkboxes and Apply remain available
+in both modes.
 Failures and file exports always show the complete results.
 
 When several movies have changes, **Review movies** steps through them.
@@ -57,7 +64,9 @@ individual checkboxes and use **Next**. Only **Apply** writes the batch.
 
 In the script editor, F5 marks a line with a red dot. F9 starts a preview,
 F4 runs to the cursor and F8 starts at the first statement. Ctrl+S saves a user
-script in place. Ctrl+F5 adds the name at the cursor to your watches.
+script in place. When saving a bundled file, the editor switches to a user
+copy with independent watches and breakpoints, including shared unit
+breakpoints. Ctrl+F5 adds the name at the cursor to your watches.
 **Debugger → Watches** opens the list before execution. Type a name and
 press Enter to add it. Delete removes the selected names. F1 lists the keys.
 Right-click a paused
@@ -67,11 +76,15 @@ Right-click the watch list to remove or clear entries.
 Choose **Debugger** and answer
 the same option and permission prompts as for **Preview**. The first
 executable statement pauses before running. The heading identifies the
-movie number, script or shared unit, source line and statement.
+movie number, script or shared unit, source line and statement. A stop
+during an editor preview opens the read-only **Debugger** tab in the same
+window. The source and script list are locked until execution ends. After
+a draft preview the editor returns to the draft with its undo history.
+Launching **Debugger** directly in the manager opens a separate window.
 
 | Command | Shortcut | What happens |
 | --- | --- | --- |
-| Step | Button | Stop at the next statement, including inside a routine. |
+| Step | F7 | Stop at the next statement, including inside a routine. |
 | Step over | F8 | Stop at the next statement at this call depth or above, unless a breakpoint fires first. |
 | Breakpoint | F5 | Toggle a stop on the cursor line. Click a debugger line number or the left edge of the editor gutter. |
 | Run to cursor | F4 | Click an executable line in the displayed source first. Resume until that line or a breakpoint. |
@@ -88,7 +101,9 @@ Use **Clear breakpoints** to remove all stops set with F5.
 
 Select an identifier in the source or type it in **Variable**. **Evaluate**
 and **Add watch** only read simple scalar names. They never run expressions,
-functions or property access. A dash means no readable value is available.
+functions or property access. The watch table quotes strings, doubles
+embedded apostrophes and shows a question mark for unavailable values.
+It opens on the first watch and hides when you remove the last watch.
 Names suggesting credentials are rejected. Keep the display private because
 regular variables can also contain sensitive values. Use **Remove** or Delete
 on selected watches, or **Clear list** to remove them all. The debugger holds

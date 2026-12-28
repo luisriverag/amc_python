@@ -356,13 +356,14 @@ def print_preview(self: CatalogWindow) -> None:
         draft_columns: list[str] | None = None,
         draft_styles: dict[str, ColumnStyle] | None = None,
         draft_bands: dict[str, tk.StringVar] | None = None,
-        draft_numbered: tk.BooleanVar | None = None,
+        draft: layouts.DesignerSettings | None = None,
     ) -> str:
         items = self._movies_by_scope(scope.get())
         if items is None:
             items = list(self.service.catalog)
         items = sort_by_keys(items, self.service.catalog.metadata, sort.keys())
         bands = draft_bands or inputs
+        switches = draft.flags if draft else flags
         return render_report(
             items[:4] if sample else items,
             template.get(),
@@ -376,18 +377,18 @@ def print_preview(self: CatalogWindow) -> None:
             output="rtf" if rtf else "html",
             columns=tuple(columns if draft_columns is None else draft_columns),
             metadata=self.service.catalog.metadata,
-            group=group_key(),
-            group_pages=flags["breaks"].get(),
-            font_size=int(size.get()),
+            group=draft.group if draft else group_key(),
+            group_pages=switches["breaks"].get(),
+            font_size=draft.size if draft else int(size.get()),
             style=ReportStyle(
                 accent=accent,
                 styles=styles if draft_styles is None else draft_styles,
                 header=bands["header"].get()[:256],
                 footer=bands["footer"].get()[:256],
-                numbered=(draft_numbered or flags["numbered"]).get(),
-                typeface=tuple(TYPEFACES)[font.current()],
-                grid_lines=flags["grid"].get(),
-                striped=flags["stripe"].get(),
+                numbered=switches["numbered"].get(),
+                typeface=draft.typeface if draft else tuple(TYPEFACES)[font.current()],
+                grid_lines=switches["grid"].get(),
+                striped=switches["stripe"].get(),
             ),
         )
 
@@ -397,14 +398,23 @@ def print_preview(self: CatalogWindow) -> None:
         draft_bands = {
             key: tk.StringVar(dialog, value=variable.get()) for key, variable in inputs.items()
         }
-        draft_numbered = tk.BooleanVar(dialog, value=flags["numbered"].get())
+        draft = layouts.DesignerSettings(
+            group_key(),
+            int(size.get()),
+            tuple(TYPEFACES)[font.current()],
+            {key: tk.BooleanVar(dialog, value=variable.get()) for key, variable in flags.items()},
+        )
 
         def commit(mode: str, accent: str) -> None:
             layout.update(layout=mode, accent=accent)
             columns[:] = draft_columns
             for key, variable in draft_bands.items():
                 inputs[key].set(variable.get())
-            flags["numbered"].set(draft_numbered.get())
+            group.current(["", *keys].index(draft.group))
+            size.set(str(draft.size))
+            font.current(tuple(TYPEFACES).index(draft.typeface))
+            for key, switch in draft.flags.items():
+                flags[key].set(switch.get())
             styles.clear()
             styles.update(draft_styles)
             refresh()
@@ -419,14 +429,14 @@ def print_preview(self: CatalogWindow) -> None:
                 draft_columns=draft_columns,
                 draft_styles=draft_styles,
                 draft_bands=draft_bands,
-                draft_numbered=draft_numbered,
+                draft=draft,
             ),
             commit,
             draft_columns,
             draft_styles,
             labels,
             draft_bands,
-            draft_numbered,
+            draft,
         )
 
     def transfer(save: bool) -> None:
@@ -453,6 +463,8 @@ def print_preview(self: CatalogWindow) -> None:
             ):
                 recovered = recover_report(path, keys)
                 info = [recovered.paper]
+                if recovered.margin:
+                    info.append(f"{recovered.margin} mm")
                 if recovered.landscape is not None:
                     info.append(local(dialog, "Landscape" if recovered.landscape else "Portrait"))
                 if recovered.font:
@@ -470,6 +482,10 @@ def print_preview(self: CatalogWindow) -> None:
                 for enabled, label in (
                     (recovered.numbered, "Page numbers"),
                     (recovered.grid, "Grid lines"),
+                    (
+                        recovered.pictures,
+                        "Use Details and include movie and Extra pictures in HTML.",
+                    ),
                     (recovered.group_pages, "New page per group"),
                 ):
                     if enabled:
@@ -506,6 +522,11 @@ def print_preview(self: CatalogWindow) -> None:
                     if recovered.group:
                         group.current(keys.index(recovered.group) + 1)
                         flags["breaks"].set(recovered.group_pages)
+                    if recovered.margin:
+                        margin.set(str(recovered.margin))
+                    if recovered.pictures:
+                        template.set("Details")
+                        artwork.set(True)
                     if recovered.paper:
                         paper.set(recovered.paper)
                     if recovered.landscape is not None:
@@ -594,9 +615,15 @@ def print_preview(self: CatalogWindow) -> None:
         except (*_SERVICE_ERRORS, RuntimeError) as error:
             messagebox.showerror(title, local_error(dialog, error), parent=dialog)
 
-    def render(rtf: bool = False, viewer: tk.Toplevel | None = None) -> None:
+    def render(
+        rtf: bool = False, viewer: tk.Toplevel | None = None, sheets: list[str] | None = None
+    ) -> None:
         try:
-            document = content(layout["layout"], layout["accent"], rtf=rtf)
+            document = (
+                layouts.printable_pages(sheets)
+                if sheets
+                else content(layout["layout"], layout["accent"], rtf=rtf)
+            )
             target = pick(
                 self,
                 "export",
@@ -661,10 +688,19 @@ def print_preview(self: CatalogWindow) -> None:
         ttk.Button(toolbar, text=local(dialog, caption), command=callback, width=-5).pack(
             side="left", padx=2
         )
+
+    def browse() -> None:
+        layouts.page_viewer(
+            dialog,
+            pages,
+            lambda panel: render(True, panel),
+            lambda panel, sheets: render(False, panel, sheets),
+        )
+
     ttk.Button(
         actions,
         text=local(dialog, "Preview"),
-        command=lambda: layouts.page_viewer(dialog, pages, lambda panel: render(True, panel)),
+        command=browse,
     ).grid(row=0, column=2, padx=5)
     ttk.Button(
         actions,
@@ -674,7 +710,5 @@ def print_preview(self: CatalogWindow) -> None:
     ).grid(row=0, column=3)
     dialog.bind("<Control-o>", lambda event: transfer(False))
     dialog.bind("<F4>", lambda event: preview())
-    dialog.bind(
-        "<F5>", lambda event: layouts.page_viewer(dialog, pages, lambda panel: render(True, panel))
-    )
+    dialog.bind("<F5>", lambda event: browse())
     make_modal(dialog)

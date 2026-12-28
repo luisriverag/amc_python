@@ -358,9 +358,26 @@ class DatabaseImport:
         columns.configure(yscrollcommand=scroll.set)
         columns.pack(fill="both", expand=True)
 
+        ordering = ttk.Frame(panel)
+        ordering.grid(row=5, columnspan=2, sticky="ew", padx=8, pady=4)
+        ttk.Label(ordering, text=self.say("Sort order")).pack(side="left")
+        sort = ttk.Combobox(ordering, state="readonly", width=18)
+        sort.pack(side="left", padx=4)
+        direction = ttk.Combobox(ordering, values=self.order["values"], state="readonly", width=14)
+        direction.current(self.order.current())
+        direction.pack(side="left")
+        ttk.Label(ordering, text=self.say("Row limit")).pack(side="left", padx=6)
+        limit = ttk.Entry(ordering, width=8)
+        limit.insert(0, self.limit.get())
+        limit.pack(side="left")
+        preview = ttk.Label(panel, wraplength=500, font="TkFixedFont")
+        preview.grid(row=6, columnspan=2, sticky="w", padx=8)
+
         def list_fields(*_args: object) -> None:
             columns.delete(0, "end")
             names = self.tables.get(source.get(), [])
+            sort.configure(values=("", *names))
+            sort.set(self.sort.get() if source.get() == self.table.get() else "")
             if names:
                 columns.insert("end", *names)
                 if source.get() == self.table.get():
@@ -387,7 +404,7 @@ class DatabaseImport:
             panel.destroy()
             self.dialog.grab_set()
 
-        def apply() -> None:
+        def apply(*, preview_only: bool = False) -> None:
             table = source.get()
             try:
                 if table not in self.tables:
@@ -398,6 +415,24 @@ class DatabaseImport:
                 if not selected:
                     raise ValueError("Choose at least one column.")
                 any_match, rows = parse_conditions(where.get(), self.tables[table])
+                options = self._query_options(
+                    table,
+                    [columns.get(i) for i in selected],
+                    sort.get(),
+                    direction.current(),
+                    limit.get(),
+                    any_match,
+                    rows,
+                )
+                statement, *_ = web_sqlite.select_query(
+                    table,
+                    self.tables[table],
+                    options,
+                    postgres_schema="…" if self.alias.startswith(web_postgres.PREFIX) else "",
+                )
+                if preview_only:
+                    preview.configure(text=statement)
+                    return
             except ValueError as exc:
                 messagebox.showerror(self.say("Edit query"), local_error(panel, exc), parent=panel)
                 return
@@ -407,6 +442,10 @@ class DatabaseImport:
             self.columns.selection_clear(0, "end")
             for index in selected:
                 self.columns.selection_set(index)
+            self.sort.set(sort.get())
+            self.order.current(direction.current())
+            self.limit.delete(0, "end")
+            self.limit.insert(0, limit.get().strip())
             self.match.current(int(any_match))
             for i, (field, op, value) in enumerate(self.filters):
                 name, key, raw = rows[i] if i < len(rows) else ("", "eq", "")
@@ -418,7 +457,10 @@ class DatabaseImport:
             close()
 
         actions = ttk.Frame(panel)
-        actions.grid(row=5, columnspan=2, sticky="e", padx=8, pady=8)
+        actions.grid(row=7, columnspan=2, sticky="e", padx=8, pady=8)
+        ttk.Button(
+            actions, text=self.say("Preview SQL"), command=lambda: apply(preview_only=True)
+        ).pack(side="left")
         ttk.Button(actions, text=self.say("Cancel"), command=close).pack(side="left", padx=6)
         ttk.Button(actions, text=self.say("Apply"), command=apply).pack(side="left")
         panel.protocol("WM_DELETE_WINDOW", close)
@@ -463,20 +505,43 @@ class DatabaseImport:
 
     def options(self) -> dict[str, str]:
         columns = [self.columns.get(i) for i in self.columns.curselection()]
+        return self._query_options(
+            self.table.get(),
+            columns,
+            self.sort.get(),
+            self.order.current(),
+            self.limit.get(),
+            bool(self.match.current()),
+            [
+                (field.get(), tuple(_OPERATORS)[op.current()], value.get())
+                for field, op, value in self.filters
+            ],
+        )
+
+    @staticmethod
+    def _query_options(
+        table: str,
+        columns: list[str],
+        sort: str,
+        descending: int,
+        limit: str,
+        any_match: bool,
+        rows: list[tuple[str, str, str]],
+    ) -> dict[str, str]:
         if not columns:
             raise ValueError("Choose at least one column.")
         values = {
-            "sqlite_table": self.table.get(),
+            "sqlite_table": table,
             "sqlite_columns": "\n".join(columns),
-            "sqlite_sort": self.sort.get(),
-            "sqlite_direction": "desc" if self.order.current() else "asc",
-            "sqlite_limit": self.limit.get().strip(),
-            "sqlite_match": "any" if self.match.current() else "all",
+            "sqlite_sort": sort,
+            "sqlite_direction": "desc" if descending else "asc",
+            "sqlite_limit": limit.strip(),
+            "sqlite_match": "any" if any_match else "all",
         }
-        for i, (field, op, value) in enumerate(self.filters, 1):
-            values[f"sqlite_filter_{i}"] = field.get()
-            values[f"sqlite_compare_{i}"] = tuple(_OPERATORS)[op.current()]
-            values[f"sqlite_value_{i}"] = value.get()
+        for i, (field, op, value) in enumerate(rows, 1):
+            values[f"sqlite_filter_{i}"] = field
+            values[f"sqlite_compare_{i}"] = op
+            values[f"sqlite_value_{i}"] = value
         return values
 
     def error(self, error: Exception) -> None:

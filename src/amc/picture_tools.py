@@ -6,6 +6,7 @@ Existing picture files are never changed or deleted, so Undo always works.
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import os
 import re
@@ -198,6 +199,7 @@ class _Files:
         self.last_movie = 0
         self.metadata: dict[str, object] = {}
         self.created: list[Path] = []
+        self.planned: dict[Path, bytes] | None = None
         # Stays set when a write fails, which stops the whole job.
         self.writing = False
         self._found: dict[str, Path | None] = {}
@@ -220,10 +222,12 @@ class _Files:
 
     def folder(self, pictures: bool) -> Path:
         if not pictures:
-            self.root.mkdir(parents=True, exist_ok=True)
+            if self.planned is None:
+                self.root.mkdir(parents=True, exist_ok=True)
             return self.root
         folder = self.root / f"{self.catalog.stem}_pics"
-        folder.mkdir(parents=True, exist_ok=True)
+        if self.planned is None:
+            folder.mkdir(parents=True, exist_ok=True)
         if folder.resolve().parent != self.root:
             raise ValueError("The pictures folder must be beside the catalog.")
         return folder
@@ -237,15 +241,22 @@ class _Files:
         target, count = f"{stem}{suffix}", 2
         # An identical file can be shared, so repeated exports do not pile up copies.
         # Another program can add a file after the first look at the folder.
-        while (target.casefold() in used or os.path.lexists(folder / target)) and not _same_file(
-            folder / target, data
-        ):
+        digest = hashlib.sha256(data).digest() if self.planned is not None else None
+        while target.casefold() in used or os.path.lexists(folder / target):
+            if self.planned is not None and self.planned.get(folder / target) == digest:
+                break
+            if _same_file(folder / target, data):
+                break
             target, count = f"{stem}_{count}{suffix}", count + 1
         if not os.path.lexists(folder / target):
             used.add(target.casefold())
-            self.created.append(folder / target)
-            with _atomic_binary(folder / target) as stream:
-                stream.write(data)
+            if self.planned is not None:
+                assert digest is not None
+                self.planned[folder / target] = digest
+            else:
+                self.created.append(folder / target)
+                with _atomic_binary(folder / target) as stream:
+                    stream.write(data)
         self.writing = False
         # AMC recognizes its pictures folder only with a backslash.
         separator = "\\" if self.catalog.suffix.casefold() == ".amc" else "/"
@@ -510,6 +521,17 @@ def preview_pictures(
     return result
 
 
+def preview_picture_names(
+    catalog: Catalog, path: Path, numbers: Iterable[int], job: PictureJob
+) -> PictureResult:
+    """Resolve collisions and shared files without creating copies or saving changes."""
+    if job.action != "rename":
+        raise ValueError("Choose a picture action.")
+    files = _Files(path, job)
+    files.planned = {}
+    return _run(catalog, files, numbers, job, lambda _: None, None)
+
+
 def convert_pictures(
     catalog: Catalog,
     path: Path,
@@ -610,14 +632,16 @@ def _run(
                 if outcome is None:
                     result.unchanged += 1
                 else:
-                    if job.action == "rename" and len(result.renamed) < 3:
-                        pair = (item.holder.picture, outcome[0])
-                        if pair not in result.renamed:
-                            result.renamed.append(pair)
                     movie = _set_picture(movie, item, *outcome)
                     result.changed += 1
             if movie is not original:
                 changed.append(movie)
+        if job.action == "rename":
+            result.renamed = list(
+                dict.fromkeys(
+                    (link, outcome[0]) for (link, _), outcome in shared.items() if outcome
+                )
+            )
         if changed or files.exporting:
             save(changed)
     except BaseException:

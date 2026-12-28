@@ -59,7 +59,15 @@ To reuse fields, copy one movie, select the target movies and press
 Ctrl+Shift+V. Review the differences and apply the fields you need.
 Choose **Select matching fields** to extend a selection to the same fields
 across the target movies. Custom fields match by tag. Selected Extras are
-appended. Private copies can also transfer the cover, including embedded
+appended. Use **Fill empty fields** to select missing scalar values and
+**Invert Selection** to reverse the highlighted rows. To replace Extras,
+enable **Include picture and Extra removals**, select the existing entries
+to delete and the copied entries to add. If the source has no cover, this
+also reveals a row to clear the destination cover. Check the removal count
+before confirming. The option starts off, so **Select All** normally leaves
+existing Extras intact.
+
+Private copies can also transfer the cover, including embedded
 artwork. Undo reverses the batch together. Copies stay private by default.
 
 On Windows, **Edit → Copy for AMC 4.2** puts one movie on the system clipboard
@@ -73,14 +81,18 @@ the 64 MiB paste limit, including copies sent to multiple targets.
 To reuse the toolbar and keyboard shortcuts, enable **Share single movie
 copies with AMC 4.2 this session** in Edit. Copying one movie with Ctrl+C
 or Ctrl+Shift+C will publish its entire record, including private details.
-Ctrl+Shift+V reads the Windows record for review. Ctrl+V still inserts the
+Ctrl+Shift+V reads the Windows record for review. When that record still
+matches your own published private copy, AMC Python uses the local snapshot
+to preserve relative links. A different record cannot supply file paths. Ctrl+V still inserts the
 private copy. The sharing option starts off each time you launch the app.
 Exchange uses the Windows system code page and a 64 MiB limit. Verify text
 and fields on a disposable catalog before using this with an installed AMC.
 
 In **Movie → Change Number**, **Find free number** uses your first-free
 preference or the next number after the highest. Press Ctrl+Up or Ctrl+Down
-in either number box to jump to the next or previous unused number. If another movie has the
+in either number box to jump to the next or previous unused number.
+With **Give the other movie a free number** selected, Ctrl+F or **Find free
+number** fills the second box and leaves your requested number intact. If another movie has the
 requested number, choose **Swap numbers**, give the other movie a free number of your choice, or **Shift numbers to the next
 free number**. Shifting moves consecutive occupied numbers up by one and
 stops at the first gap. For long shifts, the preview shows the number of

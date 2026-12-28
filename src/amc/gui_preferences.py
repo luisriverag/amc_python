@@ -192,20 +192,69 @@ class DisplayPage(Page):
         )
 
 
+class ScriptDestination(ttk.LabelFrame):
+    """The three AMC script storage modes, plus an opt-in managed full path."""
+
+    def __init__(self, page: Page, title: str, selected: str, *, inherit: bool = False):
+        from .script_pictures import SCRIPT_PICTURES
+
+        super().__init__(page.frame, text=page.say(title), padding=6)
+        self.pack(fill="x", pady=4)
+        self.selected = tk.StringVar(self, value=selected)
+        choices = {"": "Same as movies", **SCRIPT_PICTURES} if inherit else SCRIPT_PICTURES
+        for key, label in choices.items():
+            button = ttk.Radiobutton(self, text=page.say(label), variable=self.selected, value=key)
+            if key == "link":
+                self.full_path = button
+            else:
+                button.pack(anchor="w", pady=1)
+        self.show_link(selected == "link")
+
+    def value(self) -> str:
+        return self.selected.get()
+
+    def choose(self, value: str) -> None:
+        self.selected.set(value)
+
+    def show_link(self, show: bool) -> None:
+        if show:
+            self.full_path.state(["!disabled"])
+            self.full_path.pack(anchor="w", pady=1)
+        else:
+            self.full_path.state(["disabled"])
+            self.full_path.pack_forget()
+
+
 class ScriptPicturesPage(Page):
     title = "Script pictures"
 
     def build(self) -> None:
-        from .script_pictures import SCRIPT_PICTURES
-
         self.heading("New pictures:")
-        self.movies = self.choice("Movies", SCRIPT_PICTURES, self.options.script_pictures)
-        self.extras = self.choice(
-            "Extras", {"": "Same as movies", **SCRIPT_PICTURES}, self.options.script_extra_pictures
+        self.movies = ScriptDestination(self, "Movies", self.options.script_pictures)
+        self.extras = ScriptDestination(
+            self, "Extras", self.options.script_extra_pictures, inherit=True
         )
+        self.full_paths = tk.BooleanVar(self.frame)
+        self.paths_check = ttk.Checkbutton(
+            self.frame, text=self.say("Show full-path options"), variable=self.full_paths
+        )
+        self.paths_check.pack(anchor="w", pady=2)
+        for group in (self.movies, self.extras):
+            group.selected.trace_add("write", self.toggle_paths)
+        self.full_paths.trace_add("write", self.toggle_paths)
+        self.toggle_paths()
         self.note(
             "The Script Manager changes the movie setting. Extras can use a separate location."
         )
+
+    def toggle_paths(self, *_: object) -> None:
+        # Keep an existing full path visible until a replacement is chosen.
+        linked = "link" in (self.movies.value(), self.extras.value())
+        self.paths_check.state(["disabled" if linked else "!disabled"])
+        if linked and not self.full_paths.get():
+            self.full_paths.set(True)
+        for destination in (self.movies, self.extras):
+            destination.show_link(self.full_paths.get())
 
     def save(self, preferences: GuiPreferences) -> GuiPreferences:
         return replace(
@@ -650,18 +699,18 @@ class NetworkPage(Page):
 # New pages go here. The order is the order in the window.
 PAGES: tuple[type[Page], ...] = (
     GeneralPage,
-    DisplayPage,
+    ShortcutsPage,
     CatalogsPage,
-    MoviesPage,
-    DropPage,
+    DisplayPage,
     TitlesPage,
+    LoanPage,
+    MoviesPage,
     SuggestionsPage,
     MediaPage,
-    FoldersPage,
-    ShortcutsPage,
-    NetworkPage,
-    LoanPage,
+    DropPage,
     ScriptPicturesPage,
+    NetworkPage,
+    FoldersPage,
 )
 
 

@@ -6,6 +6,7 @@ import json
 import re
 import tkinter as tk
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from tkinter import messagebox, ttk
@@ -130,6 +131,14 @@ def column_settings(
     make_modal(panel, focus=caption)
 
 
+@dataclass
+class DesignerSettings:
+    group: str
+    size: int
+    typeface: str
+    flags: dict[str, tk.BooleanVar]
+
+
 def designer(
     dialog: tk.Toplevel,
     options: Mapping[str, str],
@@ -139,7 +148,7 @@ def designer(
     styles: dict[str, ColumnStyle],
     labels: dict[str, str],
     bands: dict[str, tk.StringVar],
-    numbered: tk.BooleanVar,
+    draft: DesignerSettings,
 ) -> None:
     """Preview up to four movies with the same renderer used for the final file."""
     from tkinterweb import HtmlFrame
@@ -148,7 +157,7 @@ def designer(
     panel.transient(dialog)
     panel.title(local(dialog, "Report designer"))
     panel.geometry(
-        f"{min(850, panel.winfo_screenwidth() - 48)}x{min(550, panel.winfo_screenheight() - 96)}"
+        f"{min(850, panel.winfo_screenwidth() - 48)}x{min(630, panel.winfo_screenheight() - 96)}"
     )
     panel.columnconfigure(0, weight=1)
     panel.rowconfigure(1, weight=1)
@@ -166,6 +175,21 @@ def designer(
         box.current(tuple(choices).index(options[key]))
         translate_choices(panel, box)
         box.grid(row=1, column=index, sticky="ew", padx=5)
+        boxes.append(box)
+    typography = ttk.Frame(bar, padding=(5, 0))
+    typography.grid(row=3, columnspan=2, sticky="ew")
+    for pos, (caption, items, current) in enumerate(
+        (
+            ("Typeface", tuple(TYPEFACES.values()), tuple(TYPEFACES).index(draft.typeface)),
+            ("Font size", tuple(map(str, range(8, 19))), draft.size - 8),
+            ("Group by", ("", *labels.values()), ["", *labels].index(draft.group)),
+        )
+    ):
+        typography.columnconfigure(pos, weight=1)
+        ttk.Label(typography, text=local(dialog, caption)).grid(row=0, column=pos, sticky="w")
+        box = ttk.Combobox(typography, state="readonly", values=items, width=10)
+        box.current(current)
+        box.grid(row=1, column=pos, sticky="ew", padx=(0, 8))
         boxes.append(box)
     split = ttk.Panedwindow(panel, orient="horizontal")
     split.grid(row=1, sticky="nsew")
@@ -237,7 +261,29 @@ def designer(
     chosen.bind("<Delete>", lambda event: edit("Remove"))
     list_columns()
 
+    def drag(event: tk.Event) -> str:
+        selection = chosen.curselection()
+        if selection and columns:
+            target = chosen.nearest(event.y)
+            if target != selection[0] and 0 <= target < len(columns):
+                columns.insert(target, columns.pop(selection[0]))
+                list_columns(target)
+                refresh()
+        return "break"
+
+    chosen.bind("<B1-Motion>", drag)
+
+    def move_selected(event: tk.Event) -> str:
+        edit(event.keysym)
+        return "break"
+
+    chosen.bind("<Control-Up>", move_selected)
+    chosen.bind("<Control-Down>", move_selected)
+
     def settings() -> tuple[str, str]:
+        draft.typeface = tuple(TYPEFACES)[boxes[2].current()]
+        draft.size = int(boxes[3].get())
+        draft.group = ["", *labels][boxes[4].current()]
         return tuple(LAYOUTS)[boxes[0].current()], tuple(ACCENTS)[boxes[1].current()]
 
     def refresh(event: tk.Event | None = None) -> None:
@@ -257,9 +303,19 @@ def designer(
         entry.grid(row=1, column=col, sticky="ew", padx=(0, 8))
         entry.bind("<Return>", refresh)
         entry.bind("<FocusOut>", refresh)
-    ttk.Checkbutton(
-        strip, text=local(dialog, "Page numbers"), variable=numbered, command=refresh
-    ).grid(row=1, column=3)
+    switches = ttk.Frame(bar, padding=(5, 4))
+    switches.grid(row=4, columnspan=2, sticky="ew")
+    for i, (name, caption) in enumerate(
+        (
+            ("numbered", "Page numbers"),
+            ("grid", "Grid lines"),
+            ("stripe", "Shade alternate rows"),
+            ("breaks", "New page per group"),
+        )
+    ):
+        ttk.Checkbutton(
+            switches, text=local(dialog, caption), variable=draft.flags[name], command=refresh
+        ).grid(row=0, column=i, padx=(0, 8), sticky="w")
 
     def close() -> None:
         panel.destroy()
@@ -320,10 +376,27 @@ def preview_pages(document: str, capacity: int) -> list[str]:
     ]
 
 
+def printable_pages(pages: list[str]) -> str:
+    """Combine the selected preview sheets, preserving their original numbering."""
+    head, body = pages[0].split("<body ", 1)
+    opening = "<body " + body.split(">", 1)[0] + ">"
+    sheets = []
+    for page in pages:
+        content = page.partition(opening)[2].removesuffix("</body></html>")
+        sheets.append('<section class="sheet">' + content + "</section>")
+    return (
+        head.replace("</head>", "<style>.sheet+.sheet{break-before:page}</style></head>")
+        + opening
+        + "".join(sheets)
+        + "</body></html>"
+    )
+
+
 def page_viewer(
     dialog: tk.Toplevel,
     render: Callable[[], tuple[str, int, int, int]],
     export_rtf: Callable[[tk.Toplevel], None] | None = None,
+    print_range: Callable[[tk.Toplevel, list[str]], None] | None = None,
 ) -> None:
     """Browse a fresh rendering of the selected movies without writing a file."""
     from tkinterweb import HtmlFrame
@@ -405,6 +478,10 @@ def page_viewer(
         try:
             document, width, height, capacity = render()
             pages = preview_pages(document, capacity)
+            if print_range:
+                for spin, value in ((first, 1), (last, len(pages))):
+                    spin.configure(to=len(pages))
+                    spin.set(str(value))
             page_width, page_height = round(width * 96 / 25.4), round(height * 96 / 25.4)
             show(page)
         except _SERVICE_ERRORS as exc:
@@ -474,6 +551,37 @@ def page_viewer(
     button(views, "+", partial(adjust, 10), "<Control-Prior>")
     if export_rtf:
         button(views, "Export to RTF", partial(export_rtf, panel))
+    if print_range:
+        output = ttk.Frame(panel, padding=(6, 0, 6, 6))
+        output.pack(before=area, fill="x")
+
+        def boundary(label: str) -> ttk.Spinbox:
+            ttk.Label(output, text=local(panel, label)).pack(side="left", padx=(0, 5))
+            spin = ttk.Spinbox(output, from_=1, to=1, width=5)
+            spin.pack(side="left", padx=(0, 9))
+            return spin
+
+        first = boundary("From page")
+        last = boundary("To page")
+
+        def select_page() -> None:
+            first.set(str(page + 1))
+            last.set(str(page + 1))
+
+        def save_range() -> None:
+            try:
+                begin, end = int(first.get()), int(last.get())
+                if not 1 <= begin <= end <= len(pages):
+                    raise ValueError
+            except ValueError:
+                first.focus_set()
+                status.configure(text=local(panel, "Choose a valid page range."))
+                panel.bell()
+                return
+            print_range(panel, pages[begin - 1 : end])
+
+        button(output, "Current page", select_page)
+        button(output, "Save and Preview", save_range, "<Control-p>")
     panes[0].pack(side="left", fill="both", expand=True, padx=3)
     area.bind("<Configure>", resize)
     panel.protocol("WM_DELETE_WINDOW", close)

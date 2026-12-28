@@ -10,6 +10,7 @@ from tkinter import ttk
 from tkinter.scrolledtext import ScrolledText
 from typing import TYPE_CHECKING
 
+from .dialog_keys import descendants
 from .gui_layout import _wrap_toolbar
 from .script_runtime import ScriptCancelled, ScriptSession
 from .scripts import sensitive_parameter
@@ -34,6 +35,7 @@ class Debugger:
 
     def __init__(self, manager: ScriptManager, session: ScriptSession, path: Path) -> None:
         self.manager = manager
+        self.editor = manager.debug_editor
         self.session = session
         self.path = path
         self.step = not manager.debug_run
@@ -48,14 +50,29 @@ class Debugger:
 
     def build(self) -> None:
         say = self.manager.say
-        dialog = self.dialog = tk.Toplevel(self.manager.dialog)
-        dialog.transient(self.manager.dialog)
-        dialog.title(f"{say('Debugger')} — {self.path.name}")
+        if self.editor is None:
+            window = tk.Toplevel(self.manager.dialog)
+            window.transient(self.manager.dialog)
+            window.title(f"{say('Debugger')} — {self.path.name}")
+            window.maxsize(
+                max(480, window.winfo_screenwidth() - 48),
+                max(380, window.winfo_screenheight() - 80),
+            )
+            dialog = ttk.Frame(window)
+            dialog.pack(fill="both", expand=True)
+        else:
+            window = self.editor.dialog
+            tabs = self.editor.tabs
+            dialog = ttk.Frame(tabs, name="debugger")
+            tabs.add(dialog, text=say("Debugger"))
+            tabs.select(dialog)
+            for page in (self.editor.page, self.editor.scripts):
+                tabs.tab(page, state="disabled")
+            window.tk.call(window, "configure", "-menu", "")
+        self.dialog = window
+        self.panel = dialog
         dialog.columnconfigure(0, weight=1)
         dialog.rowconfigure(2, weight=1)
-        dialog.maxsize(
-            max(480, dialog.winfo_screenwidth() - 48), max(380, dialog.winfo_screenheight() - 80)
-        )
         self.location = tk.StringVar(dialog)
         self.action = tk.StringVar(dialog)
         self.feedback = tk.StringVar(dialog)
@@ -109,6 +126,9 @@ class Debugger:
         )
         self.code_menu.add_separator()
         self.code_menu.add_command(
+            label=say("Step"), accelerator="F7", command=lambda: self.action.set("step")
+        )
+        self.code_menu.add_command(
             label=say("Step over"), accelerator="F8", command=lambda: self.action.set("over")
         )
         self.code_menu.add_command(
@@ -139,9 +159,10 @@ class Debugger:
         self.table.heading("value", text=say("Value"), anchor="w")
         self.table.column("name", width=175, stretch=False)
         self.table.grid(row=5, column=0, sticky="ew", padx=(8, 0))
-        table_scroll = ttk.Scrollbar(dialog, command=self.table.yview)
+        table_scroll = self.table_scroll = ttk.Scrollbar(dialog, command=self.table.yview)
         table_scroll.grid(row=5, column=1, sticky="ns")
         self.table.configure(yscrollcommand=table_scroll.set)
+        self.watch_visibility()
         self.table.bind("<Delete>", lambda _: self.remove(False))
         self.table.bind("<Return>", lambda _: self.open_watch())
         self.table.bind("<Double-Button-1>", lambda _: self.open_watch())
@@ -157,17 +178,29 @@ class Debugger:
         for key, cmd in (
             ("F9", "run"),
             ("F8", "over"),
+            ("F7", "step"),
             ("F4", "cursor"),
             ("Control-F2", "stop"),
             ("Escape", "stop"),
         ):
             dialog.bind(f"<{key}>", partial(self.resume, cmd))
+        dialog.bind("<F1>", lambda _: self.manager.guide("follow-an-execution"))
         dialog.bind("<F5>", lambda _: self.toggle())
         dialog.bind("<Control-F5>", lambda e: self.inspect(True, at_cursor=e.widget is self.code))
         dialog.bind(
             "<Control-F7>", lambda e: self.inspect(at_cursor=e.widget is self.code, expanded=True)
         )
-        dialog.protocol("WM_DELETE_WINDOW", lambda: self.action.set("stop"))
+        # Dispatch the keys of the active debugger panel instead of the editor's
+        # save, run and tab commands. The source and undo stack stay untouched.
+        for child in descendants(dialog):
+            child.bindtags(
+                tuple(str(dialog) if tag == str(window) else tag for tag in child.bindtags())
+            )
+        # Register on the temporary panel so closing a draft preview releases
+        # the debugger and the session instead of retaining them in the editor.
+        self.previous_close = window.protocol("WM_DELETE_WINDOW")
+        stop = dialog.register(lambda: self.action.set("stop"))
+        window.tk.call("wm", "protocol", window, "WM_DELETE_WINDOW", stop)
 
     def menu(self, event: tk.Event) -> str:
         if event.widget is self.table:
@@ -242,8 +275,8 @@ class Debugger:
         self.code.tag_remove("stop", "1.0", "end")
 
     def read(self, name: str) -> str:
-        value = self.session.inspect_variable(name)
-        return "—" if value is None else value
+        value = self.session.inspect_variable(name, pascal=True)
+        return "?" if value is None else value
 
     def open_watch(self) -> None:
         if selection := self.table.selection():
@@ -292,12 +325,21 @@ class Debugger:
                 return
             self.table.insert("", "end", iid=name, values=(name, value))
             self.watches.append(name)
+            self.watch_visibility()
             self.table.selection_set(name)
             self.table.see(name)
+
+    def watch_visibility(self) -> None:
+        for control in (self.table, self.table_scroll):
+            if self.watches:
+                control.grid()
+            else:
+                control.grid_remove()
 
     def remove(self, all_rows: bool) -> None:
         self.table.delete(*(self.table.get_children() if all_rows else self.table.selection()))
         self.watches[:] = self.table.get_children()
+        self.watch_visibility()
         self.feedback.set("")
 
     def trace(self, unit: str, line: int, token: str) -> None:
@@ -344,6 +386,17 @@ class Debugger:
 
     def close(self) -> None:
         if self.dialog is not None:
-            self.dialog.destroy()
+            if self.editor is None:
+                self.dialog.destroy()
+            else:
+                tabs = self.editor.tabs
+                for page in (self.editor.page, self.editor.scripts):
+                    tabs.tab(page, state="normal")
+                tabs.select(self.editor.page)
+                self.panel.destroy()
+                self.dialog.configure(menu=self.editor.menu)
+                self.dialog.tk.call(
+                    "wm", "protocol", self.dialog, "WM_DELETE_WINDOW", self.previous_close
+                )
             self.manager.take_grab()
         self.session.trace = None

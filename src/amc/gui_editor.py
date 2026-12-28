@@ -411,9 +411,9 @@ class DetailsEditor(ttk.Frame):
             ttk.Button(bar, text=local(self, title), width=-1, command=command).pack(
                 side="right", padx=2
             )
-        ttk.Label(
+        heading = ttk.Label(
             bar, text=f"#{movie.number} · {shown_title(movie)}", font="TkHeadingFont", width=1
-        ).pack(fill="x", expand=True)
+        )
         canvas = tk.Canvas(self, highlightthickness=0, height=1, width=1)
         scroll = ttk.Scrollbar(self, orient="vertical", command=canvas.yview)
         scroll.grid(row=1, column=1, sticky="ns")
@@ -433,30 +433,88 @@ class DetailsEditor(ttk.Frame):
             ):
                 canvas.yview_moveto(y / max(1, form.winfo_height()))
 
-        for i, key in enumerate(
-            (
-                "title",
-                "year",
-                "director",
-                "category",
-                "borrower",
-                "original_title",
-                "translated_title",
-                "country",
-                "media_label",
-                "url",
+        # Share the full editor's field definitions and validators. Keep artwork
+        # operations in the full editor, where file staging and rollback are handled.
+        self.notes: dict[str, tk.Text] = {}
+        self.custom_fields = shown_custom_fields(movie, self.catalog.metadata)
+        self.custom: dict[str, ttk.Entry | tk.Text] = {}
+        self.checked = tk.BooleanVar(self, movie.checked)
+        self.whole_originals: dict[str, str] = {}
+        menu = ttk.Menubutton(bar, text=local(self, "Go to section"), width=-1)
+        menu.pack(side="left")
+        heading.pack(side="left", fill="x", expand=True)
+        sections = tk.Menu(menu, tearoff=False)
+        menu.configure(menu=sections)
+
+        def section(title: str, target: tk.Widget) -> None:
+            sections.add_command(label=local(self, title), command=target.focus_set)
+
+        def add_row(
+            label: str, value: str, multiline: bool, choices: tuple[str, ...] = ()
+        ) -> ttk.Entry | tk.Text:
+            row = form.grid_size()[1]
+            ttk.Label(form, text=label, wraplength=152).grid(row=row, column=0, sticky="nw", padx=3)
+            widget: ttk.Entry | tk.Text
+            if multiline:
+                widget = tk.Text(form, wrap="word", height=4, width=1, undo=True)
+                widget.insert("1.0", value)
+                widget.edit_reset()
+            else:
+                widget = ttk.Combobox(form, values=choices) if choices else ttk.Entry(form)
+                widget.insert(0, value)
+                widget.bind("<Return>", self.save)
+            widget.grid(row=row, column=1, sticky="ew", pady=1, padx=3)
+            widget.bind("<FocusIn>", reveal)
+            return widget
+
+        for title, rows in _EDIT_FIELD_GROUPS:
+            if title == "Pictures":
+                continue
+            ttk.Label(form, text=local(self, title), font="TkHeadingFont").grid(
+                row=form.grid_size()[1], columnspan=2, sticky="w", padx=3, pady=(5, 2)
             )
-        ):
-            ttk.Label(form, text=local(self, key.replace("_", " ").title())).grid(
-                row=i, column=0, sticky="w", padx=3
-            )
-            field = ttk.Entry(form)
-            value = getattr(movie, key)
-            field.insert(0, str(value) if value is not None else "")
-            field.grid(row=i, column=1, sticky="ew", pady=1, padx=3)
-            field.bind("<FocusIn>", reveal)
-            field.bind("<Return>", self.save)
-            self.fields[key] = field
+            for keys in rows:
+                for key in keys:
+                    raw = getattr(movie, key)
+                    value = str(raw) if raw is not None else ""
+                    if (
+                        key in {"rating", "user_rating"}
+                        and raw is not None
+                        and window._preferences.options.whole_ratings
+                    ):
+                        self.whole_originals[key] = value
+                        value = str(int(raw))
+                    field = add_row(
+                        local(self, key.replace("_", " ").title()),
+                        value,
+                        key in _EDIT_MULTILINE_FIELDS,
+                    )
+                    if isinstance(field, tk.Text):
+                        self.notes[key] = field
+                    else:
+                        self.fields[key] = field
+                    if key == rows[0][0]:
+                        section(title, field)
+            if title == _EDIT_CHECKED_GROUP_TITLE:
+                check = ttk.Checkbutton(form, text=local(self, "Checked"), variable=self.checked)
+                check.grid(row=form.grid_size()[1], column=1, sticky="w")
+                check.bind("<FocusIn>", reveal)
+        for custom in self.custom_fields:
+            if not self.custom:
+                ttk.Label(form, text=local(self, "Custom Fields"), font="TkHeadingFont").grid(
+                    row=form.grid_size()[1], columnspan=2, sticky="w", padx=3, pady=(5, 2)
+                )
+            choices = custom.choices
+            if custom.kind == "ftBoolean":
+                choices = tuple(dict.fromkeys(("", "False", "True", custom.value)))
+            field = add_row(custom.label, custom.value, custom.kind == "ftText", choices)
+            if custom.kind == "ftBoolean" and isinstance(field, ttk.Combobox):
+                field.state(["readonly"])
+            if not self.custom:
+                section("Custom Fields", field)
+            self.custom[custom.tag] = field
+            if custom.kind == "ftVirtual" and isinstance(field, ttk.Entry):
+                field.state(["readonly"])
         self.initial = self.values()
         self.root = window.winfo_toplevel()
         self.previous = self.root.protocol("WM_DELETE_WINDOW")
@@ -478,7 +536,17 @@ class DetailsEditor(ttk.Frame):
         self.fields["title"].focus_set()
 
     def values(self) -> dict[str, str]:
-        return {key: field.get() for key, field in self.fields.items()}
+        return {
+            **{key: field.get() for key, field in self.fields.items()},
+            **{key: widget.get("1.0", "end-1c") for key, widget in self.notes.items()},
+            **{
+                "custom:" + tag: field.get("1.0", "end-1c")
+                if isinstance(field, tk.Text)
+                else field.get()
+                for tag, field in self.custom.items()
+            },
+            "checked": str(self.checked.get()),
+        }
 
     def close(self) -> None:
         command = self.root.protocol("WM_DELETE_WINDOW")
@@ -502,7 +570,18 @@ class DetailsEditor(ttk.Frame):
         self.close()
         full = MovieEditor(self.window, self.movie, is_new=False)
         for key, value in values.items():
-            full.values[key].set(value)
+            if value == self.initial[key]:
+                continue
+            if key == "checked":
+                full.checked.set(value == "True")
+            elif key.startswith("custom:"):
+                full.custom_writers[key[7:]](value)
+            elif key in full.multiline_widgets:
+                widget = full.multiline_widgets[key]
+                widget.delete("1.0", "end")
+                widget.insert("1.0", value)
+            else:
+                full.values[key].set(value)
 
     def save(self, event: tk.Event | None = None) -> str:
         values = self.values()
@@ -519,17 +598,33 @@ class DetailsEditor(ttk.Frame):
             )
             return "break"
         try:
-            changed: dict[str, object] = {
-                key: value.strip() for key, value in values.items() if value != self.initial[key]
-            }
-            if "year" in changed:
-                changed["year"] = int(values["year"]) if values["year"].strip() else None
-            if changed:
-                replacement = Movie.from_dict({**self.movie.to_dict(), **changed})
+            if values != self.initial:
+                for key, original in self.whole_originals.items():
+                    if values[key] == self.initial[key]:
+                        values[key] = original
+                values["picture"] = self.movie.picture
+                replacement = movie_from_form(self.movie, values, checked=self.checked.get())
+                # Do not normalize whitespace in untouched fields or picture links.
+                untouched = {
+                    k: getattr(self.movie, k)
+                    for k in _EDIT_TEXT_FIELDS
+                    if k == "picture" or values[k] == self.initial[k]
+                }
+                replacement = replace(replacement, **untouched)
+                changes = {
+                    field.tag: field.stored(values["custom:" + field.tag])
+                    for field in self.custom_fields
+                    if field.kind != "ftVirtual"
+                    and values["custom:" + field.tag] != self.initial["custom:" + field.tag]
+                }
+                if changes:
+                    replacement = with_custom_values(replacement, self.catalog.metadata, changes)
                 self.window.service.replace(
                     self.movie.number, replacement, learn=True, track_loan=True
                 )
         except _SERVICE_ERRORS as error:
+            if isinstance(error, MovieFormError):
+                self.fields[error.field].focus_set()
             messagebox.showerror(
                 local(self, "Could not save movie"), local_error(self, error), parent=self
             )

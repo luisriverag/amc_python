@@ -12,6 +12,7 @@ import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .preferences import PRINT_MARGINS
 from .report_design import SLOTS, ColumnStyle
 
 
@@ -28,6 +29,8 @@ class Recovery:
     group: str = ""
     group_pages: bool = False
     grid: bool = False
+    margin: int = 0
+    pictures: bool = False
 
 
 class _Reader:
@@ -79,12 +82,17 @@ def _page(data: bytes, result: Recovery) -> int:
     if page[28] not in (0, 1):
         return 0
     result.landscape = bool(page[28])
+    # FR_Desgn.pas stores 18 units per 5 mm. Keep asymmetric or unsupported
+    # margins unchanged instead of silently shifting the original print area.
+    margins = {round(n * 5 / 18) for n in struct.unpack_from("<4i", page, 12)}
+    if len(margins) == 1 and margins.issubset(PRINT_MARGINS):
+        result.margin = margins.pop()
     result.paper = {1: "Letter", 9: "A4", 11: "A5"}.get(int.from_bytes(page[:4], "little"), "")
     return stream.pos
 
 
-# Memo view (0) or band (2) on page 0, followed by a length-prefixed component name.
-_OBJECT = re.compile(rb"[\x00\x02]\x00[\x01-\x40]\x00[A-Za-z_][A-Za-z0-9_]{0,63}\x00")
+# Memo (0), picture (1) or band (2) on page 0, followed by a length-prefixed component name.
+_OBJECT = re.compile(rb"[\x00-\x02]\x00[\x01-\x40]\x00[A-Za-z_][A-Za-z0-9_]{0,63}\x00")
 _FIELD = re.compile(r"\[(?:label:)?([a-z_][a-z0-9_]{0,99})\]", re.I | re.ASCII)
 
 
@@ -92,6 +100,7 @@ def _memos(data: bytes, start: int, result: Recovery, names: dict[str, str]) -> 
     found = False
     # Views need not follow their containing band in stream order.
     spans = []
+    pictures = []
     memos = []
     captions = {}
     cells = []
@@ -112,6 +121,20 @@ def _memos(data: bytes, start: int, result: Recovery, names: dict[str, str]) -> 
             text = r.memo()
             r.memo()  # skip script
             visible = r.word()
+            if data[match.start()] == 1:
+                # TfrPictureView stores the absolute end offset after its type.
+                # Never interpret bytes inside an embedded picture as a view.
+                stop = int.from_bytes(r.take(5)[1:], "little")
+                if not r.pos <= stop <= len(data):
+                    # An invalid boundary makes subsequent object positions
+                    # ambiguous. Stop here and suppress the raw-text fallback.
+                    found = True
+                    break
+                found = True
+                end = stop
+                if visible and text.strip() == "[Picture]":
+                    pictures.append(y)
+                continue
             if data[match.start()] == 2:
                 # TfrBandView stores its TfrBandType ordinal in FrameTyp.
                 end = r.pos
@@ -133,6 +156,13 @@ def _memos(data: bytes, start: int, result: Recovery, names: dict[str, str]) -> 
         if visible:
             memos.append((y, x, width, align, size, font, frame, text))
 
+    for position in pictures:
+        if all(
+            enabled and kind in (5, 8, 11)
+            for top, bottom, kind, enabled in spans
+            if top <= position < bottom
+        ):
+            result.pictures = True
     for y, x, width, align, size, font, frame, text in sorted(memos):
         band, visible = next(
             ((kind, enabled) for top, bottom, kind, enabled in spans if top <= y < bottom),
@@ -158,6 +188,8 @@ def _memos(data: bytes, start: int, result: Recovery, names: dict[str, str]) -> 
         if band not in (-1, 5, 8, 11):
             continue
         for tag in _FIELD.finditer(text):
+            if tag[0].lower().startswith("[label:"):
+                continue
             key = names.get(tag[1].casefold())
             if key:
                 result.grid |= bool(frame & 15)

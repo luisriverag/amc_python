@@ -100,6 +100,9 @@ def test_editor_debug_commands(real_root, tmp_path, monkeypatch):
     hits = []
 
     def pause(dialog, variable):
+        assert dialog is editor
+        tabs = next(c for c in descendants(dialog) if isinstance(c, ttk.Notebook))
+        dialog = tabs.nametowidget(tabs.select())
         source = next(c for c in descendants(dialog) if isinstance(c, tk.Text))
         menu = next(c for c in source.winfo_children() if isinstance(c, tk.Menu))
         hits.append(source.index("insert"))
@@ -110,7 +113,7 @@ def test_editor_debug_commands(real_root, tmp_path, monkeypatch):
             source.tag_remove("sel", "1.0", "end")
             menu.invoke("Add watch")
             table = _treeviews(dialog)[0]
-            assert table.set("a", "value") == "Edited"
+            assert table.set("a", "value") == "'Edited'"
             watch = next(c for c in table.winfo_children() if isinstance(c, tk.Menu))
             watch.invoke("Remove")
             assert not table.get_children()

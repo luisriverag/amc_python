@@ -215,8 +215,9 @@ def render_report(
         count += 1
         cells = "".join(f"<td>{html.escape(value)}</td>" for value in values)
         details = ""
-        if template == "Details" and "description" not in fields:
-            details = html.escape(m.description)
+        if template == "Details":
+            if "description" not in fields:
+                details = html.escape(m.description)
             if catalog_path is not None and not online:
                 artwork = []
                 for frame in _report_artwork(m, catalog_path):

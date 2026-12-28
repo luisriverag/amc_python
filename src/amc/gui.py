@@ -349,6 +349,7 @@ class CatalogWindow(ttk.Frame):
         self._bound_keys: list[tuple[str, str]] = []
         self._use_preferences()
         self._clipboard: list[Movie] = []
+        self._published_movie: bytes | None = None
         self._copied_custom: dict[str, str] = {}
         self._share_movie = tk.BooleanVar(self, value=False)
         self._clipboard_dir = path.resolve().parent
@@ -1171,6 +1172,7 @@ class CatalogWindow(ttk.Frame):
         selected = self.selected_movies()
         if selected:
             self._remember_custom(selected)
+            self._published_movie = None
             self._clipboard = [Movie.from_dict(m.to_dict()) for m in selected]
             self._clipboard_dir = self.path.resolve().parent
             self.update_action_states()
@@ -1215,6 +1217,7 @@ class CatalogWindow(ttk.Frame):
             )
             return
         self._remember_custom(copies)
+        self._published_movie = None
         self._clipboard = copies
         self._clipboard_dir = self.path.resolve().parent
         self.refresh()

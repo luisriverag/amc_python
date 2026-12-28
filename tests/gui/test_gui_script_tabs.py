@@ -94,3 +94,62 @@ def test_run_from_script_tab(real_root, tmp_path, monkeypatch):
     assert not editor.on_list() and editor.dialog.winfo_exists()
     assert path.read_bytes() == SCRIPT
     assert not manager.current_previews
+
+
+def test_lookup_review_commands_and_help(real_root, tmp_path, monkeypatch):
+    window, dialog = _script_manager(
+        real_root, tmp_path, monkeypatch, {"sample.ifs": SCRIPT}, [Movie(title="Moon")]
+    )
+    dialog.destroy()
+    path = tmp_path / "Scripts" / "sample.ifs"
+    window._set_options(run_last_script=True, last_script=str(path))
+    with patch.object(ScriptManager, "run_saved", autospec=True) as run:
+        manager = ScriptManager(window, lookup=True)
+        real_root.update()
+        run.assert_called_once_with(manager)
+    manager.run_saved()
+    choices = manager.choices
+    assert choices
+    choices.table.selection_set("1:0", "2:0")
+    choices.popup.invoke("Uncheck Selection")
+    assert not choices.is_checked("1:0") and not choices.is_checked("2:0")
+    choices.popup.invoke("Check Selection")
+    assert choices.is_checked("1:0") and choices.is_checked("2:0")
+    _press_key(real_root, choices.table, "<Control-Down>")
+    assert choices.table.selection() == ("2",)
+    _press_key(real_root, choices.table, "<Control-Up>")
+    assert choices.table.selection() == ("1",)
+    assert window.service.catalog.get(1).comments != "Edited"
+    with patch("webbrowser.open") as guide:
+        _press_key(real_root, choices.table, "<Shift-F1>")
+        assert guide.call_args.args[0].endswith("/desktop-debugger.md")
+        editor = ScriptEditor(manager, path)
+        editor.menu.invoke("User Guide")
+        assert guide.call_args.args[0].endswith("#follow-an-execution")
+        editor.cancel()
+        _buttons(manager.dialog)["Properties…"].invoke()
+        _buttons(manager.dialog.grab_current())["User Guide"].invoke()
+        assert guide.call_args.args[0].endswith("#edit-option-values")
+
+
+def test_save_copy_transfers_stops(real_root, tmp_path, monkeypatch):
+    window, dialog = _script_manager(real_root, tmp_path, monkeypatch, {})
+    dialog.destroy()
+    path = tmp_path / "bundled" / "sample.ifs"
+    path.write_bytes(SCRIPT)
+    manager = ScriptManager(window)
+    editor = ScriptEditor(manager, path)
+    editor.code.insert("1.0", "// note\n")
+    editor.stops.add(4)
+    manager.unit_stops[path] = {"helper.pas": {5}}
+    manager.watches[path] = ["a"]
+    editor.save(close=False)
+    copy = tmp_path / "Scripts" / path.name
+    assert path.read_bytes() == SCRIPT
+    assert copy.read_bytes().startswith(b"// note")
+    assert editor.path == copy and editor.save_button["text"] == "Save Script"
+    assert manager.unit_stops[copy] == {"helper.pas": {5}}
+    assert manager.watches[copy] == ["a"]
+    assert manager.breakpoints[copy] == {4}
+    editor.clear_stops()
+    assert manager.breakpoints[path] == {4} and manager.unit_stops[path]["helper.pas"] == {5}

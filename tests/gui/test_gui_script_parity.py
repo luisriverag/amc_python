@@ -30,7 +30,7 @@ def test_lookup_preferences_and_autorun(real_root, tmp_path, monkeypatch):
         manager.cancel_or_close()
         lookup = ScriptManager(window, lookup=True)
         real_root.update()
-        preview.assert_called_once_with()
+        preview.assert_called_once_with(debug=False)
         assert lookup.selected_path() == path
         assert lookup.show_results.get() and lookup.allow_clear.get()
         lookup.cancel_or_close()
@@ -45,6 +45,7 @@ def test_debug_draft_and_keep_watch_names(real_root, tmp_path, monkeypatch):
     path = tmp_path / "Scripts" / "sample.ifs"
     manager = ScriptManager(window)
     editor = ScriptEditor(manager, path)
+    initial_close = editor.dialog.protocol("WM_DELETE_WINDOW")
     editor.code.replace("3.8", "3.14", "Draft")
     editor.code.mark_set("insert", "3.2")
     editor.watch()
@@ -60,7 +61,10 @@ def test_debug_draft_and_keep_watch_names(real_root, tmp_path, monkeypatch):
     values = []
 
     def pause(dialog, variable):
-        table = _treeviews(dialog)[0]
+        assert dialog is editor.dialog
+        assert editor.tabs.tab("current", "text") == "Debugger"
+        assert editor.tabs.tab(editor.page, "state") == "disabled"
+        table = _treeviews(editor.tabs.nametowidget(editor.tabs.select()))[0]
         values.append(table.set("a", "value"))
         _buttons(dialog)["Run  F9"].invoke()
 
@@ -69,6 +73,8 @@ def test_debug_draft_and_keep_watch_names(real_root, tmp_path, monkeypatch):
         patch("tkinter.messagebox.showinfo") as summary,
     ):
         editor.run(cursor=True)
+        assert editor.dialog.protocol("WM_DELETE_WINDOW") == initial_close
+        assert editor.tabs.select() == str(editor.page)
         assert "Draft" in summary.call_args.args[1]
         assert path.read_bytes() == SCRIPT
         assert not manager.current_previews
@@ -77,5 +83,5 @@ def test_debug_draft_and_keep_watch_names(real_root, tmp_path, monkeypatch):
         assert b"Draft" in path.read_bytes()
         assert editor.dialog.winfo_exists()
         editor.run(cursor=True)
-    assert values == ["Draft", "Draft"]
+    assert values == ["'Draft'", "'Draft'"]
     assert manager.current_previews

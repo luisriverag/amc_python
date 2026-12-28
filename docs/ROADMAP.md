@@ -68,22 +68,22 @@ the remaining 49 distinct desktop controls to commands and regression tests.
 The review of 99 partial desktop rows brought the Different count to 243.
 The next pass checked all 243 against the forms, handlers and desktop
 workflows, leaving 103 differences. The following review reduced that to
-79, then 62. The latest review covered all 62 and moved 9 more to Available.
-The desktop now has **1,312 Available, 53 Different, 0 Partial and 395 N/A**.
+79, then 62 and 53. The latest review covered all 53 and moved 14 more to Available.
+The desktop now has **1,326 Available, 39 Different, 0 Partial and 395 N/A**.
 Counts include each menu, toolbar and action row.
 
 | Latest review by workflow | Reviewed | Moved to Available | Still different |
 | --- | ---: | ---: | ---: |
-| [Script Manager, lookup and related commands](desktop-debugger.md) | 28 | 4 | 24 |
-| [List layout, preferences, movie fields and pictures](desktop-editor.md) | 10 | 2 | 8 |
-| [Reports and charts](desktop-reports.md), [templates](desktop-templates.md), exports and catalog properties | 9 | 3 | 6 |
+| [Script Manager, lookup and related commands](desktop-debugger.md) | 24 | 8 | 16 |
+| [List layout, preferences, movie fields and pictures](desktop-editor.md) | 8 | 4 | 4 |
+| [Reports and charts](desktop-reports.md), [templates](desktop-templates.md), exports and catalog properties | 6 | 0 | 6 |
 | [Movie clipboard and numbering](desktop-workspace.md) | 9 | 0 | 9 |
-| [File, media and database import](desktop-wizards.md) | 6 | 0 | 6 |
+| [File, media and database import](desktop-wizards.md) | 6 | 2 | 4 |
 
 The largest remaining group is scripting. Test the original scripts against
 the supported interpreter and compare stepping, result selection and Apply.
-Other differences include native FreeReport rendering, the limited set of
-fields in the docked editor, unique movie numbers and structured database queries.
+Other differences include native FreeReport rendering, the docked editor’s handoff
+for artwork, unique movie numbers and structured database queries.
 Verify movie and chart clipboard exchange with an installed Windows build.
 The checklist records the specific behavior and test for each entry.
 Prioritize direct comparisons on installed builds, particularly debugger

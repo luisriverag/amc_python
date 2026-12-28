@@ -5,8 +5,9 @@
 1. Open **File → Import Catalog** and choose a CSV file. Keep **The first row holds the headings** enabled when the file has column names.
 2. **Assign fields by heading** uses the recognized field names, aliases and catalog custom fields. Turn it off to start with unassigned columns. The app remembers this choice for the next file. Without headings, columns are numbered and automatic assignment is disabled.
 3. If text looks garbled or columns run together, adjust the encoding or separator and choose **Read again**. Check the assignments again if the headings change.
-4. In the review, open **Columns**. Choose **Clear assignments** to start over or **Assign fields by heading** to restore the detected map. A matching saved map is also available for reuse. Focus a column and press Delete to ignore it. Right-click its field or press Shift+F10 for **Do not import this field**.
-5. Choose **Apply** to reread the source with the new mapping. This resets the row checks. Verify the review before choosing **Import**. The import action is disabled when all assignments are blank.
+4. Choose **CSV import** to change the source with **Browse** or adjust quoting, line breaks, Extra separators, date order and headings. Switch to **CSV Columns** for the full mapping grid. **Cancel** returns to the review unchanged. Changing whether the file has headings or whether to assign automatically rebuilds assignments when you apply.
+5. For mapping alone, open **Columns**. Choose **Clear assignments** to start over or **Assign fields by heading** to restore the detected map. A matching saved map is also available for reuse. Focus a column and press Delete to ignore it. Right-click its field or press Shift+F10 for **Do not import this field**.
+6. Choose **Apply** to reread the source with the new mapping. This resets the row checks. Verify the review before choosing **Import**. The import action is disabled when all assignments are blank.
 
 ## Change only existing movie checks
 
@@ -54,7 +55,10 @@ Choose **Edit query** to select the columns to return and specify a listed table
 Use **Insert field** to quote a column name in **WHERE**. Enter up to three comparisons,
 using either AND or OR. For example, enter `year >= 1980 AND title CONTAINS 'Alien'`.
 Use double quotes around column names with spaces and double a single quote
-inside text. Apply updates the controls. The app binds values as parameters.
+inside text. Choose a **Sort order** field and direction and optionally set
+**Row limit** from 1 to 50,000. **Preview SQL** checks the draft without running it
+or changing the parent window. **Apply** updates the controls. The app binds
+values as parameters.
 Joins, expressions and arbitrary SQL are unavailable. **Preview SQL** shows a read-only query with placeholders for filter values
 and limits. PostgreSQL uses a source alias and a placeholder schema in this
 preview. **Clear filters** resets the conditions, sort and limit while keeping

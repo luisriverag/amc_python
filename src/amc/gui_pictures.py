@@ -43,6 +43,7 @@ from .picture_tools import (
     PictureResult,
     PictureWorkCancelled,
     picture_details,
+    preview_picture_names,
 )
 from .texts import local_error
 from .title_display import shown_title
@@ -915,6 +916,10 @@ class PictureManager:
         ).grid(row=7, column=0, columnspan=2, sticky="w", padx=8)
         buttons = ttk.Frame(self.dialog)
         buttons.grid(row=8, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+        self.review_button = ttk.Button(
+            buttons, text=local(window, "Review names"), command=self.review_names
+        )
+        self.review_button.pack(side="left", padx=(4, 0))
         self.preview_button = ttk.Button(
             buttons, text=local(window, "Preview"), command=self.preview
         )
@@ -988,6 +993,45 @@ class PictureManager:
 
     def clear(self, _event: tk.Event | None = None) -> None:
         self.status.configure(text="")
+        self.review_button.state(
+            ["!disabled" if self.actions[self.action.get()] == "rename" else "disabled"]
+        )
+
+    def review_names(self) -> None:
+        # Recompute after naming preferences or filters were changed.
+        service = self.window.service
+        try:
+            result = preview_picture_names(service.catalog, service.path, *self.job())
+        except _SERVICE_ERRORS as error:
+            self.failed(error)
+            return
+        self.show(result)
+        if not result.renamed:
+            return
+        dialog = tk.Toplevel(self.dialog)
+        dialog.transient(self.dialog)
+        dialog.title(local(self.window, "Review names"))
+        dialog.columnconfigure(0, weight=1)
+        dialog.rowconfigure(0, weight=1)
+        names = tk.Text(dialog, wrap="word", height=14, width=68, padx=8, pady=8)
+        names.grid(row=0, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(dialog, command=names.yview)
+        scroll.grid(row=0, column=1, sticky="ns")
+        names.configure(yscrollcommand=scroll.set)
+        names.insert("1.0", "\n".join(f"{before} → {after}" for before, after in result.renamed))
+        names.configure(state="disabled")
+
+        def close(_event: tk.Event | None = None) -> None:
+            dialog.destroy()
+            self.dialog.grab_set()
+            self.review_button.focus_set()
+
+        ttk.Button(dialog, text=local(self.window, "Close"), command=close).grid(
+            row=1, column=0, sticky="e", padx=8, pady=6
+        )
+        dialog.bind("<Escape>", close)
+        dialog.protocol("WM_DELETE_WINDOW", close)
+        make_modal(dialog, focus=names)
 
     def job(self) -> tuple[list[int], PictureJob]:
         numbers = scope_numbers(self.window, self.scopes[self.scope.get()])
@@ -1014,7 +1058,7 @@ class PictureManager:
 
     def show(self, result: PictureResult, *, done: bool = False) -> None:
         summary = local_error(self.window, result_text(result, done=done))
-        for before, after in result.renamed:
+        for before, after in result.renamed[:3]:
             summary += f"\n{before} → {after}"
         self.status.configure(text=summary)
 
@@ -1051,6 +1095,7 @@ class PictureManager:
         ):
             return
         self.running, self.stopped = True, False
+        self.review_button.state(["disabled"])
         for button in (self.preview_button, self.apply_button):
             button.state(["disabled"])
         try:
@@ -1064,6 +1109,9 @@ class PictureManager:
             return
         finally:
             self.running = False
+            self.review_button.state(
+                ["!disabled" if self.actions[self.action.get()] == "rename" else "disabled"]
+            )
             for button in (self.preview_button, self.apply_button):
                 button.state(["!disabled"])
         self.window.refresh()

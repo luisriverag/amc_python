@@ -43,7 +43,7 @@ def test_manager_and_lookup_remember_their_own_files(real_root, tmp_path, monkey
         lookup = ScriptManager(window, lookup=True)
         real_root.update()
         assert lookup.selected_path() == folder / "c.ifs"
-        preview.assert_called_once_with()
+        preview.assert_called_once_with(debug=False)
         (folder / "c.ifs").unlink()
         (folder / "b.ifs").unlink()
         lookup.reload_scripts()
@@ -51,7 +51,7 @@ def test_manager_and_lookup_remember_their_own_files(real_root, tmp_path, monkey
         (folder / "new.ifs").write_text("begin end.")
         lookup.reload_scripts()
         assert lookup.selected_path() == folder / "new.ifs"
-        preview.assert_called_once_with()
+        preview.assert_called_once_with(debug=False)
 
 
 def test_debug_into_unit_and_inspect_result(real_root, tmp_path, monkeypatch):

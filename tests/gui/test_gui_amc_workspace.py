@@ -192,6 +192,8 @@ def test_number_collision_preview_and_reassign(real_root, tmp_path):  # noqa:F81
             )
         other.set("3")
         assert ok.instate(["disabled"])
+        _buttons(dialog)["Find free number"].invoke()
+        assert field.get() == "2" and other.get() == "4"
         other.set("8")
         ok.invoke()
 

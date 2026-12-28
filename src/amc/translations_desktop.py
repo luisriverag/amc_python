@@ -1,6 +1,24 @@
 """Spanish and French sentences of the desktop windows."""
 
 DESKTOP_TEXTS = {
+    "Choose a CSV, TSV or text file.": (
+        "Elige un archivo CSV, TSV o de texto.",
+        "Choisissez un fichier CSV, TSV ou texte.",
+    ),
+    "Include picture and Extra removals": (
+        "Incluir eliminación de imágenes y extras",
+        "Inclure la suppression des images et suppléments",
+    ),
+    "Pictures or Extras to remove: {count}": (
+        "Imágenes o extras a eliminar: {count}",
+        "Images ou suppléments à supprimer : {count}",
+    ),
+    "Fill empty fields": ("Rellenar campos vacíos", "Remplir les champs vides"),
+    "Show full-path options": (
+        "Mostrar opciones de ruta absoluta",
+        "Afficher les options de chemin absolu",
+    ),
+    "Review names": ("Revisar nombres", "Vérifier les noms"),
     "Read again": ("Volver a leer", "Relire"),
     "Select whole movie": ("Seleccionar película completa", "Sélectionner le film entier"),
     "Shift {count} movies to the next free number.": (
@@ -529,5 +547,16 @@ DESKTOP_TEXTS = {
     "Enter opens the selection. Ctrl+Tab returns to the editor without losing changes.": (
         "Intro abre la selección. Ctrl+Tab vuelve al editor sin perder los cambios.",
         "Entrée ouvre la sélection. Ctrl+Tab revient à l’éditeur sans perdre les modifications.",
+    ),
+    "From page": ("Desde la página", "De la page"),
+    "To page": ("Hasta la página", "À la page"),
+    "Current page": ("Página actual", "Page actuelle"),
+    "Choose a valid page range.": (
+        "Elige un intervalo de páginas válido.",
+        "Choisissez une plage de pages valide.",
+    ),
+    "Use Details and include movie and Extra pictures in HTML.": (
+        "Usar Detalles e incluir las imágenes de películas y extras en HTML.",
+        "Utiliser Détails et inclure les images des films et des suppléments en HTML.",
     ),
 }

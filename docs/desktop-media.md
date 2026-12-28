@@ -85,9 +85,20 @@ for Extras and preserve the previous script setting. Changing the
 movie setting in Script Manager leaves an explicit Extra choice alone.
 Both destinations are applied in a single undoable save.
 
+Each group offers the three original AMC choices for downloaded artwork.
+Store it in the catalog or copy it to the catalog folder or its pictures
+folder. **Show full-path options** adds a managed copy with an absolute
+link. This option stays visible in profiles that already use it. Choose
+a different destination before hiding it. A script supplies image bytes
+so there is no separate source file to link directly.
+
 For a picture supplied by a script, choose the pictures folder in the
 Script Manager or movie lookup. **Relative link** switches between a path
 relative to the catalog and a full path. The file stays in the pictures
 folder. **Manage Pictures → Give copied pictures new names** limits
 renaming to copies in the catalog or pictures folder. The original files
-remain available to Undo. The result shows up to three old and new names.
+remain available to Undo. Choose **Review names** to inspect all proposed
+old and new paths, including resolved name collisions, before applying.
+The list is read-only and can be copied. Shared files appear once. Apply
+rechecks the folder, so a file created in the meantime can affect the final
+name. The completion summary shows the first three pairs.

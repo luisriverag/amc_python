@@ -84,9 +84,8 @@ class CsvReading:
     format: CsvFormat
     auto_assign: bool = True
 
-    def remember(self, window: CatalogWindow) -> None:
-        """Offer the same choices for the next file."""
-        values = {
+    def options(self) -> dict[str, str]:
+        return {
             "quote": self.format.quote,
             "extra_separator": self.format.extra_separator,
             "line_break": self.format.line_break or "",
@@ -94,6 +93,10 @@ class CsvReading:
             "auto_assign": str(int(self.auto_assign)),
             "dates": date_order(self.format),
         }
+
+    def remember(self, window: CatalogWindow) -> None:
+        """Offer the same choices for the next file."""
+        values = self.options()
         preferences = window._preferences
         window._preferences = replace(
             preferences,
@@ -122,44 +125,20 @@ class CsvSource:
         )
 
 
-def ask_csv_reading(
-    window: CatalogWindow, name: str, guess: CsvGuess | None = None
-) -> CsvReading | None:
-    """Ask how to read a CSV file. Returns None when cancelled.
+def _csv_choice(
+    window: CatalogWindow, dialog: tk.Misc, row: int, label: str, values: Iterable[str], start: str
+) -> ttk.Combobox:
+    ttk.Label(dialog, text=local(window, label)).grid(row=row, column=0, sticky="w", padx=12)
+    box = ttk.Combobox(dialog, values=tuple(values), width=18)
+    box.set(start)
+    box.grid(row=row, column=1, sticky="w", padx=(0, 12), pady=3)
+    return translate_choices(window, box)
 
-    *guess* is what the file looks like. It comes before the last choices.
-    """
-    preferences = window._preferences
-    last = find_setting(preferences.export_settings, "csv_import", "")
-    stored = dict(last.values) if last else {}
-    dialog = tk.Toplevel(window)
-    dialog.title(local(window, "CSV import"))
-    dialog.transient(window.winfo_toplevel())
-    ttk.Label(dialog, text=name, wraplength=420).grid(
-        row=0, column=0, columnspan=2, sticky="w", padx=12, pady=(12, 6)
-    )
 
-    def choice(row: int, label: str, values: Iterable[str], start: str) -> ttk.Combobox:
-        ttk.Label(dialog, text=local(window, label)).grid(row=row, column=0, sticky="w", padx=12)
-        box = ttk.Combobox(dialog, values=tuple(values), width=18)
-        box.set(start)
-        box.grid(row=row, column=1, sticky="w", padx=(0, 12), pady=3)
-        return translate_choices(window, box)
-
-    try:
-        start = separator_name(parse_separator(preferences.csv_delimiter))
-    except ValueError:
-        start = "Comma"
-    encodings = {key: label for label, key in _ENCODINGS.items()}
-    known = encodings.get(preferences.csv_encoding, "UTF-8")
-    if guess is not None:
-        start = separator_name(guess.separator) if guess.separator else start
-        # Nothing in a file tells one single-byte encoding from another.
-        if guess.encoding != "cp1252" or known not in _ONE_BYTE:
-            known = encodings.get(guess.encoding, "UTF-16")
-    separator = choice(1, "Separator", SEPARATORS, start)
-    encoding = choice(2, "Text encoding", _ENCODINGS, known)
-    encoding.configure(state="readonly")
+def _csv_options(
+    window: CatalogWindow, dialog: tk.Misc, stored: dict[str, str]
+) -> Callable[[str, str], CsvReading]:
+    choice = functools.partial(_csv_choice, window, dialog)
     quote = choice(
         3, "Quote character", ('"', "'", "`", "None"), stored.get("quote", '"') or "None"
     )
@@ -195,22 +174,63 @@ def ask_csv_reading(
 
     headings.trace_add("write", enable_assignment)
     enable_assignment()
+
+    def read(character: str, encoding: str) -> CsvReading:
+        check_characters(character, parse_quote(quote.get()))
+        order = next(key for key, label in DATE_ORDERS.items() if label == dates.get())
+        layout = csv_format_from_text(
+            quote.get(), extras.get(), breaks.get(), headings.get(), order
+        )
+        return CsvReading(character, encoding, layout, automatic.get())
+
+    return read
+
+
+def ask_csv_reading(
+    window: CatalogWindow, name: str, guess: CsvGuess | None = None
+) -> CsvReading | None:
+    """Ask how to read a CSV file. Returns None when cancelled.
+
+    *guess* is what the file looks like. It comes before the last choices.
+    """
+    preferences = window._preferences
+    last = find_setting(preferences.export_settings, "csv_import", "")
+    stored = dict(last.values) if last else {}
+    dialog = tk.Toplevel(window)
+    dialog.title(local(window, "CSV import"))
+    dialog.transient(window.winfo_toplevel())
+    ttk.Label(dialog, text=name, wraplength=420).grid(
+        row=0, column=0, columnspan=2, sticky="w", padx=12, pady=(12, 6)
+    )
+
+    choice = functools.partial(_csv_choice, window, dialog)
+    try:
+        start = separator_name(parse_separator(preferences.csv_delimiter))
+    except ValueError:
+        start = "Comma"
+    encodings = {key: label for label, key in _ENCODINGS.items()}
+    known = encodings.get(preferences.csv_encoding, "UTF-8")
+    if guess is not None:
+        start = separator_name(guess.separator) if guess.separator else start
+        # Nothing in a file tells one single-byte encoding from another.
+        if guess.encoding != "cp1252" or known not in _ONE_BYTE:
+            known = encodings.get(guess.encoding, "UTF-16")
+    separator = choice(1, "Separator", SEPARATORS, start)
+    encoding = choice(2, "Text encoding", _ENCODINGS, known)
+    encoding.configure(state="readonly")
+    read_options = _csv_options(window, dialog, stored)
     chosen: list[CsvReading] = []
 
     def accept(_event: tk.Event | None = None) -> None:
         try:
             character = parse_separator(separator.get())
-            check_characters(character, parse_quote(quote.get()))
-            order = next(key for key, label in DATE_ORDERS.items() if label == dates.get())
-            layout = csv_format_from_text(
-                quote.get(), extras.get(), breaks.get(), headings.get(), order
-            )
+            reading = read_options(character, _ENCODINGS[encoding.get()])
         except ValueError as error:
             messagebox.showerror(
                 local(window, "CSV import"), local_error(dialog, error), parent=dialog
             )
             return
-        chosen.append(CsvReading(character, _ENCODINGS[encoding.get()], layout, automatic.get()))
+        chosen.append(reading)
         dialog.destroy()
 
     buttons = ttk.Frame(dialog)
@@ -264,16 +284,19 @@ def _mapping_labels(window: CatalogWindow) -> dict[str, str]:
 class ColumnMapDialog:
     """Choose the movie field for each heading, or load a saved map."""
 
-    def __init__(self, review: ImportReview) -> None:
+    def __init__(self, review: ImportReview, embedded: ttk.Frame | None = None) -> None:
         self.review = review
         window = review.window
-        self.dialog = dialog = tk.Toplevel(review.dialog)
-        dialog.title(local(window, "CSV Columns"))
-        dialog.transient(review.dialog)
+        self.dialog = dialog = review.dialog if embedded is not None else tk.Toplevel(review.dialog)
         self.labels = _mapping_labels(window)
         self.targets = {label: name for name, label in self.labels.items()}
         self.targets |= {_IGNORE: "", _KEEP: "extras"}
         self.boxes: dict[str, ttk.Combobox] = {}
+        if embedded is not None:
+            self._build_boxes(embedded)
+            return
+        dialog.title(local(window, "CSV Columns"))
+        dialog.transient(review.dialog)
         middle = ttk.Frame(dialog)
         middle.pack(side="top", fill="both", expand=True)
         self._build_boxes(middle)
@@ -548,7 +571,10 @@ class ImportReview:
 
     def _reader_controls(self, holder: ttk.Frame, source: CsvSource) -> None:
         """Reparse in the preview, retaining assignments by heading when possible."""
-        from .storage import csv_headers
+        from pathlib import Path
+        from tkinter import filedialog
+
+        from .storage import csv_headers, reads_as_csv
 
         bar = ttk.Frame(holder)
         bar.pack(side="top", anchor="w", pady=(0, 5))
@@ -564,25 +590,34 @@ class ImportReview:
         )
         translate_choices(self.window, encoding).pack(side="left", padx=4)
 
-        def reread() -> None:
+        def reread(
+            current: CsvReading | None = None, mapping: dict[str, str] | None = None, path: str = ""
+        ) -> bool:
+            assert isinstance(self.reload, CsvSource)
             try:
-                current = replace(
-                    source.reading,
-                    separator=parse_separator(separator.get()),
-                    encoding=_ENCODINGS[encoding.get()],
-                )
+                if current is None:
+                    current = replace(
+                        self.reload.reading,
+                        separator=parse_separator(separator.get()),
+                        encoding=_ENCODINGS[encoding.get()],
+                    )
                 check_characters(current.separator, current.format.quote)
+                path = path or self.reload.path
+                if not reads_as_csv(path):
+                    raise ValueError("Choose a CSV, TSV or text file.")
                 columns = csv_headers(
-                    source.path,
+                    path,
                     encoding=current.encoding,
                     delimiter=current.separator,
                     quote=current.format.quote,
                     metadata=self.window.service.catalog.metadata,
                     headings=current.format.headings,
                 )
-                loader = replace(source, reading=current)
+                loader = replace(self.reload, reading=current, path=path)
                 mapped = {
-                    name: self.headers.get(name, field if current.auto_assign else "")
+                    name: (mapping if mapping is not None else self.headers).get(
+                        name, field if current.auto_assign else ""
+                    )
                     for name, field in columns.items()
                 }
                 movies = loader(mapped)
@@ -592,12 +627,18 @@ class ImportReview:
                     local_error(self.dialog, exc),
                     parent=self.dialog,
                 )
-                return
+                return False
             current.remember(self.window)
             if tuple(mapped) == tuple(self.headers):
+                self.headers = mapped
+                self.sync_mapping()
+                self.saved.show()
                 self.reload = loader
                 self.automatic = columns
                 self.show_file(movies)
+                self.dialog.title(
+                    local(self.window, "Review catalog import") + " — " + Path(path).name
+                )
             else:
                 # The column and saved-map controls depend on the exact heading set.
                 fresh = ImportReview(self.window, movies, mapped, loader, automatic=columns)
@@ -605,6 +646,92 @@ class ImportReview:
                 fresh.match.set(self.match.get())
                 self.dialog.destroy()
 
+            return True
+
+        def configure() -> None:
+            assert isinstance(self.reload, CsvSource)
+            self.body.pack_forget()
+            page = ttk.Frame(self.dialog, padding=10)
+            page.pack(fill="both", expand=True)
+            path = tk.StringVar(page, value=self.reload.path)
+            file_bar = ttk.Frame(page)
+            file_bar.pack(fill="x", pady=5)
+
+            def browse() -> None:
+                selected = filedialog.askopenfilename(
+                    parent=self.dialog,
+                    initialdir=str(Path(path.get()).parent),
+                    filetypes=[(local(self.window, "CSV files"), "*.csv *.tsv *.txt")],
+                )
+                if selected:
+                    path.set(selected)
+
+            ttk.Entry(file_bar, textvariable=path, state="readonly").pack(
+                side="left", fill="x", expand=True
+            )
+            ttk.Button(file_bar, text=local(self.window, "Browse"), command=browse).pack(
+                side="right", padx=4
+            )
+            tabs = ttk.Notebook(page)
+            tabs.pack(fill="both", expand=True)
+            settings = ttk.Frame(tabs, padding=8)
+            grid = ttk.Frame(tabs)
+            tabs.add(settings, text=local(self.window, "CSV import"))
+            tabs.add(grid, text=local(self.window, "CSV Columns"))
+            delimiter = _csv_choice(
+                self.window, settings, 1, "Separator", SEPARATORS, separator.get()
+            )
+            charset = _csv_choice(
+                self.window, settings, 2, "Text encoding", _ENCODINGS, encoding.get()
+            )
+            charset.configure(state="readonly")
+            read = _csv_options(self.window, settings, self.reload.reading.options())
+            mapping = ColumnMapDialog(self, grid)
+            buttons = ttk.Frame(page)
+            buttons.pack(fill="x", pady=6)
+
+            def close() -> None:
+                page.destroy()
+                self.body.pack(fill="both", expand=True)
+                self.dialog.bind("<Escape>", lambda _: self.dialog.destroy())
+
+            def apply() -> None:
+                assert isinstance(self.reload, CsvSource)
+                try:
+                    current = read(parse_separator(delimiter.get()), _ENCODINGS[charset.get()])
+                except ValueError as error:
+                    messagebox.showerror(
+                        local(self.window, "CSV import"),
+                        local_error(self.dialog, error),
+                        parent=self.dialog,
+                    )
+                    return
+                fields = mapping.columns()
+                if (
+                    current.auto_assign != self.reload.reading.auto_assign
+                    or current.format.headings != self.reload.reading.format.headings
+                ):
+                    fields = {}
+                if reread(current, fields, path.get()) and self.dialog.winfo_exists():
+                    separator.set(delimiter.get())
+                    encoding.set(charset.get())
+                    close()
+
+            ttk.Button(
+                buttons,
+                text=local(self.window, "Clear assignments"),
+                command=lambda: mapping.set_columns(dict.fromkeys(self.headers, "")),
+            ).pack(side="left")
+            ttk.Button(buttons, text=local(self.window, "Apply"), command=apply).pack(side="right")
+            ttk.Button(buttons, text=local(self.window, "Cancel"), command=close).pack(
+                side="right", padx=4
+            )
+            self.dialog.bind("<Escape>", lambda _: close())
+            delimiter.focus_set()
+
+        ttk.Button(bar, text=local(self.window, "CSV import"), command=configure, width=-1).pack(
+            side="left", padx=4
+        )
         ttk.Button(bar, text=local(self.window, "Read again"), command=reread, width=-1).pack(
             side="left"
         )

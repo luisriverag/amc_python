@@ -30,7 +30,27 @@ def _actor(session: str) -> bytes:
     return hashlib.sha256(session.encode()).digest()
 
 
-def _label(path: str) -> str:
+def _label(path: str, form: dict[str, str]) -> str:
+    if path == "/manage/clipboard":
+        return {
+            "cut": "Cut Movies",
+            "duplicate": "Duplicate Movies",
+            "paste": "Paste Movies",
+            "apply": "Paste Selected Fields",
+        }.get(form.get("operation", ""), "Clipboard")
+    if path == "/manage/batch-edit":
+        return "Remove selection" if form.get("action") == "remove" else "Edit selection fields"
+    if path == "/manage/loans":
+        return {"in": "Check in selected movies", "out": "Check out"}.get(
+            form.get("action", ""), "Loans"
+        )
+    if path == "/manage/selection":
+        return {
+            "check": "Check selection",
+            "uncheck": "Uncheck selection",
+            "duplicate": "Duplicate selection",
+            "bulk": "Bulk field edit",
+        }.get(form.get("action", ""), "Batch actions")
     if path.startswith("/api/"):
         return "API"
     if path == "/edit/new":
@@ -68,7 +88,7 @@ class History:
         del self.service._undo[:-depth]
         del self.service._redo[:-depth]
 
-    def record(self, session: str, path: str) -> None:
+    def record(self, session: str, path: str, form: dict[str, str] | None = None) -> None:
         for snapshot in (*self.service._undo, *self.service._redo):
             if snapshot in self.entries:
                 continue
@@ -77,7 +97,7 @@ class History:
             count = sum(before.get(n) != after.get(n) for n in before.keys() | after.keys())
             self.entries[snapshot] = Change(
                 _actor(session),
-                _label(path),
+                _label(path, form or {}),
                 datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
                 count,
             )

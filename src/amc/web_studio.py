@@ -38,7 +38,7 @@ CSS = """
   #catalog-keyboard #selection-tools button {padding:.25rem;font-size:.81rem}
   #catalog-keyboard #clear-selection {order:-1}
   #catalog-keyboard #selection-tools>:is(label,#invert-page) {order:-2}
-  #catalog-keyboard #selection-by {flex:1;min-height:44px}
+  #catalog-keyboard #selection-by {flex:1 1 8rem;min-height:44px}
   #catalog-keyboard .table-scroll table:not(.sized-columns) .poster-cell {width:2.4rem}
   #catalog-keyboard .table-scroll table:not(.sized-columns) :is(.poster-placeholder,.poster-thumb) {width:26px;height:39px}
   #catalog-keyboard .catalog-filters.condensed :is(input,button) {font-size:.94rem}
@@ -47,6 +47,10 @@ CSS = """
   #catalog-keyboard .table-scroll th {padding-block:.1rem}
   #catalog-keyboard .table-scroll td {padding:.3rem}
   #catalog-keyboard .table-scroll table:not(.sized-columns) td:has(a[id^=movie-]) {min-width:10rem}
+  #catalog-keyboard table:not(.sized-columns):has(colgroup[data-columns="poster,number,title,year,director"]):has(.row-actions) td:has(a[id^=movie-]) {
+    width:clamp(7rem,100vw - 14.5rem,15rem);min-width:clamp(7rem,100vw - 14.5rem,15rem)
+  }
+  #catalog-keyboard table:not(.sized-columns):has(colgroup[data-columns="poster,number,title,year,director"]) td>a[id^=movie-] {max-width:clamp(6rem,100vw - 17.8rem,14rem)}
   body .movie-tabs {display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
   body .movie-tabs button {flex:none;width:auto}
 }

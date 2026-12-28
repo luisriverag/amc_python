@@ -5030,6 +5030,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         ) -> str | None:
             state = self.catalog_state
             if path == "/manage/clipboard":
+                assert state.auth is not None
+                for owner in list(state.clipboards.sessions):
+                    if not state.auth.editor(owner):
+                        state.clipboards.forget(owner, everyone=False)
                 self._json(state.clipboards.perform(service, session, form))
                 return None
             if path in {"/manage/collections", "/manage/insights"}:
@@ -6419,15 +6423,22 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     return
                 if not state.reload_error:
                     state._version = service.file_revision
-                    state.history.record(session, path)
+                    state.history.record(session, path, form)
                     state.recent_edits.remember(session, before_edit, service.catalog)
+                # Capture the revision of this save before another session can edit the movie.
+                inline = (
+                    location is not None
+                    and self.headers.get("X-AMC-Inline") == "1"
+                    and re.fullmatch(r"/edit/[0-9]+", path)
+                )
+                result: dict[str, object] = {"saved": True}
+                if inline and self.headers.get("X-AMC-Dock") == "1":
+                    result["revision"] = movie_revision(
+                        service.catalog.get(int(path.split("/")[-1]))
+                    )
             if location is not None:
-                if self.headers.get("X-AMC-Inline") == "1" and re.fullmatch(r"/edit/[0-9]+", path):
-                    if self.headers.get("X-AMC-Dock") == "1":
-                        saved = service.catalog.get(int(path.split("/")[-1]))
-                        self._json({"saved": True, "revision": movie_revision(saved)})
-                    else:
-                        self._json({"saved": True})
+                if inline:
+                    self._json(result)
                     return
                 cookie = None
                 if path.endswith("/picture") and form.get("remember") == "1":

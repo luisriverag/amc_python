@@ -813,7 +813,10 @@ def _apply_toolbar_visibility(self: CatalogWindow) -> None:
         self.classic_bar.arrange()
     status = self.status_row if self.classic else self.status
     if self.show_status_bar.get():
-        status.pack(fill="x", pady=(6, 0))
+        if self.classic:
+            status.pack(side="bottom", before=self.find_options, fill="x", pady=(6, 0))
+        else:
+            status.pack(fill="x", pady=(6, 0))
     else:
         status.pack_forget()
 

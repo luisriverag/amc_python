@@ -43,8 +43,7 @@ def test_exports_and_reports_sort_by_three_fields(tmp_path):
         for bad in ({"sort2": "nope"}, {"sort2": "number"}, {"sort3": "custom:none"}):
             assert titles(**bad)[0] == 422, bad
         report = request("/print?sort=year&descending=1&sort2=title")[2]
-        text = re.sub(rb"<[^>]+>", b"|", report)
-        assert text.index(b"|C") < text.index(b"|A") < text.index(b"|B")
+        assert re.findall(rb"<td>([ABC])</td>", report) == [b"C", b"A", b"B"]
         assert request("/print?sort=year&sort2=year")[0] == 422
         assert request("/print?sort=custom:none")[0] == 422
         page = request("/reports")[2]
@@ -220,8 +219,8 @@ def test_sort_priorities_past_five_are_preserved_by_reports_api_and_export(tmp_p
         assert status == 200 and body.decode("utf-8-sig").split()[1:] == ["A", "B", "C"]
         query = "&".join(f"{key}={value}" for key, value in keys.items())
         status, _, body = request("/print?" + query)
-        text = re.sub(rb"<[^>]+>", b"|", body)
-        assert status == 200 and text.index(b"|A") < text.index(b"|B")
+        assert status == 200
+        assert re.findall(rb"<td>([ABC])</td>", body) == [b"A", b"B", b"C"]
         api = "/api/v1/export/csv?" + query
         for direction, order in [("0", ["2", "1", "3"]), ("1", ["1", "2", "3"])]:
             status, _, body = request(api + "&desc6=" + direction, token="test-editor-secret")

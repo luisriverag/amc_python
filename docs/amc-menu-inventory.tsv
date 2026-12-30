@@ -1,0 +1,956 @@
+Surface	Source	Container	Depth	Path	Kind	Shortcut	State	Link or command	Object	Visible declaration	Image index	Checklist route
+AMC	FrameHtmlTemplateEdit.dfm:66	ToolbarHTML	1	New	TTBXItem	Ctrl+N	-	ActionHTMLNew	BtnNewTemplate	-	-	New
+AMC	FrameHtmlTemplateEdit.dfm:69	ToolbarHTML	1	Open...	TTBXSubmenuItem	Ctrl+O	-	ActionHTMLOpen	BtnLoadTemplate	-	-	Open
+AMC	FrameHtmlTemplateEdit.dfm:72	ToolbarHTML	2	Open... > No recent file	TTBXItem	-	False	ActionHTMLNoRecent	BtnNoRecentTemplate	False	-	Recent Templates
+AMC	FrameHtmlTemplateEdit.dfm:75	ToolbarHTML	2	Open... > [TBMRUListItem1]	TTBXMRUListItem	-	-	-	TBMRUListItem1	-	-	Recent Templates
+AMC	FrameHtmlTemplateEdit.dfm:79	ToolbarHTML	1	Save	TTBXItem	Ctrl+S	-	ActionHTMLSave	BtnSaveTemplate	-	-	Save
+AMC	FrameHtmlTemplateEdit.dfm:82	ToolbarHTML	1	Save as...	TTBXItem	Ctrl+Shift+S	-	ActionHTMLSaveAs	BtnSaveAsTemplate	-	-	Save As
+AMC	FrameHtmlTemplateEdit.dfm:85	ToolbarHTML	1	—	TTBXSeparatorItem	-	-	-	btnSeparator1	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:87	ToolbarHTML	1	&Insert Tag	TTBXSubmenuItem	-	-	ActionInsertTag	BtnInsertTag	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:90	ToolbarHTML	2	&Insert Tag > &General	TTBXSubmenuItem	-	-	-	MnuGen	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:92	ToolbarHTML	3	&Insert Tag > &General > Current Date	TTBXItem	-	-	MnuGenDteClick	MnuGenDte	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:96	ToolbarHTML	3	&Insert Tag > &General > Current Time	TTBXItem	-	-	MnuGenTmeClick	MnuGenTme	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:101	ToolbarHTML	2	&Insert Tag > &Catalog	TTBXSubmenuItem	-	-	-	MnuCat	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:103	ToolbarHTML	3	&Insert Tag > &Catalog > File Name	TTBXItem	-	-	MnuCatNmeClick	MnuCatNme	-	-	HTML Template Editor → Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:107	ToolbarHTML	3	&Insert Tag > &Catalog > File Name with full path	TTBXItem	-	-	MnuCatPthClick	MnuCatPth	-	-	HTML Template Editor → Include local catalog path in $$FILEPATH
+AMC	FrameHtmlTemplateEdit.dfm:111	ToolbarHTML	3	&Insert Tag > &Catalog > Number of movies	TTBXItem	-	-	MnuCatNbrClick	MnuCatNbr	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:115	ToolbarHTML	3	&Insert Tag > &Catalog > Number of disks	TTBXItem	-	-	MnuCatDskClick	MnuCatDsk	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:119	ToolbarHTML	3	&Insert Tag > &Catalog > —	TTBXSeparatorItem	-	-	-	MnuCat__1	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:121	ToolbarHTML	3	&Insert Tag > &Catalog > Owner Name	TTBXItem	-	-	MnuOwnNamClick	MnuOwnNam	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:125	ToolbarHTML	3	&Insert Tag > &Catalog > Owner E-mail	TTBXItem	-	-	MnuOwnEmlClick	MnuOwnEml	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:129	ToolbarHTML	3	&Insert Tag > &Catalog > Owner website address	TTBXItem	-	-	MnuOwnWebClick	MnuOwnWeb	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:133	ToolbarHTML	3	&Insert Tag > &Catalog > Description	TTBXItem	-	-	MnuCatDscClick	MnuCatDsc	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:137	ToolbarHTML	3	&Insert Tag > &Catalog > —	TTBXSeparatorItem	-	-	-	MnuCat__2	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:140	ToolbarHTML	3	&Insert Tag > &Catalog > Begin List	TTBXItem	-	-	MnuMovBegClick	MnuMovBeg	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:145	ToolbarHTML	3	&Insert Tag > &Catalog > End List	TTBXItem	-	-	MnuMovEndClick	MnuMovEnd	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:150	ToolbarHTML	3	&Insert Tag > &Catalog > Record number	TTBXItem	-	-	MnuMovRecClick	MnuMovRec	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:155	ToolbarHTML	3	&Insert Tag > &Catalog > Filename of individual movie page	TTBXItem	-	-	MnuMovIndClick	MnuMovInd	-	-	HTML Template Editor → Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:161	ToolbarHTML	2	&Insert Tag > &Labels movie fields	TTBXSubmenuItem	-	-	-	MnuLab	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:163	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Number	TTBXItem	-	-	MnuLabNumClick	MnuLabNum	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:168	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Checked	TTBXItem	-	-	MnuLabChkClick	MnuLabChk	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:173	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Color Tag	TTBXItem	-	-	MnuLabColClick	MnuLabCol	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:178	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Media Label	TTBXItem	-	-	MnuLabMedClick	MnuLabMed	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:183	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Media Type	TTBXItem	-	-	MnuLabTypClick	MnuLabTyp	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:188	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Source	TTBXItem	-	-	MnuLabSrcClick	MnuLabSrc	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:193	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Date added	TTBXItem	-	-	MnuLabDteClick	MnuLabDte	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:198	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Borrower	TTBXItem	-	-	MnuLabBorClick	MnuLabBor	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:203	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Date Watched	TTBXItem	-	-	MnuLabDtWClick	MnuLabDtW	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:207	ToolbarHTML	3	&Insert Tag > &Labels movie fields > My Rating	TTBXItem	-	-	MnuLabURatClick	MnuLabURat	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:212	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Rating	TTBXItem	-	-	MnuLabRatClick	MnuLabRat	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:217	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Original Title	TTBXItem	-	-	MnuLabOrTClick	MnuLabOrT	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:222	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Translated Title	TTBXItem	-	-	MnuLabTrTClick	MnuLabTrT	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:227	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Formatted Title	TTBXItem	-	-	MnuLabFoTClick	MnuLabFoT	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:232	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Director	TTBXItem	-	-	MnuLabDirClick	MnuLabDir	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:237	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Producer	TTBXItem	-	-	MnuLabProClick	MnuLabPro	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:242	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Writer	TTBXItem	-	-	MnuLabWrtClick	MnuLabWrt	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:247	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Composer	TTBXItem	-	-	MnuLabCmpClick	MnuLabCmp	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:252	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Actors	TTBXItem	-	-	MnuLabActClick	MnuLabAct	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:257	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Country	TTBXItem	-	-	MnuLabCouClick	MnuLabCou	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:262	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Year	TTBXItem	-	-	MnuLabYeaClick	MnuLabYea	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:267	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Length	TTBXItem	-	-	MnuLabLenClick	MnuLabLen	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:272	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Category	TTBXItem	-	-	MnuLabCatClick	MnuLabCat	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:277	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Certification	TTBXItem	-	-	MnuLabCerClick	MnuLabCer	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:282	ToolbarHTML	3	&Insert Tag > &Labels movie fields > URL	TTBXItem	-	-	MnuLabURLClick	MnuLabURL	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:287	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Description	TTBXItem	-	-	MnuLabDscClick	MnuLabDsc	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:292	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Comments	TTBXItem	-	-	MnuLabComClick	MnuLabCom	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:297	ToolbarHTML	3	&Insert Tag > &Labels movie fields > File Path	TTBXItem	-	-	MnuLabFilClick	MnuLabFil	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:302	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Video Format	TTBXItem	-	-	MnuLabVfmClick	MnuLabVfm	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:307	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Video Bitrate	TTBXItem	-	-	MnuLabVbrClick	MnuLabVbr	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:312	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Audio Format	TTBXItem	-	-	MnuLabAfmClick	MnuLabAfm	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:317	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Audio Bitrate	TTBXItem	-	-	MnuLabAbrClick	MnuLabAbr	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:322	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Resolution	TTBXItem	-	-	MnuLabResClick	MnuLabRes	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:327	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Framerate	TTBXItem	-	-	MnuLabFpsClick	MnuLabFps	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:332	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Languages	TTBXItem	-	-	MnuLabLngClick	MnuLabLng	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:337	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Subtitles	TTBXItem	-	-	MnuLabSubClick	MnuLabSub	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:342	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Size	TTBXItem	-	-	MnuLabSizClick	MnuLabSiz	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:347	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Disks	TTBXItem	-	-	MnuLabDskClick	MnuLabDsk	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:352	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Picture Status	TTBXItem	-	-	MnuLabPstClick	MnuLabPst	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:357	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Nb Extras	TTBXItem	-	-	MnuLabNbEClick	MnuLabNbE	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:362	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Picture	TTBXItem	-	-	MnuLabPicClick	MnuLabPic	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:367	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Unit audio bitrate	TTBXItem	-	-	MnuLabUAFClick	MnuLabUAF	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:372	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Unit video bitrate	TTBXItem	-	-	MnuLabUVFClick	MnuLabUVF	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:377	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Unit file size	TTBXItem	-	-	MnuLabUFSClick	MnuLabUFS	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:382	ToolbarHTML	3	&Insert Tag > &Labels movie fields > Unit frame rate	TTBXItem	-	-	MnuLabUFPClick	MnuLabUFP	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:388	ToolbarHTML	2	&Insert Tag > &Labels custom fields	TTBXSubmenuItem	-	-	-	MnuLabCF	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:391	ToolbarHTML	2	&Insert Tag > &Labels extra fields	TTBXSubmenuItem	-	-	-	MnuLabExtras	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:393	ToolbarHTML	3	&Insert Tag > &Labels extra fields > Number	TTBXItem	-	-	MnuLabENumClick	MnuLabENum	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:398	ToolbarHTML	3	&Insert Tag > &Labels extra fields > Checked	TTBXItem	-	-	MnuLabEChkClick	MnuLabEChk	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:403	ToolbarHTML	3	&Insert Tag > &Labels extra fields > Tag	TTBXItem	-	-	MnuLabETagClick	MnuLabETag	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:408	ToolbarHTML	3	&Insert Tag > &Labels extra fields > Title	TTBXItem	-	-	MnuLabETitClick	MnuLabETit	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:413	ToolbarHTML	3	&Insert Tag > &Labels extra fields > Category	TTBXItem	-	-	MnuLabECatClick	MnuLabECat	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:418	ToolbarHTML	3	&Insert Tag > &Labels extra fields > URL	TTBXItem	-	-	MnuLabEURLClick	MnuLabEURL	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:423	ToolbarHTML	3	&Insert Tag > &Labels extra fields > Description	TTBXItem	-	-	MnuLabEDscClick	MnuLabEDsc	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:428	ToolbarHTML	3	&Insert Tag > &Labels extra fields > Comments	TTBXItem	-	-	MnuLabEComClick	MnuLabECom	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:433	ToolbarHTML	3	&Insert Tag > &Labels extra fields > Created by	TTBXItem	-	-	MnuLabECbyClick	MnuLabECby	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:438	ToolbarHTML	3	&Insert Tag > &Labels extra fields > Picture Status	TTBXItem	-	-	MnuLabEPstClick	MnuLabEPst	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:443	ToolbarHTML	3	&Insert Tag > &Labels extra fields > Picture	TTBXItem	-	-	MnuLabEPicClick	MnuLabEPic	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:449	ToolbarHTML	2	&Insert Tag > &Movie fields	TTBXSubmenuItem	-	-	-	MnuMov	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:451	ToolbarHTML	3	&Insert Tag > &Movie fields > Number	TTBXItem	-	-	MnuMovNumClick	MnuMovNum	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:456	ToolbarHTML	3	&Insert Tag > &Movie fields > Checked	TTBXItem	-	-	MnuMovChkClick	MnuMovChk	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:461	ToolbarHTML	3	&Insert Tag > &Movie fields > Color Tag	TTBXItem	-	-	MnuMovColClick	MnuMovCol	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:466	ToolbarHTML	3	&Insert Tag > &Movie fields > Color Tag (HTML)	TTBXItem	-	-	MnuMovHtmClick	MnuMovHtm	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:471	ToolbarHTML	3	&Insert Tag > &Movie fields > Media Label	TTBXItem	-	-	MnuMovMedClick	MnuMovMed	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:476	ToolbarHTML	3	&Insert Tag > &Movie fields > Media Type	TTBXItem	-	-	MnuMovTypClick	MnuMovTyp	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:481	ToolbarHTML	3	&Insert Tag > &Movie fields > Source	TTBXItem	-	-	MnuMovSrcClick	MnuMovSrc	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:486	ToolbarHTML	3	&Insert Tag > &Movie fields > Date added	TTBXItem	-	-	MnuMovDteClick	MnuMovDte	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:491	ToolbarHTML	3	&Insert Tag > &Movie fields > Borrower	TTBXItem	-	-	MnuMovBorClick	MnuMovBor	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:496	ToolbarHTML	3	&Insert Tag > &Movie fields > Date Watched	TTBXItem	-	-	MnuMovDtWClick	MnuMovDtW	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:500	ToolbarHTML	3	&Insert Tag > &Movie fields > My Rating	TTBXItem	-	-	MnuMovURatClick	MnuMovURat	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:505	ToolbarHTML	3	&Insert Tag > &Movie fields > My Rating (0 to 4 without decimal)	TTBXItem	-	-	MnuMovUR04Click	MnuMovUR04	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:510	ToolbarHTML	3	&Insert Tag > &Movie fields > My Rating (0 to 10 without decimal)	TTBXItem	-	-	MnuMovUR10Click	MnuMovUR10	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:515	ToolbarHTML	3	&Insert Tag > &Movie fields > My Appreciation (0 to 4 stars)	TTBXItem	-	-	MnuMovUA04Click	MnuMovUA04	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:520	ToolbarHTML	3	&Insert Tag > &Movie fields > My Appreciation (0 to 10 stars)	TTBXItem	-	-	MnuMovUA10Click	MnuMovUA10	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:525	ToolbarHTML	3	&Insert Tag > &Movie fields > Rating	TTBXItem	-	-	MnuMovRatClick	MnuMovRat	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:530	ToolbarHTML	3	&Insert Tag > &Movie fields > Rating (0 to 4 without decimal)	TTBXItem	-	-	MnuMovR04Click	MnuMovR04	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:535	ToolbarHTML	3	&Insert Tag > &Movie fields > Rating (0 to 10 without decimal)	TTBXItem	-	-	MnuMovR10Click	MnuMovR10	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:540	ToolbarHTML	3	&Insert Tag > &Movie fields > Appreciation (0 to 4 stars)	TTBXItem	-	-	MnuMovAppClick	MnuMovApp	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:545	ToolbarHTML	3	&Insert Tag > &Movie fields > Appreciation (0 to 10 stars)	TTBXItem	-	-	MnuMovA10Click	MnuMovA10	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:550	ToolbarHTML	3	&Insert Tag > &Movie fields > Original Title	TTBXItem	-	-	MnuMovOrTClick	MnuMovOrT	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:555	ToolbarHTML	3	&Insert Tag > &Movie fields > Translated Title	TTBXItem	-	-	MnuMovTrTClick	MnuMovTrT	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:560	ToolbarHTML	3	&Insert Tag > &Movie fields > Formatted Title	TTBXItem	-	-	MnuMovFoTClick	MnuMovFoT	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:565	ToolbarHTML	3	&Insert Tag > &Movie fields > Formatted Title: Original (Translated)	TTBXItem	-	-	MnuMovFT1Click	MnuMovFT1	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:570	ToolbarHTML	3	&Insert Tag > &Movie fields > Formatted Title: Translated (Original)	TTBXItem	-	-	MnuMovFT2Click	MnuMovFT2	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:575	ToolbarHTML	3	&Insert Tag > &Movie fields > Director	TTBXItem	-	-	MnuMovDirClick	MnuMovDir	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:580	ToolbarHTML	3	&Insert Tag > &Movie fields > Producer	TTBXItem	-	-	MnuMovProClick	MnuMovPro	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:585	ToolbarHTML	3	&Insert Tag > &Movie fields > Writer	TTBXItem	-	-	MnuMovWrtClick	MnuMovWrt	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:590	ToolbarHTML	3	&Insert Tag > &Movie fields > Composer	TTBXItem	-	-	MnuMovCmpClick	MnuMovCmp	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:595	ToolbarHTML	3	&Insert Tag > &Movie fields > Actors	TTBXItem	-	-	MnuMovActClick	MnuMovAct	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:600	ToolbarHTML	3	&Insert Tag > &Movie fields > Country	TTBXItem	-	-	MnuMovCouClick	MnuMovCou	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:605	ToolbarHTML	3	&Insert Tag > &Movie fields > Year	TTBXItem	-	-	MnuMovYeaClick	MnuMovYea	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:610	ToolbarHTML	3	&Insert Tag > &Movie fields > Length	TTBXItem	-	-	MnuMovLenClick	MnuMovLen	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:615	ToolbarHTML	3	&Insert Tag > &Movie fields > Category	TTBXItem	-	-	MnuMovCatClick	MnuMovCat	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:620	ToolbarHTML	3	&Insert Tag > &Movie fields > Certification	TTBXItem	-	-	MnuMovCerClick	MnuMovCer	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:625	ToolbarHTML	3	&Insert Tag > &Movie fields > URL	TTBXItem	-	-	MnuMovURLClick	MnuMovURL	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:630	ToolbarHTML	3	&Insert Tag > &Movie fields > Description	TTBXItem	-	-	MnuMovDscClick	MnuMovDsc	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:635	ToolbarHTML	3	&Insert Tag > &Movie fields > Comments	TTBXItem	-	-	MnuMovComClick	MnuMovCom	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:640	ToolbarHTML	3	&Insert Tag > &Movie fields > File Path	TTBXItem	-	-	MnuMovFilClick	MnuMovFil	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:645	ToolbarHTML	3	&Insert Tag > &Movie fields > Video Format	TTBXItem	-	-	MnuMovVfmClick	MnuMovVfm	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:650	ToolbarHTML	3	&Insert Tag > &Movie fields > Video Bitrate	TTBXItem	-	-	MnuMovVbrClick	MnuMovVbr	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:655	ToolbarHTML	3	&Insert Tag > &Movie fields > Audio Format	TTBXItem	-	-	MnuMovAfmClick	MnuMovAfm	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:660	ToolbarHTML	3	&Insert Tag > &Movie fields > Audio Bitrate	TTBXItem	-	-	MnuMovAbrClick	MnuMovAbr	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:665	ToolbarHTML	3	&Insert Tag > &Movie fields > Resolution	TTBXItem	-	-	MnuMovResClick	MnuMovRes	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:670	ToolbarHTML	3	&Insert Tag > &Movie fields > Framerate	TTBXItem	-	-	MnuMovFpsClick	MnuMovFps	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:675	ToolbarHTML	3	&Insert Tag > &Movie fields > Languages	TTBXItem	-	-	MnuMovLngClick	MnuMovLng	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:680	ToolbarHTML	3	&Insert Tag > &Movie fields > Subtitles	TTBXItem	-	-	MnuMovSubClick	MnuMovSub	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:685	ToolbarHTML	3	&Insert Tag > &Movie fields > Size	TTBXItem	-	-	MnuMovSizClick	MnuMovSiz	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:690	ToolbarHTML	3	&Insert Tag > &Movie fields > Disks	TTBXItem	-	-	MnuMovDskClick	MnuMovDsk	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:695	ToolbarHTML	3	&Insert Tag > &Movie fields > Picture Status	TTBXItem	-	-	MnuMovPstClick	MnuMovPst	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:700	ToolbarHTML	3	&Insert Tag > &Movie fields > Nb Extras	TTBXItem	-	-	MnuMovNbEClick	MnuMovNbE	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:705	ToolbarHTML	3	&Insert Tag > &Movie fields > Picture	TTBXItem	-	-	MnuMovPicClick	MnuMovPic	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:710	ToolbarHTML	3	&Insert Tag > &Movie fields > Picture (No popup)	TTBXItem	-	-	MnuMovPicNPClick	MnuMovPicNP	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:715	ToolbarHTML	3	&Insert Tag > &Movie fields > Picture filename	TTBXItem	-	-	MnuMovPfnClick	MnuMovPfn	-	-	HTML Template Editor → Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:720	ToolbarHTML	3	&Insert Tag > &Movie fields > Picture filename (No popup)	TTBXItem	-	-	MnuMovPfnNPClick	MnuMovPfnNP	-	-	HTML Template Editor → Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:726	ToolbarHTML	2	&Insert Tag > &Custom fields	TTBXSubmenuItem	-	-	-	MnuMovCF	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:729	ToolbarHTML	2	&Insert Tag > &Extra fields	TTBXSubmenuItem	-	-	-	MnuMovExtras	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:731	ToolbarHTML	3	&Insert Tag > &Extra fields > Begin List	TTBXItem	-	-	MnuMovEBegClick	MnuMovEBeg	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:736	ToolbarHTML	3	&Insert Tag > &Extra fields > End List	TTBXItem	-	-	MnuMovEEndClick	MnuMovEEnd	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:741	ToolbarHTML	3	&Insert Tag > &Extra fields > Record number	TTBXItem	-	-	MnuMovERecClick	MnuMovERec	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:746	ToolbarHTML	3	&Insert Tag > &Extra fields > Number	TTBXItem	-	-	MnuMovENumClick	MnuMovENum	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:751	ToolbarHTML	3	&Insert Tag > &Extra fields > Checked	TTBXItem	-	-	MnuMovEChkClick	MnuMovEChk	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:756	ToolbarHTML	3	&Insert Tag > &Extra fields > Tag	TTBXItem	-	-	MnuMovETagClick	MnuMovETag	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:761	ToolbarHTML	3	&Insert Tag > &Extra fields > Title	TTBXItem	-	-	MnuMovETitClick	MnuMovETit	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:766	ToolbarHTML	3	&Insert Tag > &Extra fields > Category	TTBXItem	-	-	MnuMovECatClick	MnuMovECat	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:771	ToolbarHTML	3	&Insert Tag > &Extra fields > URL	TTBXItem	-	-	MnuMovEURLClick	MnuMovEURL	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:776	ToolbarHTML	3	&Insert Tag > &Extra fields > Description	TTBXItem	-	-	MnuMovEDscClick	MnuMovEDsc	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:781	ToolbarHTML	3	&Insert Tag > &Extra fields > Comments	TTBXItem	-	-	MnuMovEComClick	MnuMovECom	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:786	ToolbarHTML	3	&Insert Tag > &Extra fields > Created by	TTBXItem	-	-	MnuMovECbyClick	MnuMovECby	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:791	ToolbarHTML	3	&Insert Tag > &Extra fields > Picture Status	TTBXItem	-	-	MnuMovEPstClick	MnuMovEPst	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:796	ToolbarHTML	3	&Insert Tag > &Extra fields > Picture	TTBXItem	-	-	MnuMovEPicClick	MnuMovEPic	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:801	ToolbarHTML	3	&Insert Tag > &Extra fields > Picture (No popup)	TTBXItem	-	-	MnuMovEPicNPClick	MnuMovEPicNP	-	-	Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:806	ToolbarHTML	3	&Insert Tag > &Extra fields > Picture filename	TTBXItem	-	-	MnuMovEPfnClick	MnuMovEPfn	-	-	HTML Template Editor → Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:811	ToolbarHTML	3	&Insert Tag > &Extra fields > Picture filename (No popup)	TTBXItem	-	-	MnuMovEPfnNPClick	MnuMovEPfnNP	-	-	HTML Template Editor → Insert Field
+AMC	FrameHtmlTemplateEdit.dfm:818	ToolbarHTML	1	—	TTBXSeparatorItem	-	-	-	btnSeparator2	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:820	ToolbarHTML	1	template.html	TTBXLabelItem	-	False	-	LHTMLTemplateFileName	-	-	Status line
+AMC	FrameHtmlTemplateEdit.dfm:837	TBToolbar1	1	Full	TTBXItem	-	-	ActionDisplayFull	btnDisplayFull	-	-	Export HTML template → Full catalog page → Preview
+AMC	FrameHtmlTemplateEdit.dfm:843	TBToolbar1	1	Individual	TTBXItem	-	-	ActionDisplayIndividual	btnDisplayIndividual	-	-	Export HTML template → Individual movie pages → Preview
+AMC	FrameHtmlTemplateEdit.dfm:848	TBToolbar1	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem4	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:850	TBToolbar1	1	Export both	TTBXSubmenuItem	-	-	ActionExportBoth	btnHTMLExport	-	-	Export HTML Template → Export both or Export selected
+AMC	FrameHtmlTemplateEdit.dfm:853	TBToolbar1	2	Export both > Export both	TTBXItem	-	-	ActionExportBoth	btnHTMLExportBoth	-	-	Export HTML Template → Export both or Export selected
+AMC	FrameHtmlTemplateEdit.dfm:856	TBToolbar1	2	Export both > Export selected	TTBXItem	-	-	ActionExportSelected	btnHTMLExportSelected	-	-	Export HTML Template → Export both or Export selected
+AMC	FrameHtmlTemplateEdit.dfm:1004	PopupHTML	1	&Insert Tag	TTBXSubmenuItem	-	-	BtnInsertTag	TBSubmenuItem1	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:1008	PopupHTML	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem3	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:1010	PopupHTML	1	&Undo	TTBXItem	-	-	ActionEditUndo	HtmEdtUnd	-	-	Text editing shortcuts
+AMC	FrameHtmlTemplateEdit.dfm:1013	PopupHTML	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem1	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:1015	PopupHTML	1	Cu&t	TTBXItem	-	-	ActionEditCut	HtmEdtCut	-	-	Text editing shortcuts
+AMC	FrameHtmlTemplateEdit.dfm:1018	PopupHTML	1	&Copy	TTBXItem	-	-	ActionEditCopy	HtmEdtCpy	-	-	Text editing shortcuts
+AMC	FrameHtmlTemplateEdit.dfm:1021	PopupHTML	1	&Paste	TTBXItem	-	-	ActionEditPaste	HtmEdtPst	-	-	Text editing shortcuts
+AMC	FrameHtmlTemplateEdit.dfm:1024	PopupHTML	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem2	-	-	-
+AMC	FrameHtmlTemplateEdit.dfm:1026	PopupHTML	1	Select &All	TTBXItem	-	-	ActionEditSelectAll	HtmEdtSel	-	-	Text editing shortcuts
+AMC	extrasedit.dfm:109	ToolbarExtraPicture	1	&Select...	TTBXItem	Ctrl+Shift+O	-	ActionPicSelect	MnuPicLoa	-	-	Browse, Save picture on the web
+AMC	extrasedit.dfm:112	ToolbarExtraPicture	1	Save &as...	TTBXItem	Ctrl+Shift+S	-	ActionPicSaveAs	MnuPicSav	-	-	More → Save Picture As, Save picture as a file on the web
+AMC	extrasedit.dfm:115	ToolbarExtraPicture	1	&Copy	TTBXItem	Ctrl+Shift+C	-	ActionPicCopy	MnuPicCpy	-	-	More → View Picture, Copy, Paste, Save Picture As; web: Copy picture and Paste picture
+AMC	extrasedit.dfm:118	ToolbarExtraPicture	1	&Paste	TTBXItem	Ctrl+Shift+V	-	ActionPicPaste	MnuPicPst	-	-	Extra editor → Paste Picture, Paste System Image; web: Copy picture and Paste picture
+AMC	extrasedit.dfm:121	ToolbarExtraPicture	1	&Delete	TTBXItem	Ctrl+Shift+Del	-	ActionPicDelete	MnuPicDel	-	-	Clear, Remove picture on the web
+AMC	extrasedit.dfm:263	PopupEURL	1	Open URL	TTBXItem	-	-	ActionURLOpen	MnuPopupUrpOpen	-	-	More → Open Link; web: Play Media
+AMC	extrasedit.dfm:266	PopupEURL	1	Open Folder	TTBXItem	-	-	ActionURLExplore	MnuPopupUrlExp	-	-	Open Folder in the editor, More → Open Folder
+AMC	extrasedit.dfm:269	PopupEURL	1	Copy URL	TTBXItem	-	-	ActionURLCopy	MnuPopupUrlCopy	-	-	More → Copy Link
+AMC	extrasedit.dfm:272	PopupEURL	1	Browse...	TTBXItem	-	-	ActionURLBrowse	MnuPopupUrlBrw	-	-	Choose File in the editor, More → Choose Linked File; web Extras → Browse server
+AMC	extrasedit.dfm:279	PopupImage	1	&Select...	TTBXItem	Ctrl+Shift+O	-	ActionPicSelect	TBXMnuPicSelect	-	-	Browse, Save picture on the web
+AMC	extrasedit.dfm:282	PopupImage	1	Save &as...	TTBXItem	Ctrl+Shift+S	-	ActionPicSaveAs	TBXMnuPicSaveAs	-	-	More → Save Picture As, Save picture as a file on the web
+AMC	extrasedit.dfm:285	PopupImage	1	&Copy	TTBXItem	Ctrl+Shift+C	-	ActionPicCopy	TBXMnuPicCopy	-	-	More → View Picture, Copy, Paste, Save Picture As; web: Copy picture and Paste picture
+AMC	extrasedit.dfm:288	PopupImage	1	&Paste	TTBXItem	Ctrl+Shift+V	-	ActionPicPaste	TBXMnuPicPaste	-	-	Extra editor → Paste Picture, Paste System Image; web: Copy picture and Paste picture
+AMC	extrasedit.dfm:291	PopupImage	1	&Delete	TTBXItem	Ctrl+Shift+Del	-	ActionPicDelete	TBXMnuPicDelete	-	-	Clear, Remove picture on the web
+AMC	framemoviecustom.dfm:53	PopupCustomField	1	Add a custom field	TTBXItem	-	-	ActionAddCustomField	TBAddCustomField	-	-	Add Custom Field
+AMC	framemoviecustom.dfm:56	PopupCustomField	1	Modify custom field	TTBXItem	-	-	ActionModifyCustomField	TBModifyCustomField	-	-	Custom Field Definitions
+AMC	framemoviecustom.dfm:59	PopupCustomField	1	Delete custom field	TTBXItem	-	-	ActionDeleteCustomField	TBDeleteCustomField	-	-	Structure
+AMC	framemoviecustom.dfm:62	PopupCustomField	1	—	TTBXSeparatorItem	-	-	-	TBSep1	-	-	-
+AMC	framemoviecustom.dfm:64	PopupCustomField	1	Auto stretch width	TTBXItem	-	-	ActionAutoStretchWidth	TBAutoStretchWidth	-	-	Movie editor → Arrange fields → Fit all widths
+AMC	framemoviecustom.dfm:67	PopupCustomField	1	Auto stretch height	TTBXItem	-	-	ActionAutoStretchHeight	TBAutoStretchHeight	-	-	Movie editor → Arrange fields → Fit all heights
+AMC	framemoviecustom.dfm:70	PopupCustomField	1	—	TTBXSeparatorItem	-	-	-	TBSep2	-	-	-
+AMC	framemoviecustom.dfm:72	PopupCustomField	1	Move custom fields	TTBXItem	-	-	ActionMoveResizeCustomFields	TBMoveResizeCustomField	-	-	Movie editor → Custom Fields → Move and resize
+AMC	framemoviecustom.dfm:75	PopupCustomField	1	Default positioning	TTBXItem	-	-	ActionDefaultPositioning	TBDefaultPositioning	-	-	Movie editor → Arrange fields → Reset layout
+AMC	framemovieextras.dfm:181	ToolbarExtras	1	&Import...	TTBXItem	Ctrl+Shift+F7	-	ActionExtrasImportFiles	TBItemExtrasImportFiles	-	-	More → Import Files, Create Extras from pictures on the web; web: Create Extras from files
+AMC	framemovieextras.dfm:184	ToolbarExtras	1	&Add...	TTBXItem	-	-	ActionExtrasAdd	TBItemExtrasAdd	-	-	Extras editor
+AMC	framemovieextras.dfm:187	ToolbarExtras	1	&Edit...	TTBXItem	-	-	ActionExtrasEdit	TBItemExtrasEdit	-	-	Extras editor
+AMC	framemovieextras.dfm:190	ToolbarExtras	1	&Delete	TTBXItem	-	-	ActionExtrasDelete	TBItemExtrasDelete	-	-	Extras editor
+AMC	framemovieextras.dfm:193	ToolbarExtras	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorExtra	-	-	-
+AMC	framemovieextras.dfm:195	ToolbarExtras	1	&Show picture	TTBXItem	-	-	ActionExtraShowPic	TBItemExtraShowPic	-	-	More → View Picture, Copy, Paste, Save Picture As
+AMC	framemovieextras.dfm:198	ToolbarExtras	1	&URL	TTBXSubmenuItem	-	-	ActionExtraURL	TBItemExtraURL	-	-	-
+AMC	framemovieextras.dfm:201	ToolbarExtras	2	&URL > Open URL	TTBXItem	-	-	ActionURLOpen	TBItemURLOpen	-	-	More → Open Link; web: Play Media
+AMC	framemovieextras.dfm:204	ToolbarExtras	2	&URL > Explore URL	TTBXItem	-	-	ActionURLExplore	TBItemURLExplore	-	-	Open Folder in the editor, More → Open Folder
+AMC	framemovieextras.dfm:207	ToolbarExtras	2	&URL > Copy URL	TTBXItem	-	-	ActionURLCopy	TBItemURLCopy	-	-	More → Copy Link
+AMC	framemovieextras.dfm:210	ToolbarExtras	2	&URL > Browse...	TTBXItem	-	-	ActionURLBrowse	TBItemURLBrowse	-	-	Choose File in the editor, More → Choose Linked File; web Extras → Browse server
+AMC	framemovieextras.dfm:214	ToolbarExtras	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorCopy	-	-	-
+AMC	framemovieextras.dfm:216	ToolbarExtras	1	&Copy	TTBXItem	-	-	ActionExtrasCopy	TBItemExtraCopy	-	-	More → Copy Extras, Paste Extras; web: Copy Extras and Paste Extras
+AMC	framemovieextras.dfm:219	ToolbarExtras	1	&Paste	TTBXItem	-	-	ActionExtrasPaste	TBItemExtraPaste	-	-	More → Copy Extras, Paste Extras; web: Copy Extras and Paste Extras
+AMC	framemovieextras.dfm:222	ToolbarExtras	1	—	TTBSeparatorItem	-	-	-	TBSeparatorTools	-	-	-
+AMC	framemovieextras.dfm:224	ToolbarExtras	1	&Renumber...	TTBXItem	-	-	ActionExtrasRenumber	TBItemExtrasRenumber	-	-	Sort by Several Fields on the desktop, Sort Extras on the web
+AMC	framemovieextras.dfm:414	PopupMovieExtras	1	&Import...	TTBXItem	Ctrl+Shift+F7	-	ActionExtrasImportFiles	MnuMepImportFiles	-	-	More → Import Files, Create Extras from pictures on the web; web: Create Extras from files
+AMC	framemovieextras.dfm:417	PopupMovieExtras	1	&Add...	TTBXItem	-	-	ActionExtrasAdd	MnuMepAdd	-	-	Extras editor
+AMC	framemovieextras.dfm:420	PopupMovieExtras	1	&Edit...	TTBXItem	-	-	ActionExtrasEdit	MnuMepEdit	-	-	Extras editor
+AMC	framemovieextras.dfm:423	PopupMovieExtras	1	&Delete	TTBXItem	-	-	ActionExtrasDelete	MnuMepDel	-	-	Extras editor
+AMC	framemovieextras.dfm:426	PopupMovieExtras	1	—	TTBXSeparatorItem	-	-	-	MnuMep__1	-	-	-
+AMC	framemovieextras.dfm:428	PopupMovieExtras	1	&Show picture	TTBXItem	-	-	ActionExtraShowPic	MnuMepShowPic	-	-	More → View Picture, Copy, Paste, Save Picture As
+AMC	framemovieextras.dfm:431	PopupMovieExtras	1	&URL	TTBXSubmenuItem	-	-	TBItemExtraURL	MnuMepURL	-	-	-
+AMC	framemovieextras.dfm:435	PopupMovieExtras	1	—	TTBXSeparatorItem	-	-	-	MnuMep__2	-	-	-
+AMC	framemovieextras.dfm:437	PopupMovieExtras	1	&Copy	TTBXItem	-	-	ActionExtrasCopy	MnuMepCopy	-	-	More → Copy Extras, Paste Extras; web: Copy Extras and Paste Extras
+AMC	framemovieextras.dfm:440	PopupMovieExtras	1	&Paste	TTBXItem	-	-	ActionExtrasPaste	MnuMepPaste	-	-	More → Copy Extras, Paste Extras; web: Copy Extras and Paste Extras
+AMC	framemovieextras.dfm:443	PopupMovieExtras	1	—	TTBXSeparatorItem	-	-	-	MnuMep_3	-	-	-
+AMC	framemovieextras.dfm:445	PopupMovieExtras	1	Selected extras	TTBXSubmenuItem	-	-	-	MnuSelected	-	-	-
+AMC	framemovieextras.dfm:447	PopupMovieExtras	2	Selected extras > Check	TTBXItem	-	-	ActionExtrasCheck	MnuMepCheck	-	-	More → Check, Uncheck, the box or the Space key. Check and Uncheck on the web
+AMC	framemovieextras.dfm:450	PopupMovieExtras	2	Selected extras > Uncheck	TTBXItem	-	-	ActionExtrasUncheck	MnuMepUncheck	-	-	More → Check, Uncheck, the box or the Space key. Check and Uncheck on the web
+AMC	framemovieextras.dfm:454	PopupMovieExtras	1	Select	TTBXSubmenuItem	-	-	-	MnuSelect	-	-	-
+AMC	framemovieextras.dfm:456	PopupMovieExtras	2	Select > Whole group	TTBXItem	-	-	ActionExtrasSelGroup	MnuMepSelGroup	-	-	More → Select Whole Group, Whole group links on the web
+AMC	framemovieextras.dfm:459	PopupMovieExtras	2	Select > —	TTBXSeparatorItem	-	-	-	MnuMep__5	-	-	-
+AMC	framemovieextras.dfm:461	PopupMovieExtras	2	Select > Checked	TTBXItem	-	-	ActionExtrasSelCheck	MnuMepSelChecked	-	-	More → Select Checked, Select Unchecked. Select links on the web
+AMC	framemovieextras.dfm:464	PopupMovieExtras	2	Select > Unchecked	TTBXItem	-	-	ActionExtrasSelUncheck	MnuMepSelUnchecked	-	-	More → Select Checked, Select Unchecked. Select links on the web
+AMC	framemovieextras.dfm:468	PopupMovieExtras	1	—	TTBXSeparatorItem	-	-	-	Mnu_Mep_4	-	-	-
+AMC	framemovieextras.dfm:470	PopupMovieExtras	1	&Sort by	TTBXSubmenuItem	-	-	ActionExtrasSort	MnuMepSort	-	-	-
+AMC	framemovieextras.dfm:472	PopupMovieExtras	2	&Sort by > Ascending	TTBXItem	-	-	ActionExtrasSortAscend	MnuMepSortAscend	-	-	Extras → Show Extras Sorted By
+AMC	framemovieextras.dfm:477	PopupMovieExtras	2	&Sort by > Descending	TTBXItem	-	-	ActionExtrasSortDescend	MnuMepSortDescend	-	-	Extras → Show Extras Sorted By
+AMC	framemovieextras.dfm:482	PopupMovieExtras	2	&Sort by > —	TTBXSeparatorItem	-	-	-	MnuMepSort__1	-	-	-
+AMC	framemovieextras.dfm:485	PopupMovieExtras	2	&Sort by > Advanced...	TTBXItem	-	-	ActionExtrasSortAdvanced	MnuMepSortAdvanced	-	-	Extras → Sort by Several Fields
+AMC	framemovieextras.dfm:491	PopupMovieExtras	1	&Group by	TTBXSubmenuItem	-	-	ActionExtrasGroup	MnuMepGrp	-	-	-
+AMC	framemovieextras.dfm:493	PopupMovieExtras	2	&Group by > < &none >	TTBXItem	-	-	ActionExtrasGroupNone	MnuMepGrpNone	-	-	More → Group Extras → None, Group by on the web
+AMC	framemovieextras.dfm:498	PopupMovieExtras	2	&Group by > —	TTBXSeparatorItem	-	-	-	MnuMepGrp__1	-	-	-
+AMC	framemovieextras.dfm:502	PopupMovieExtras	1	—	TTBSeparatorItem	-	-	-	MnuMep_5	-	-	-
+AMC	framemovieextras.dfm:504	PopupMovieExtras	1	&Renumber...	TTBXItem	-	-	ActionExtrasRenumber	MnuMepRenumber	-	-	Sort by Several Fields on the desktop, Sort Extras on the web
+AMC	getscript.dfm:484	ToolbarWatch	1	Remove	TTBXItem	-	-	ActionDebugWatchRemove	TBXItem5	-	-	AMC Script Manager → Debugger → Remove
+AMC	getscript.dfm:488	ToolbarWatch	1	Clear list	TTBXItem	-	-	ActionDebugWatchClear	TBXItem4	-	-	AMC Script Manager → Debugger → Clear list
+AMC	getscript.dfm:608	ToolbarEditor	1	Run	TTBXItem	F9	-	ActionDebugRun	MnuEdtRun	-	-	AMC Script Manager → Run (F9)
+AMC	getscript.dfm:612	ToolbarEditor	1	Stop	TTBXItem	Ctrl+F2	False	ActionDebugStop	MnuEdtStp	-	-	AMC Script Manager → Stop (Ctrl+F2)
+AMC	getscript.dfm:616	ToolbarEditor	1	—	TTBXSeparatorItem	-	-	-	MnuEdt__1	-	-	-
+AMC	getscript.dfm:618	ToolbarEditor	1	Breakpoint	TTBXItem	F5	-	ActionDebugBreakpoint	MnuEdtBrk	-	-	AMC Script Manager → Edit Script or Debugger → Breakpoint (F5)
+AMC	getscript.dfm:621	ToolbarEditor	1	Clear breakpoints	TTBXItem	-	-	ActionDebugBreakpointClear	MnuEdtBrc	-	-	AMC Script Manager → Edit Script or Debugger → Clear breakpoints
+AMC	getscript.dfm:624	ToolbarEditor	1	Step over	TTBXItem	F8	-	ActionDebugStep	MnuEdtSte	-	-	AMC Script Manager → Debugger → Step over (F8)
+AMC	getscript.dfm:627	ToolbarEditor	1	Run to cursor	TTBXItem	F4	-	ActionDebugRunToCursor	MnuEdtRtc	-	-	AMC Script Manager → Edit Script or Debugger → Run to cursor (F4)
+AMC	getscript.dfm:630	ToolbarEditor	1	Evaluate...	TTBXItem	Ctrl+F7	-	ActionDebugEval	MnuEdtEvl	-	-	AMC Script Manager → Debugger → Evaluate (Ctrl+F7)
+AMC	getscript.dfm:633	ToolbarEditor	1	Add watch	TTBXItem	Ctrl+F5	-	ActionDebugWatchAdd	MnuEdtWch	-	-	AMC Script Manager → Edit Script or Debugger → Add watch (Ctrl+F5)
+AMC	getscript.dfm:636	ToolbarEditor	1	—	TTBXSeparatorItem	-	-	-	MnuEdt__2	-	-	-
+AMC	getscript.dfm:638	ToolbarEditor	1	New	TTBXItem	Ctrl+N	-	ActionFileNew	MnuEdtNew	-	-	New Script
+AMC	getscript.dfm:641	ToolbarEditor	1	Open...	TTBXSubmenuItem	Ctrl+O	-	ActionFileOpen	MnuEdtOpn	-	-	Script Manager → Open a local script
+AMC	getscript.dfm:644	ToolbarEditor	2	Open... > No recent file	TTBXItem	-	False	ActionFileNoRecent	MnuEdtRec	False	-	Script Manager → Recent scripts
+AMC	getscript.dfm:647	ToolbarEditor	2	Open... > [TBMRUListItem1]	TTBXMRUListItem	-	-	-	TBMRUListItem1	-	-	Script Manager → Recent scripts
+AMC	getscript.dfm:651	ToolbarEditor	1	Save	TTBXItem	Ctrl+S	-	ActionFileSave	MnuEdtSav	-	-	AMC Script Manager → Edit Script → File → Save
+AMC	getscript.dfm:654	ToolbarEditor	1	Save as...	TTBXItem	Ctrl+Shift+S	-	ActionFileSaveAs	MnuEdtSaa	-	-	Edit script → Save As
+AMC	getscript.dfm:657	ToolbarEditor	1	—	TTBXSeparatorItem	-	-	-	MnuEdt__3	-	-	-
+AMC	getscript.dfm:659	ToolbarEditor	1	Properties...	TTBXItem	-	-	ActionFileProperties	MnuEdtPro	-	-	Script Properties
+AMC	getscript.dfm:663	ToolbarEditor	1	—	TTBXSeparatorItem	-	-	-	MnuEdt__4	-	-	-
+AMC	getscript.dfm:665	ToolbarEditor	1	Find...	TTBXItem	Ctrl+F	-	ActionEditFind	MnuEdtFnd	-	-	Edit Script
+AMC	getscript.dfm:668	ToolbarEditor	1	Find next	TTBXItem	F3	-	ActionEditFindNext	MnuEdtFnx	-	-	Edit Script
+AMC	getscript.dfm:681	ToolbarTabs	1	Scripts	TTBXItem	-	-	ActionDisplayScripts	MnuTabScr	-	-	AMC Script Manager → Edit Script → Scripts and Edit Script tabs (Ctrl+Tab)
+AMC	getscript.dfm:686	ToolbarTabs	1	Editor	TTBXItem	-	-	ActionDisplayEditor	MnuTabEdt	-	-	AMC Script Manager → Edit Script → Scripts and Edit Script tabs (Ctrl+Tab)
+AMC	getscript.dfm:700	ToolbarScript	1	Run	TTBXItem	F9	-	ActionDebugRun	MnuScrRun	-	-	AMC Script Manager → Run (F9)
+AMC	getscript.dfm:704	ToolbarScript	1	Stop	TTBXItem	Ctrl+F2	False	ActionDebugStop	MnuScrStp	-	-	AMC Script Manager → Stop (Ctrl+F2)
+AMC	getscript.dfm:708	ToolbarScript	1	—	TTBXSeparatorItem	-	-	-	TbsRun	-	-	-
+AMC	getscript.dfm:710	ToolbarScript	1	&Language filter	TTBXSubmenuItem	-	-	ActionViewFilter	MnuScrFlt	-	-	-
+AMC	getscript.dfm:714	ToolbarScript	2	&Language filter > Check &all	TTBXItem	-	-	ActionListAll	MnuFltAll	-	-	Lock fields → Check all / Check none
+AMC	getscript.dfm:717	ToolbarScript	2	&Language filter > Check &none	TTBXItem	-	-	ActionListNone	MnuFltNon	-	-	Lock fields → Check all / Check none
+AMC	getscript.dfm:720	ToolbarScript	2	&Language filter > —	TTBXSeparatorItem	-	-	-	MnuFlt__1	-	-	-
+AMC	getscript.dfm:723	ToolbarScript	1	—	TTBXSeparatorItem	-	-	-	TBXSeparatorItem1	-	-	-
+AMC	getscript.dfm:725	ToolbarScript	1	List	TTBXItem	-	-	ActionViewList	MnuScrLst	-	-	AMC Script Manager → List → Detailed list
+AMC	getscript.dfm:728	ToolbarScript	1	Detailed	TTBXItem	-	-	ActionViewDetailed	MnuScrDet	-	-	AMC Script Manager → List → Detailed list
+AMC	getscript.dfm:1060	MenuPopupEdit	1	&Undo	TTBXItem	-	-	ActionEditUndo	MnuEdpUnd	-	-	Text editing shortcuts
+AMC	getscript.dfm:1063	MenuPopupEdit	1	—	TTBXSeparatorItem	-	-	-	MnuEdp__1	-	-	-
+AMC	getscript.dfm:1065	MenuPopupEdit	1	Cu&t	TTBXItem	-	-	ActionEditCut	MnuEdpCut	-	-	Text editing shortcuts
+AMC	getscript.dfm:1068	MenuPopupEdit	1	&Copy	TTBXItem	-	-	ActionEditCopy	MnuEdpCpy	-	-	Text editing shortcuts
+AMC	getscript.dfm:1071	MenuPopupEdit	1	&Paste	TTBXItem	-	-	ActionEditPaste	MnuEdpPst	-	-	Text editing shortcuts
+AMC	getscript.dfm:1074	MenuPopupEdit	1	&Delete	TTBXItem	-	-	ActionEditDelete	MnuEdpDel	-	-	Text editing shortcuts
+AMC	getscript.dfm:1077	MenuPopupEdit	1	—	TTBXSeparatorItem	-	-	-	MnuEdp__2	-	-	-
+AMC	getscript.dfm:1079	MenuPopupEdit	1	Select &All	TTBXItem	-	-	ActionEditSelectAll	MnuEdpAll	-	-	Text editing shortcuts
+AMC	getscript.dfm:1086	MenuPopupOptions	1	Change...	TTBXItem	-	-	ActionOptionsEdit	MnuOppEdt	-	-	Script Manager
+AMC	getscript.dfm:1089	MenuPopupOptions	1	—	TTBXSeparatorItem	-	-	-	MnuOpp__1	-	-	-
+AMC	getscript.dfm:1091	MenuPopupOptions	1	Default values	TTBXItem	-	-	ActionOptionsDefault	MnuOppDef	-	-	Default Values
+AMC	getscript.dfm:1829	MenuPopupDebug	1	Evaluate...	TTBXItem	Ctrl+F7	-	ActionDebugEval	MnuDbpEvl	-	-	AMC Script Manager → Debugger → Evaluate (Ctrl+F7)
+AMC	getscript.dfm:1832	MenuPopupDebug	1	Add watch	TTBXItem	Ctrl+F5	-	ActionDebugWatchAdd	MnuDbpWch	-	-	AMC Script Manager → Edit Script or Debugger → Add watch (Ctrl+F5)
+AMC	getscript.dfm:1835	MenuPopupDebug	1	—	TTBXSeparatorItem	-	-	-	MnuDbp__1	-	-	-
+AMC	getscript.dfm:1837	MenuPopupDebug	1	Step over	TTBXItem	F8	-	ActionDebugStep	MnuDbpSte	-	-	AMC Script Manager → Debugger → Step over (F8)
+AMC	getscript.dfm:1840	MenuPopupDebug	1	Run to cursor	TTBXItem	F4	-	ActionDebugRunToCursor	MnuDbpRtc	-	-	AMC Script Manager → Edit Script or Debugger → Run to cursor (F4)
+AMC	getscript.dfm:1843	MenuPopupDebug	1	—	TTBXSeparatorItem	-	-	-	MnuDbp__2	-	-	-
+AMC	getscript.dfm:1845	MenuPopupDebug	1	Breakpoint	TTBXItem	F5	-	ActionDebugBreakpoint	MnuDbpBrk	-	-	AMC Script Manager → Edit Script or Debugger → Breakpoint (F5)
+AMC	getscript.dfm:1852	MenuPopupParameters	1	Change...	TTBXItem	-	-	ActionParametersEdit	MnuParEdt	-	-	Script Manager
+AMC	getscript.dfm:1855	MenuPopupParameters	1	—	TTBXSeparatorItem	-	-	-	MnuPar__1	-	-	-
+AMC	getscript.dfm:1857	MenuPopupParameters	1	Default values	TTBXItem	-	-	ActionParametersDefault	MnuParDef	-	-	Default Values
+AMC	getscript.dfm:1864	MenuPopupList	1	&Check selected	TTBXItem	-	-	ActionListCheck	MnuLspChk	-	-	Lock Fields
+AMC	getscript.dfm:1867	MenuPopupList	1	&Uncheck selected	TTBXItem	-	-	ActionListUncheck	MnuLspUnc	-	-	Lock Fields
+AMC	getscript.dfm:1870	MenuPopupList	1	—	TTBXSeparatorItem	-	-	-	MnuLsp__1	-	-	-
+AMC	getscript.dfm:1872	MenuPopupList	1	Check &all	TTBXItem	-	-	ActionListAll	MnuLspAll	-	-	Lock fields → Check all / Check none
+AMC	getscript.dfm:1875	MenuPopupList	1	Check &none	TTBXItem	-	-	ActionListNone	MnuLspNone	-	-	Lock fields → Check all / Check none
+AMC	getscript_extrasresults.dfm:221	MenuPopupList	1	&Check selected	TTBXItem	-	-	ActionListCheck	MnuLspChk	-	-	Script preview
+AMC	getscript_extrasresults.dfm:224	MenuPopupList	1	&Uncheck selected	TTBXItem	-	-	ActionListUncheck	MnuLspUnc	-	-	Script preview
+AMC	getscript_extrasresults.dfm:227	MenuPopupList	1	—	TTBXSeparatorItem	-	-	-	MnuLsp__1	-	-	-
+AMC	getscript_extrasresults.dfm:229	MenuPopupList	1	Check &all	TTBXItem	-	-	ActionListAll	MnuLspAll	-	-	Script preview → Check all / Check none
+AMC	getscript_extrasresults.dfm:232	MenuPopupList	1	Check &none	TTBXItem	-	-	ActionListNone	MnuLspNon	-	-	Script preview → Check all / Check none
+AMC	getscript_results.dfm:175	MenuPopupList	1	&Check selected	TTBXItem	-	-	ActionListCheck	MnuLspChk	-	-	Script preview
+AMC	getscript_results.dfm:178	MenuPopupList	1	&Uncheck selected	TTBXItem	-	-	ActionListUncheck	MnuLspUnc	-	-	Script preview
+AMC	getscript_results.dfm:181	MenuPopupList	1	—	TTBXSeparatorItem	-	-	-	MnuLsp__1	-	-	-
+AMC	getscript_results.dfm:183	MenuPopupList	1	Check &all	TTBXItem	-	-	ActionListAll	MnuLspAll	-	-	Script preview → Check all / Check none
+AMC	getscript_results.dfm:186	MenuPopupList	1	Check &none	TTBXItem	-	-	ActionListNone	MnuLspNon	-	-	Script preview → Check all / Check none
+AMC	import2_frame.dfm:380	MenuPopupList	1	&Check selected	TTBXItem	-	-	ActionListCheck	MnuLspChk	-	-	Import review window
+AMC	import2_frame.dfm:383	MenuPopupList	1	&Uncheck selected	TTBXItem	-	-	ActionListUncheck	MnuLspUnc	-	-	Import review window
+AMC	import2_frame.dfm:386	MenuPopupList	1	—	TTBXSeparatorItem	-	-	-	MnuLsp__1	-	-	-
+AMC	import2_frame.dfm:388	MenuPopupList	1	Check existing movies	TTBXItem	-	-	ActionListCheckExists	MnuLstChkExits	-	-	Import review → Check existing movies
+AMC	import2_frame.dfm:391	MenuPopupList	1	Uncheck existing movies	TTBXItem	-	-	ActionListUncheckExists	MnuLstUncExits	-	-	Import review → Uncheck existing movies
+AMC	import2_frame.dfm:394	MenuPopupList	1	—	TTBXSeparatorItem	-	-	-	MnuLsp__2	-	-	-
+AMC	import2_frame.dfm:396	MenuPopupList	1	Check &all	TTBXItem	-	-	ActionListAll	MnuLspAll	-	-	Import review window
+AMC	import2_frame.dfm:399	MenuPopupList	1	Check &none	TTBXItem	-	-	ActionListNone	MnuLspNon	-	-	Import review window
+AMC	import2_frame.dfm:406	MenuPopupHeader	1	Do not import this field	TTBXItem	-	-	ActionHeaderNoImport	MnuHdpNot	-	-	CSV Columns → Do not import this field
+AMC	import2_frame.dfm:411	MenuPopupHeader	1	Movie Fields	TTBXSubmenuItem	-	-	-	MnuMov	-	-	-
+AMC	import2_frame.dfm:414	MenuPopupHeader	1	Custom Fields	TTBXSubmenuItem	-	-	-	MnuMovCF	-	-	-
+AMC	import2_frame.dfm:417	MenuPopupHeader	1	Extra Fields	TTBXSubmenuItem	-	-	-	MnuMovExtras	-	-	-
+AMC	import2_frame.dfm:420	MenuPopupHeader	1	Define as key field	TTBXItem	-	-	ActionDefineKeyField	MnuDefKeyField	-	-	Import review window → Match by
+AMC	import2_frame.dfm:423	MenuPopupHeader	1	—	TTBXSeparatorItem	-	-	-	MnuHdr__1	-	-	-
+AMC	import2_frame.dfm:425	MenuPopupHeader	1	Sort ascending	TTBXItem	-	-	ActionSortAscend	MnuSortAscend	-	-	Import review window, click a column heading
+AMC	import2_frame.dfm:428	MenuPopupHeader	1	Sort descending	TTBXItem	-	-	ActionSortDescend	MnuSortDescend	-	-	Import review window, click a column heading
+AMC	loan.dfm:289	ToolbarLoans	1	Add...	TTBXItem	Alt+Ins	-	ActionBorrowerAdd	TBItem2	-	-	Loans > Add
+AMC	loan.dfm:292	ToolbarLoans	1	Delete	TTBXItem	Alt+Del	False	ActionBorrowerDel	TBItem1	-	-	Loans > Delete
+AMC	loan.dfm:295	ToolbarLoans	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem1	-	-	-
+AMC	loan.dfm:297	ToolbarLoans	1	Check &in	TTBXItem	Ctrl+I	False	ActionCheckIn	TBXItem6	-	-	Check In
+AMC	loan.dfm:301	ToolbarLoans	1	Check &out	TTBXItem	Ctrl+O	False	ActionCheckOut	TBXItem5	-	-	Check Out
+AMC	loan.dfm:305	ToolbarLoans	1	&Options	TTBXSubmenuItem	-	-	ActionOptions	TBXSubmenuItem1	-	-	-
+AMC	loan.dfm:309	ToolbarLoans	2	&Options > Include movies with same &number	TTBXItem	-	-	ActionOptionsIncNum	TBXItem2	-	-	Include movies with the same original number
+AMC	loan.dfm:312	ToolbarLoans	2	&Options > Include movies with same &label	TTBXItem	-	-	ActionOptionsIncLab	TBXItem1	-	-	Include movies with the same media label
+AMC	loan.dfm:316	ToolbarLoans	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem2	-	-	-
+AMC	loan.dfm:318	ToolbarLoans	1	[TBControlItem1]	TTBControlItem	-	-	-	TBControlItem1	-	-	Loans → Find, Find Next
+AMC	loan.dfm:321	ToolbarLoans	1	Find next	TTBXItem	F3	-	ActionMovieFindNext	TBItem5	-	-	Loans → Find, Find Next
+AMC	loan.dfm:324	ToolbarLoans	1	Get borrower	TTBXItem	Ctrl+G	False	ActionMovieGetBorrower	TBItem7	-	-	Loans > Show Borrower
+AMC	loan.dfm:430	TBPopupMenu1	1	Get borrower	TTBXItem	Ctrl+G	False	ActionMovieGetBorrower	Findborrower1	-	-	Loans > Show Borrower
+AMC	loan.dfm:433	TBPopupMenu1	1	—	TTBXSeparatorItem	-	-	-	N1	-	-	-
+AMC	loan.dfm:435	TBPopupMenu1	1	Check &out	TTBXItem	Ctrl+O	False	ActionCheckOut	Checkout1	-	-	Check Out
+AMC	loan.dfm:442	TBPopupMenu2	1	Add...	TTBXItem	Alt+Ins	-	ActionBorrowerAdd	Addborrower1	-	-	Loans > Add
+AMC	loan.dfm:445	TBPopupMenu2	1	Delete	TTBXItem	Alt+Del	False	ActionBorrowerDel	Deleteborrower1	-	-	Loans > Delete
+AMC	loan.dfm:452	TBPopupMenu3	1	Check &in	TTBXItem	Ctrl+I	False	ActionCheckIn	Checkin1	-	-	Check In
+AMC	main.dfm:855	ToolbarPicture	1	&Select...	TTBXItem	Shift+F7	-	ActionPicSelect	MnuPicLoa	-	-	Movie → Set Pictures; web: Picture upload
+AMC	main.dfm:858	ToolbarPicture	1	Save &as...	TTBXItem	-	-	ActionPicSaveAs	MnuPicSav	-	-	Movie → Export Artwork
+AMC	main.dfm:861	ToolbarPicture	1	&Copy	TTBXItem	-	-	ActionPicCopy	MnuPicCpy	-	-	Movie → Picture → Copy Picture
+AMC	main.dfm:864	ToolbarPicture	1	&Paste	TTBXItem	-	-	ActionPicPaste	MnuPicPst	-	-	Movie → Picture → Paste Picture, Paste System Image
+AMC	main.dfm:867	ToolbarPicture	1	&Delete	TTBXItem	-	-	ActionPicDelete	MnuPicDel	-	-	Movie → Clear Pictures; web: Clear picture
+AMC	main.dfm:870	ToolbarPicture	1	Dock/&Undock	TTBXItem	Shift+F11	-	ActionPicUndock	MnuPicDck	-	-	Movie → Picture → Undock Picture
+AMC	main.dfm:1005	ToolbarMain	1	&New	TTBXItem	Ctrl+N	-	ActionFileNew	TBItemFileNew	-	-	New Catalog
+AMC	main.dfm:1008	ToolbarMain	1	&Open...	TTBXItem	Ctrl+O	-	ActionFileOpen	TBItemFileOpen	False	-	File → Open Catalog
+AMC	main.dfm:1012	ToolbarMain	1	&Open...	TTBXSubmenuItem	Ctrl+O	-	ActionFileOpen	TBItemFileOpenMRU	-	-	File → Open Catalog
+AMC	main.dfm:1015	ToolbarMain	2	&Open... > No recent file	TTBXItem	-	False	ActionFileOpenNoRecent	TBItemFileOpenNone	False	-	No recent catalogs
+AMC	main.dfm:1018	ToolbarMain	2	&Open... > [TBMRUListItem2]	TTBXMRUListItem	-	-	-	TBMRUListItem2	-	-	File → Recent Catalogs
+AMC	main.dfm:1022	ToolbarMain	1	&Save	TTBXItem	Ctrl+S	-	ActionFileSave	TBItemFileSave	-	-	File → Save
+AMC	main.dfm:1025	ToolbarMain	1	Save &as...	TTBXItem	Ctrl+Shift+S	-	ActionFileSaveAs	TBItemFileSaveAs	False	-	File → Save As; web: Export catalog
+AMC	main.dfm:1029	ToolbarMain	1	&Print...	TTBXItem	Ctrl+P	-	ActionFilePrint	TBItemFilePrint	-	-	File → Print Preview → Preview; web: Print
+AMC	main.dfm:1032	ToolbarMain	1	&Import...	TTBXItem	Ctrl+I	-	ActionFileImport	TBItemFileImport	False	-	File → Import Catalog
+AMC	main.dfm:1036	ToolbarMain	1	&Export...	TTBXItem	Ctrl+E	-	ActionFileExport	TBItemFileExport	-	-	File → Export; web: Export catalog
+AMC	main.dfm:1039	ToolbarMain	1	P&roperties...	TTBXItem	Alt+Return	-	ActionFileProperties	TBItemFileProperties	False	-	File → Catalog Properties
+AMC	main.dfm:1043	ToolbarMain	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorFile	-	-	-
+AMC	main.dfm:1045	ToolbarMain	1	&Add...	TTBXItem	Alt+Ins	-	ActionMovieAdd	TBItemMovieAdd	-	-	Edit → Add Movie; web: Add movie
+AMC	main.dfm:1048	ToolbarMain	1	Change &number...	TTBXItem	F2	-	ActionMovieNumber	TBItemMovieNumber	False	-	Movie → Change Number, Change number on the web
+AMC	main.dfm:1052	ToolbarMain	1	&Delete	TTBXItem	Alt+Del	-	ActionMovieDelete	TBItemMovieDelete	-	-	Edit → Remove Movie; web: Remove movie
+AMC	main.dfm:1055	ToolbarMain	1	&Find...	TTBXItem	Ctrl+F	-	ActionMovieFind	TBItemMovieFind	-	-	Edit → Find; web: Search
+AMC	main.dfm:1058	ToolbarMain	1	&Random	TTBXItem	F8	-	ActionMovieRandom	TBItemRandom	-	-	Movie → Random Movie; web: Random movie
+AMC	main.dfm:1061	ToolbarMain	1	Display &picture	TTBXItem	Shift+F12	-	ActionMoviePictureShow	TBItemMoviePicture	-	-	Movie → Picture → Show Picture
+AMC	main.dfm:1064	ToolbarMain	1	P&icture	TTBXSubmenuItem	-	-	MnuMovPic	TBItemMoviePictureMenu	False	-	Movie → Picture; web: Picture page; web: Picture viewer and poster actions
+AMC	main.dfm:1070	ToolbarMain	1	Display &extras	TTBXItem	Ctrl+Shift+F12	-	ActionMovieExtrasShow	TBItemMovieExtras	-	-	Extras tab; web: Extras page
+AMC	main.dfm:1073	ToolbarMain	1	&URL	TTBXSubmenuItem	-	-	MnuMovUrl	TBItemMovieUrl	False	-	Movie → Open URL, Copy URL; web: Full details → Copy URL
+AMC	main.dfm:1079	ToolbarMain	1	&File Path	TTBXSubmenuItem	-	-	MnuMovFPh	TBItemMovieFilePath	False	-	Movie → Play Media, Show Media Folder, Copy File Path
+AMC	main.dfm:1085	ToolbarMain	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorMovie	-	-	-
+AMC	main.dfm:1087	ToolbarMain	1	&Copy	TTBXItem	Ctrl+Shift+C	-	ActionMovieCopy	TBItemMovieCopy	-	-	Edit → Copy Movies, Paste Selected Fields, Paste Movies
+AMC	main.dfm:1090	ToolbarMain	1	&Paste	TTBXItem	Ctrl+Shift+V	-	ActionMoviePaste	TBItemMoviePaste	-	-	Edit → Paste Selected Fields (Ctrl+Shift+V) → Extra fields and Review movies
+AMC	main.dfm:1093	ToolbarMain	1	&Undo changes	TTBXItem	Ctrl+Shift+Z	-	ActionMovieUndo	TBItemMovieUndo	False	-	Undo
+AMC	main.dfm:1097	ToolbarMain	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorMovieEdit	-	-	-
+AMC	main.dfm:1099	ToolbarMain	1	&Get information	TTBXSubmenuItem	-	-	MnuMovGet	TBItemGetInfo	-	-	Movie → Update from IMDb, AMC Script Manager; File → Import Media; web: Get information menu
+AMC	main.dfm:1104	ToolbarMain	1	From &files...	TTBXItem	F7	-	ActionMovieImportFiles	TBItemGetInfoFiles	False	-	File → Import Media
+AMC	main.dfm:1108	ToolbarMain	1	From internet using a &script...	TTBXItem	F6	-	ActionMovieImportScript	TBItemGetInfoScript	False	-	Movie → Get Information from Script; web: Scripts
+AMC	main.dfm:1112	ToolbarMain	1	&Search on internet	TTBXSubmenuItem	-	-	MnuMovSch	TBItemSearch	False	-	Desktop: Search on the Web; Web: Search on the web
+AMC	main.dfm:1118	ToolbarMain	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorGet	-	-	-
+AMC	main.dfm:1120	ToolbarMain	1	&Sort by	TTBXSubmenuItem	-	-	MnuTlsSort	TBItemSort	-	-	View → Sort Movies, column headings; web: Sort by
+AMC	main.dfm:1125	ToolbarMain	1	&Group by	TTBXSubmenuItem	-	-	MnuTlsGrp	TBItemGroup	-	-	Desktop: Group by; Web: Group by
+AMC	main.dfm:1130	ToolbarMain	1	Groups f&ormatting	TTBXSubmenuItem	-	-	MnuTlsGpf	TBItemGroupsFormat	False	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1136	ToolbarMain	1	Stretch &list	TTBXItem	F11	-	ActionStretchList	TBItemStretchList	-	-	View → Stretch List
+AMC	main.dfm:1139	ToolbarMain	1	D&isplay as grid	TTBXSubmenuItem	Shift+F4	-	MnuTlsGrf	TBItemGridFields	-	-	View → Movie Columns, Arrange Movie Columns, Grid Settings; web: View → Grid Settings
+AMC	main.dfm:1144	ToolbarMain	1	Display as &thumbnails	TTBXItem	F4	-	ActionDisplayThumbnails	TBItemDisplayThumbnails	-	-	Thumbnails
+AMC	main.dfm:1147	ToolbarMain	1	&Display HTML	TTBXSubmenuItem	F12	-	MnuTlsSelHTML	TBItemSelHTML	-	-	Layout → HTML
+AMC	main.dfm:1152	ToolbarMain	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorDisplay	-	-	-
+AMC	main.dfm:1154	ToolbarMain	1	Manage &fields...	TTBXItem	-	-	ActionManageFields	TBItemFieldsManager	-	-	File → Custom Field Definitions; web: Arrange fields
+AMC	main.dfm:1157	ToolbarMain	1	Manage p&ictures...	TTBXItem	-	-	ActionManagePictures	TBItemPicManager	False	-	Movie → Picture → Manage Pictures; web: Manage pictures
+AMC	main.dfm:1161	ToolbarMain	1	S&cripting...	TTBXItem	Shift+F6	-	ActionToolsScripting	TBItemScripting	False	-	Movie → AMC Script Manager; web: Scripts
+AMC	main.dfm:1165	ToolbarMain	1	&Renumber...	TTBXItem	-	-	ActionMovieRenumber	TBItemRenumber	False	-	Movie → Renumber; web: Renumber
+AMC	main.dfm:1169	ToolbarMain	1	&Loans...	TTBXItem	F9	-	ActionLoan	TBItemLoans	-	-	Movie > Loans
+AMC	main.dfm:1172	ToolbarMain	1	&Statistics...	TTBXItem	-	-	ActionMovieStats	TBItemStats	-	-	Tools → Statistics; web: Statistics
+AMC	main.dfm:1175	ToolbarMain	1	&HTML editor...	TTBXItem	Ctrl+F12	-	ActionHTMLEditor	TBItemHTMLEdit	False	-	File → HTML Template Editor
+AMC	main.dfm:1179	ToolbarMain	1	&Preferences...	TTBXItem	F10	-	ActionOptions	TBItemPreferences	-	-	File → Preferences
+AMC	main.dfm:1182	ToolbarMain	1	L&anguage...	TTBXItem	-	-	ActionLanguage	TBItemLanguage	False	-	Preferences → General → Language; web: Preferences
+AMC	main.dfm:1186	ToolbarMain	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorMisc	-	-	-
+AMC	main.dfm:1188	ToolbarMain	1	&Help index	TTBXItem	F1	-	ActionHelpIndex	TBItemHelp	-	-	Help → User Guide; web: Help
+AMC	main.dfm:1191	ToolbarMain	1	&About...	TTBXItem	-	-	ActionHelpAbout	TBItemAbout	False	-	Help → About AMC Python; web: About
+AMC	main.dfm:1195	ToolbarMain	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorHelp	False	-	-
+AMC	main.dfm:1198	ToolbarMain	1	E&xit	TTBXItem	Alt+F4	-	ActionExit	TBItemExit	False	-	File → Exit; web: Sign out
+AMC	main.dfm:1219	ToolbarMenu	1	&File	TTBXSubmenuItem	-	-	ActionMenuFile	MnuMnuFil	-	-	File menu; web: File menu
+AMC	main.dfm:1221	ToolbarMenu	2	&File > &New	TTBXItem	Ctrl+N	-	ActionFileNew	MnuFilNew	-	-	New Catalog
+AMC	main.dfm:1224	ToolbarMenu	2	&File > &Open...	TTBXItem	Ctrl+O	-	ActionFileOpen	MnuFilOpn	-	-	File → Open Catalog
+AMC	main.dfm:1227	ToolbarMenu	2	&File > &Save	TTBXItem	Ctrl+S	-	ActionFileSave	MnuFilSav	-	-	File → Save
+AMC	main.dfm:1230	ToolbarMenu	2	&File > Save &as...	TTBXItem	Ctrl+Shift+S	-	ActionFileSaveAs	MnuFilSaa	-	-	File → Save As; web: Export catalog
+AMC	main.dfm:1233	ToolbarMenu	2	&File > —	TTBXSeparatorItem	-	-	-	MnuFil__1	-	-	-
+AMC	main.dfm:1235	ToolbarMenu	2	&File > &Print...	TTBXItem	Ctrl+P	-	ActionFilePrint	MnuFilPrn	-	-	File → Print Preview → Preview; web: Print
+AMC	main.dfm:1238	ToolbarMenu	2	&File > &Import...	TTBXItem	Ctrl+I	-	ActionFileImport	MnuFilImp	-	-	File → Import Catalog
+AMC	main.dfm:1241	ToolbarMenu	2	&File > &Export...	TTBXItem	Ctrl+E	-	ActionFileExport	MnuFilExp	-	-	File → Export; web: Export catalog
+AMC	main.dfm:1244	ToolbarMenu	2	&File > P&roperties...	TTBXItem	Alt+Return	-	ActionFileProperties	MnuFilPrp	-	-	File → Catalog Properties
+AMC	main.dfm:1247	ToolbarMenu	2	&File > —	TTBXSeparatorItem	-	-	-	MnuFil__2	-	-	-
+AMC	main.dfm:1249	ToolbarMenu	2	&File > [TBMRUListItem1]	TTBXMRUListItem	-	-	-	TBMRUListItem1	-	-	Recent Catalogs
+AMC	main.dfm:1252	ToolbarMenu	2	&File > —	TTBXSeparatorItem	-	-	-	MnuFil__3	-	-	-
+AMC	main.dfm:1254	ToolbarMenu	2	&File > E&xit	TTBXItem	Alt+F4	-	ActionExit	MnuFilXit	-	-	File → Exit; web: Sign out
+AMC	main.dfm:1258	ToolbarMenu	1	&Movie	TTBXSubmenuItem	-	-	ActionMenuMovie	MnuMnuMov	-	-	Movie and Edit menus; web: Movie menu
+AMC	main.dfm:1260	ToolbarMenu	2	&Movie > &Add...	TTBXItem	Alt+Ins	-	ActionMovieAdd	MnuMovAdd	-	-	Edit → Add Movie; web: Add movie
+AMC	main.dfm:1263	ToolbarMenu	2	&Movie > &Delete	TTBXItem	Alt+Del	-	ActionMovieDelete	MnuMovDel	-	-	Edit → Remove Movie; web: Remove movie
+AMC	main.dfm:1266	ToolbarMenu	2	&Movie > &Find...	TTBXItem	Ctrl+F	-	ActionMovieFind	MnuMovFnd	-	-	Edit → Find; web: Search
+AMC	main.dfm:1269	ToolbarMenu	2	&Movie > &Random	TTBXItem	F8	-	ActionMovieRandom	MnuMovRan	-	-	Movie → Random Movie; web: Random movie
+AMC	main.dfm:1272	ToolbarMenu	2	&Movie > —	TTBXSeparatorItem	-	-	-	MnuMov__1	-	-	-
+AMC	main.dfm:1274	ToolbarMenu	2	&Movie > Change &number...	TTBXItem	F2	-	ActionMovieNumber	MnuMovNum	-	-	Movie → Change Number, Change number on the web
+AMC	main.dfm:1277	ToolbarMenu	2	&Movie > P&icture	TTBXSubmenuItem	-	-	ActionMenuPicture	MnuMovPic	-	-	Movie → Picture; web: Picture page; web: Picture viewer and poster actions
+AMC	main.dfm:1279	ToolbarMenu	3	&Movie > P&icture > Display &picture	TTBXItem	Shift+F12	-	ActionMoviePictureShow	MnuMpiDis	-	-	Movie → Picture → Show Picture
+AMC	main.dfm:1282	ToolbarMenu	3	&Movie > P&icture > Dock/&Undock	TTBXItem	Shift+F11	-	ActionPicUndock	MnuMpiDck	-	-	Movie → Picture → Undock Picture
+AMC	main.dfm:1285	ToolbarMenu	3	&Movie > P&icture > —	TTBXSeparatorItem	-	-	-	MnuMpi__1	-	-	-
+AMC	main.dfm:1287	ToolbarMenu	3	&Movie > P&icture > &Select...	TTBXItem	Shift+F7	-	ActionPicSelect	MnuMpiLoa	-	-	Movie → Set Pictures; web: Picture upload
+AMC	main.dfm:1290	ToolbarMenu	3	&Movie > P&icture > Save &as...	TTBXItem	-	-	ActionPicSaveAs	MnuMpiSav	-	-	Movie → Export Artwork
+AMC	main.dfm:1293	ToolbarMenu	3	&Movie > P&icture > &Copy	TTBXItem	-	-	ActionPicCopy	MnuMpiCpy	-	-	Movie → Picture → Copy Picture
+AMC	main.dfm:1296	ToolbarMenu	3	&Movie > P&icture > &Paste	TTBXItem	-	-	ActionPicPaste	MnuMpiPst	-	-	Movie → Picture → Paste Picture, Paste System Image
+AMC	main.dfm:1299	ToolbarMenu	3	&Movie > P&icture > &Delete	TTBXItem	-	-	ActionPicDelete	MnuMpiDel	-	-	Movie → Clear Pictures; web: Clear picture
+AMC	main.dfm:1303	ToolbarMenu	2	&Movie > Display &extras	TTBXItem	Ctrl+Shift+F12	-	ActionMovieExtrasShow	MnuMovExt	-	-	Extras tab; web: Extras page
+AMC	main.dfm:1306	ToolbarMenu	2	&Movie > &URL	TTBXSubmenuItem	-	-	ActionMovieUrl	MnuMovUrl	-	-	Movie → Open URL, Copy URL; web: Full details → Copy URL
+AMC	main.dfm:1308	ToolbarMenu	3	&Movie > &URL > Open URL	TTBXItem	Ctrl+U	-	ActionURLOpen	MnuUrlOpen	-	-	Movie → Open URL; web: Open movie URL
+AMC	main.dfm:1312	ToolbarMenu	3	&Movie > &URL > Open Folder	TTBXItem	Ctrl+Shift+U	-	ActionURLExplore	MnuUrlExp	-	-	Movie editor → Choose Linked File or Open Folder; web: Play Media
+AMC	main.dfm:1316	ToolbarMenu	3	&Movie > &URL > Copy URL	TTBXItem	-	-	ActionURLCopy	MnuUrlCopy	-	-	Copy URL and Copy File Path
+AMC	main.dfm:1319	ToolbarMenu	3	&Movie > &URL > Browse...	TTBXItem	-	-	ActionURLBrowse	MnuUrlBrw	-	-	Movie editor → Choose Linked File or Open Folder; web: Browse in the movie editor
+AMC	main.dfm:1323	ToolbarMenu	2	&Movie > &File Path	TTBXSubmenuItem	-	-	ActionMovieFilePath	MnuMovFPh	-	-	Movie → Play Media, Show Media Folder, Copy File Path
+AMC	main.dfm:1325	ToolbarMenu	3	&Movie > &File Path > Open URL	TTBXItem	Ctrl+M	-	ActionURLOpen	MnuFPhOpen	-	-	Movie → Play Media
+AMC	main.dfm:1329	ToolbarMenu	3	&Movie > &File Path > Open Folder	TTBXItem	Ctrl+Shift+M	-	ActionURLExplore	MnuFPhExp	-	-	Movie → Show Media Folder; web: Play Media
+AMC	main.dfm:1333	ToolbarMenu	3	&Movie > &File Path > Copy URL	TTBXItem	-	-	ActionURLCopy	MnuFPhCopy	-	-	Copy URL and Copy File Path
+AMC	main.dfm:1336	ToolbarMenu	3	&Movie > &File Path > Browse...	TTBXItem	-	-	ActionURLBrowse	MnuFPhBrw	-	-	Movie editor, Choose File beside File Path; web: Browse in the movie editor
+AMC	main.dfm:1340	ToolbarMenu	2	&Movie > &Get information	TTBXSubmenuItem	-	-	ActionMenuGet	MnuMovGet	-	-	Movie → Update from IMDb, AMC Script Manager; File → Import Media; web: Get information menu
+AMC	main.dfm:1342	ToolbarMenu	3	&Movie > &Get information > From &files...	TTBXItem	F7	-	ActionMovieImportFiles	MnuGetFil	-	-	File → Import Media
+AMC	main.dfm:1345	ToolbarMenu	3	&Movie > &Get information > From internet using a &script...	TTBXItem	F6	-	ActionMovieImportScript	MnuGetScr	-	-	Movie → Get Information from Script; web: Scripts
+AMC	main.dfm:1349	ToolbarMenu	2	&Movie > &Search on internet	TTBXSubmenuItem	-	-	ActionMovieSearch	MnuMovSch	-	-	Desktop: Search on the Web; Web: Search on the web
+AMC	main.dfm:1352	ToolbarMenu	2	&Movie > —	TTBXSeparatorItem	-	-	-	MnuMov__2	-	-	-
+AMC	main.dfm:1354	ToolbarMenu	2	&Movie > &Copy	TTBXItem	Ctrl+Shift+C	-	ActionMovieCopy	MnuMovCpy	-	-	Edit → Copy Movies, Paste Selected Fields, Paste Movies
+AMC	main.dfm:1357	ToolbarMenu	2	&Movie > &Paste	TTBXItem	Ctrl+Shift+V	-	ActionMoviePaste	MnuMovPst	-	-	Edit → Paste Selected Fields (Ctrl+Shift+V) → Extra fields and Review movies
+AMC	main.dfm:1360	ToolbarMenu	2	&Movie > &Undo changes	TTBXItem	Ctrl+Shift+Z	-	ActionMovieUndo	MnuMovUnd	-	-	Undo
+AMC	main.dfm:1364	ToolbarMenu	1	&Display	TTBXSubmenuItem	-	-	ActionMenuDisplay	MnuMnuDsp	-	-	View menu; web: View menu
+AMC	main.dfm:1366	ToolbarMenu	2	&Display > &Sort by	TTBXSubmenuItem	-	-	ActionMenuSort	MnuTlsSort	-	-	View → Sort Movies, column headings; web: Sort by
+AMC	main.dfm:1368	ToolbarMenu	3	&Display > &Sort by > Ascending	TTBXItem	-	-	ActionSortAscend	MnuTlsSortAscend	-	-	Column headings, View → Sort Movies; web: Sort by
+AMC	main.dfm:1373	ToolbarMenu	3	&Display > &Sort by > Descending	TTBXItem	-	-	ActionSortDescend	MnuTlsSortDescend	-	-	Column headings, View → Sort Movies; web: Descending
+AMC	main.dfm:1378	ToolbarMenu	3	&Display > &Sort by > —	TTBXSeparatorItem	-	-	-	MnuTlsSort__1	-	-	-
+AMC	main.dfm:1381	ToolbarMenu	3	&Display > &Sort by > Advanced...	TTBXItem	-	-	ActionSortAdvanced	MnuTlsSortAdvanced	-	-	View → Sort Movies; web: Then by
+AMC	main.dfm:1387	ToolbarMenu	2	&Display > &Group by	TTBXSubmenuItem	-	-	ActionMenuGroup	MnuTlsGrp	-	-	Desktop: Group by; Web: Group by
+AMC	main.dfm:1389	ToolbarMenu	3	&Display > &Group by > < &none >	TTBXItem	-	-	ActionGroupNone	MnuTlsGrpNon	-	-	Group by → no group; web: Group
+AMC	main.dfm:1394	ToolbarMenu	3	&Display > &Group by > —	TTBXSeparatorItem	-	-	-	MnuTlsGrp__1	-	-	-
+AMC	main.dfm:1398	ToolbarMenu	2	&Display > Groups f&ormatting	TTBXSubmenuItem	-	-	ActionMenuGroupsFormat	MnuTlsGpf	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1400	ToolbarMenu	3	&Display > Groups f&ormatting > < &none >	TTBXItem	-	-	ActionGroupsFormatNone	MnuGpfNone	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1405	ToolbarMenu	3	&Display > Groups f&ormatting > —	TTBXSeparatorItem	-	-	-	MnuGpf__1	-	-	-
+AMC	main.dfm:1408	ToolbarMenu	3	&Display > Groups f&ormatting > Extract first letter	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpf1L	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1415	ToolbarMenu	3	&Display > Groups f&ormatting > Extract two first letters	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpf2L	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1422	ToolbarMenu	3	&Display > Groups f&ormatting > Extract three first letters	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpf3L	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1429	ToolbarMenu	3	&Display > Groups f&ormatting > Extract four first letters	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpf4L	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1436	ToolbarMenu	3	&Display > Groups f&ormatting > Extract five first letters	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpf5L	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1443	ToolbarMenu	3	&Display > Groups f&ormatting > —	TTBXSeparatorItem	-	-	-	MnuGpf__2	-	-	-
+AMC	main.dfm:1446	ToolbarMenu	3	&Display > Groups f&ormatting > Extract the year of dates	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpfDateY	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1453	ToolbarMenu	3	&Display > Groups f&ormatting > Extract the year and month of dates	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpfDateYM	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1460	ToolbarMenu	3	&Display > Groups f&ormatting > —	TTBXSeparatorItem	-	-	-	MnuGpf__3	-	-	-
+AMC	main.dfm:1463	ToolbarMenu	3	&Display > Groups f&ormatting > Round numbers to thousandths	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpfRound0001	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1470	ToolbarMenu	3	&Display > Groups f&ormatting > Round numbers to hundredth	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpfRound001	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1477	ToolbarMenu	3	&Display > Groups f&ormatting > Round numbers to tenth	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpfRound01	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1484	ToolbarMenu	3	&Display > Groups f&ormatting > Round numbers to unit	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpfRound1	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1491	ToolbarMenu	3	&Display > Groups f&ormatting > Round numbers to ten	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpfRound10	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1498	ToolbarMenu	3	&Display > Groups f&ormatting > Round numbers to hundred	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpfRound100	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1505	ToolbarMenu	3	&Display > Groups f&ormatting > Round numbers to thousand	TTBXItem	-	-	ActionGroupsFormatExecute	MnuGpfRound1000	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1512	ToolbarMenu	3	&Display > Groups f&ormatting > &Kind of rounding	TTBXSubmenuItem	-	-	-	MnuGpfRoundType	-	-	-
+AMC	main.dfm:1514	ToolbarMenu	4	&Display > Groups f&ormatting > &Kind of rounding > Round &down	TTBXItem	-	-	MnuGrpsFormatRTClick	MnuGpfRoundDown	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1520	ToolbarMenu	4	&Display > Groups f&ormatting > &Kind of rounding > Round to &nearest	TTBXItem	-	-	MnuGrpsFormatRTClick	MnuGpfRoundNearest	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1528	ToolbarMenu	4	&Display > Groups f&ormatting > &Kind of rounding > Round &up	TTBXItem	-	-	MnuGrpsFormatRTClick	MnuGpfRoundUp	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:1537	ToolbarMenu	2	&Display > —	TTBXSeparatorItem	-	-	-	MnuTls__1	-	-	-
+AMC	main.dfm:1539	ToolbarMenu	2	&Display > Stretch &list	TTBXItem	F11	-	ActionStretchList	MnuTlsStr	-	-	View → Stretch List
+AMC	main.dfm:1542	ToolbarMenu	2	&Display > D&isplay as grid	TTBXItem	Shift+F4	-	ActionToolsGrid	MnuTlsGrd	-	-	View → Movie Columns, Arrange Movie Columns, Grid Settings; web: View → Grid Settings
+AMC	main.dfm:1545	ToolbarMenu	2	&Display > Grid &fields	TTBXSubmenuItem	-	-	ActionMenuGridFields	MnuTlsGrf	-	-	View → Movie Columns; web: Table columns
+AMC	main.dfm:1548	ToolbarMenu	2	&Display > Display as &thumbnails	TTBXItem	F4	-	ActionDisplayThumbnails	MnuTlsThu	-	-	Thumbnails
+AMC	main.dfm:1551	ToolbarMenu	2	&Display > —	TTBXSeparatorItem	-	-	-	MnuTls__3	-	-	-
+AMC	main.dfm:1553	ToolbarMenu	2	&Display > &Display HTML	TTBXItem	F12	-	ActionDisplayHTML	MnuTlsHTM	-	-	Layout → HTML
+AMC	main.dfm:1556	ToolbarMenu	2	&Display > S&elect HTML	TTBXSubmenuItem	-	-	ActionSelectHTML	MnuTlsSelHTML	-	-	Tools → Choose HTML Preview Template
+AMC	main.dfm:1559	ToolbarMenu	3	&Display > S&elect HTML > Browse...	TTBXItem	-	-	HTMLPopupClickBrowse	MnuTlsBrowseHTML	-	-	Choose HTML Preview Template
+AMC	main.dfm:1563	ToolbarMenu	3	&Display > S&elect HTML > —	TTBXSeparatorItem	-	-	-	MnuTls__4	-	-	-
+AMC	main.dfm:1567	ToolbarMenu	1	&Tools	TTBXSubmenuItem	-	-	ActionMenuTools	MnuMnuTls	-	-	Tools menu; web: Tools menu
+AMC	main.dfm:1569	ToolbarMenu	2	&Tools > Manage &fields...	TTBXItem	-	-	ActionManageFields	MnuTlsMan	-	-	File → Custom Field Definitions; web: Arrange fields
+AMC	main.dfm:1572	ToolbarMenu	2	&Tools > Manage p&ictures...	TTBXItem	-	-	ActionManagePictures	MnuTlsPic	-	-	Movie → Picture → Manage Pictures; web: Manage pictures
+AMC	main.dfm:1575	ToolbarMenu	2	&Tools > S&cripting...	TTBXItem	Shift+F6	-	ActionToolsScripting	MnuTlsScr	-	-	Movie → AMC Script Manager; web: Scripts
+AMC	main.dfm:1578	ToolbarMenu	2	&Tools > &Renumber...	TTBXItem	-	-	ActionMovieRenumber	MnuTlsRen	-	-	Movie → Renumber; web: Renumber
+AMC	main.dfm:1581	ToolbarMenu	2	&Tools > &Loans...	TTBXItem	F9	-	ActionLoan	MnuTlsLoa	-	-	Movie > Loans
+AMC	main.dfm:1584	ToolbarMenu	2	&Tools > &Statistics...	TTBXItem	-	-	ActionMovieStats	MnuTlsSta	-	-	Tools → Statistics; web: Statistics
+AMC	main.dfm:1587	ToolbarMenu	2	&Tools > &HTML editor...	TTBXItem	Ctrl+F12	-	ActionHTMLEditor	MnuTlsHed	-	-	File → HTML Template Editor
+AMC	main.dfm:1590	ToolbarMenu	2	&Tools > —	TTBXSeparatorItem	-	-	-	MnuTls__2	-	-	-
+AMC	main.dfm:1592	ToolbarMenu	2	&Tools > &Preferences...	TTBXItem	F10	-	ActionOptions	MnuTlsOpt	-	-	File → Preferences
+AMC	main.dfm:1595	ToolbarMenu	2	&Tools > L&anguage...	TTBXItem	-	-	ActionLanguage	MnuTlsLng	-	-	Preferences → General → Language; web: Preferences
+AMC	main.dfm:1599	ToolbarMenu	1	&Help	TTBXSubmenuItem	-	-	ActionMenuHelp	MnuMnuHlp	-	-	Help menu; web: Help menu
+AMC	main.dfm:1601	ToolbarMenu	2	&Help > &Help index	TTBXItem	F1	-	ActionHelpIndex	MnuHlpIdx	-	-	Help → User Guide; web: Help
+AMC	main.dfm:1604	ToolbarMenu	2	&Help > &About...	TTBXItem	-	-	ActionHelpAbout	MnuHlpAbt	-	-	Help → About AMC Python; web: About
+AMC	main.dfm:1607	ToolbarMenu	2	&Help > &Versions...	TTBXItem	-	-	ActionHelpVersion	MnuHlpVer	-	-	Help → Check for Updates; web: About
+AMC	main.dfm:2390	PopupMovieList	1	&Add...	TTBXItem	Alt+Ins	-	ActionMovieAdd	MnuMlpAdd	-	-	Edit → Add Movie; web: Add movie
+AMC	main.dfm:2393	PopupMovieList	1	&Delete	TTBXItem	Alt+Del	-	ActionMovieDelete	MnuMlpDel	-	-	Edit → Remove Movie; web: Remove movie
+AMC	main.dfm:2396	PopupMovieList	1	Change &number...	TTBXItem	F2	-	ActionMovieNumber	MnuMlpNum	-	-	Movie → Change Number, Change number on the web
+AMC	main.dfm:2399	PopupMovieList	1	&Get information	TTBXSubmenuItem	-	-	MnuMovGet	MnuMlpGet	-	-	Movie → Update from IMDb, AMC Script Manager; File → Import Media; web: Get information menu
+AMC	main.dfm:2403	PopupMovieList	1	&Search on internet	TTBXSubmenuItem	-	-	MnuMovSch	MnuMlpSch	-	-	Desktop: Search on the Web; Web: Search on the web
+AMC	main.dfm:2407	PopupMovieList	1	—	TTBXSeparatorItem	-	-	-	MnuMlp__1	-	-	-
+AMC	main.dfm:2409	PopupMovieList	1	&Copy	TTBXItem	Ctrl+Shift+C	-	ActionMovieCopy	MnuMlpCpy	-	-	Edit → Copy Movies, Paste Selected Fields, Paste Movies
+AMC	main.dfm:2412	PopupMovieList	1	&Paste	TTBXItem	Ctrl+Shift+V	-	ActionMoviePaste	MnuMlpPst	-	-	Edit → Paste Selected Fields (Ctrl+Shift+V) → Extra fields and Review movies
+AMC	main.dfm:2415	PopupMovieList	1	—	TTBXSeparatorItem	-	-	-	MnuMlp__2	-	-	-
+AMC	main.dfm:2417	PopupMovieList	1	Selected movies	TTBXSubmenuItem	-	-	-	MnuSelected	-	-	-
+AMC	main.dfm:2419	PopupMovieList	2	Selected movies > Check	TTBXItem	-	-	ActionMovieCheck	MnuMlpChk	-	-	Edit → Check Selection; web: Check selection
+AMC	main.dfm:2422	PopupMovieList	2	Selected movies > Uncheck	TTBXItem	-	-	ActionMovieUncheck	MnuMlpUch	-	-	Edit → Uncheck Selection; web: Uncheck selection
+AMC	main.dfm:2425	PopupMovieList	2	Selected movies > —	TTBXSeparatorItem	-	-	-	MnuMlp__6	-	-	-
+AMC	main.dfm:2428	PopupMovieList	1	Select	TTBXSubmenuItem	-	-	-	MnuSelect	-	-	-
+AMC	main.dfm:2430	PopupMovieList	2	Select > Whole group	TTBXItem	-	-	ActionMovieSelGroup	MnuMlpSlg	-	-	Edit → Select Whole Group; web: Edit → Select movies
+AMC	main.dfm:2433	PopupMovieList	2	Select > —	TTBXSeparatorItem	-	-	-	MnuMlp__4	-	-	-
+AMC	main.dfm:2435	PopupMovieList	2	Select > Checked	TTBXItem	-	-	ActionMovieSelCheck	MnuMlpSlc	-	-	Edit → Select Checked; web: Edit → Select movies
+AMC	main.dfm:2438	PopupMovieList	2	Select > Unchecked	TTBXItem	-	-	ActionMovieSelUncheck	MnuMlpSlu	-	-	Edit → Select Unchecked; web: Edit → Select movies
+AMC	main.dfm:2441	PopupMovieList	2	Select > —	TTBXSeparatorItem	-	-	-	MnuMlp__5	-	-	-
+AMC	main.dfm:2444	PopupMovieList	1	—	TTBXSeparatorItem	-	-	-	MnuMlp__3	-	-	-
+AMC	main.dfm:2446	PopupMovieList	1	&Sort by	TTBXSubmenuItem	-	-	MnuTlsSort	MnuMlpSort	-	-	View → Sort Movies, column headings; web: Sort by
+AMC	main.dfm:2450	PopupMovieList	1	&Group by	TTBXSubmenuItem	-	-	MnuTlsGrp	MnuMlpGrp	-	-	Desktop: Group by; Web: Group by
+AMC	main.dfm:2454	PopupMovieList	1	Groups f&ormatting	TTBXSubmenuItem	-	-	MnuTlsGpf	MnuMlpGpf	-	-	Desktop: Group options; Web: Group options
+AMC	main.dfm:2462	PopupToolbar	1	&Preferences...	TTBXItem	F10	-	ActionOptions	MnuTbpOpt	-	-	File → Preferences
+AMC	main.dfm:2465	PopupToolbar	1	—	TTBXSeparatorItem	-	-	-	MnuTbp__1	-	-	-
+AMC	main.dfm:2467	PopupToolbar	1	&Main Toolbar	TTBXItem	-	-	ActionDisplayMainToolbar	MnuTbpMtb	-	-	View → Show Movie Toolbar
+AMC	main.dfm:2470	PopupToolbar	1	P&icture Toolbar	TTBXItem	-	-	ActionDisplayPictureToolbar	MnuTbpPtb	-	-	View → Show Picture Toolbar
+AMC	main.dfm:2473	PopupToolbar	1	&Extras Toolbar	TTBXItem	-	-	ActionDisplayExtrasToolbar	MnuTbpExt	-	-	View → Show Extras Toolbar
+AMC	main.dfm:2476	PopupToolbar	1	&Status Bar	TTBXItem	-	-	ActionDisplayStatusBar	MnuTbpStb	-	-	View → Show Status Bar
+AMC	main.dfm:2629	PopupEURL	1	Open URL	TTBXItem	-	-	ActionURLOpen	MnuPopupUrpOpen	-	-	Movie → Open URL, Play Media; web: Open movie URL
+AMC	main.dfm:2632	PopupEURL	1	Open Folder	TTBXItem	-	-	ActionURLExplore	MnuPopupUrlExp	-	-	Movie → Open Linked Folder; web: Play Media
+AMC	main.dfm:2635	PopupEURL	1	Copy URL	TTBXItem	-	-	ActionURLCopy	MnuPopupUrlCopy	-	-	Copy URL and Copy File Path
+AMC	main.dfm:2638	PopupEURL	1	Browse...	TTBXItem	-	-	ActionURLBrowse	MnuPopupUrlBrw	-	-	Movie → Choose Linked File; web: Browse in the movie editor
+AMC	main.dfm:2645	PopupImage	1	&Select...	TTBXItem	Shift+F7	-	ActionPicSelect	TBXMnuPicSelect	-	-	Movie → Set Pictures; web: Picture upload
+AMC	main.dfm:2648	PopupImage	1	Save &as...	TTBXItem	-	-	ActionPicSaveAs	TBXMnuPicSaveAs	-	-	Movie → Export Artwork
+AMC	main.dfm:2651	PopupImage	1	&Copy	TTBXItem	-	-	ActionPicCopy	TBXMnuPicCopy	-	-	Movie → Picture → Copy Picture
+AMC	main.dfm:2654	PopupImage	1	&Paste	TTBXItem	-	-	ActionPicPaste	TBXMnuPicPaste	-	-	Movie → Picture → Paste Picture, Paste System Image
+AMC	main.dfm:2657	PopupImage	1	&Delete	TTBXItem	-	-	ActionPicDelete	TBXMnuPicDelete	-	-	Movie → Clear Pictures; web: Clear picture
+AMC	main.dfm:2664	PopupHTMLViewer	1	Copy	TTBXItem	-	-	MnuHtmlCopyClick	MnuHtmlCopy	-	-	HTML preview context menu → Copy
+AMC	main.dfm:2669	PopupHTMLViewer	1	—	TTBXSeparatorItem	-	-	-	MnuHtml__1	-	-	-
+AMC	main.dfm:2671	PopupHTMLViewer	1	Edit	TTBXItem	-	-	MnuHtmlEditClick	MnuHtmlEdit	-	-	View → Edit Preview Template
+AMC	printform.dfm:84	ToolbarPreview	1	&Refresh	TTBXItem	F5	-	ActionPreviewRefresh	TBItem2	-	-	File → Print Preview → Preview → Refresh
+AMC	printform.dfm:88	ToolbarPreview	1	Load template...	TTBXItem	Ctrl+O	-	ActionFileLoad	TBItem10	-	-	File → Print Preview → Load layout (Ctrl+O) or Available templates → Load layout
+AMC	printform.dfm:91	ToolbarPreview	1	&Designer...	TTBXItem	F4	-	ActionFileDesigner	TBItem30	-	-	File → Print Preview → Use AMCReport for F4 in this window → Report designer
+AMC	printform.dfm:95	ToolbarPreview	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem7	-	-	-
+AMC	printform.dfm:97	ToolbarPreview	1	&Print...	TTBXItem	Ctrl+P	-	ActionPrint	TBItem29	-	-	Browser print dialog
+AMC	printform.dfm:101	ToolbarPreview	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem1	-	-	-
+AMC	printform.dfm:103	ToolbarPreview	1	First page	TTBXItem	Ctrl+Home	-	ActionPreviewPageFirst	TBItem6	-	-	File → Print Preview → Preview → First
+AMC	printform.dfm:106	ToolbarPreview	1	Previous page	TTBXItem	PgUp	-	ActionPreviewPagePrevious	TBItem5	-	-	File → Print Preview → Preview → Previous
+AMC	printform.dfm:109	ToolbarPreview	1	Next page	TTBXItem	PgDn	-	ActionPreviewPageNext	TBItem4	-	-	File → Print Preview → Preview → Next
+AMC	printform.dfm:112	ToolbarPreview	1	Last page	TTBXItem	Ctrl+End	-	ActionPreviewPageLast	TBItem3	-	-	File → Print Preview → Preview → Last
+AMC	printform.dfm:115	ToolbarPreview	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem2	-	-	-
+AMC	printform.dfm:117	ToolbarPreview	1	Full page	TTBXItem	-	-	ActionPreviewPageFull	TBItem7	-	-	File → Print Preview → Preview → Full page
+AMC	printform.dfm:120	ToolbarPreview	1	Two pages	TTBXItem	-	-	ActionPreviewPageTwo	TBItem9	-	-	File → Print Preview → Preview → Two pages
+AMC	printform.dfm:123	ToolbarPreview	1	Page width	TTBXItem	-	-	ActionPreviewPageWidth	TBItem8	-	-	File → Print Preview → Preview → Page width
+AMC	printform.dfm:127	ToolbarPreview	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem3	-	-	-
+AMC	printform.dfm:129	ToolbarPreview	1	Zoom out	TTBXItem	Ctrl+PgDn	-	ActionPreviewZoomOut	TBItem14	-	-	File → Print Preview → Preview → −
+AMC	printform.dfm:132	ToolbarPreview	1	[EZoom]	TTBXEditItem	-	-	-	EZoom	-	-	File → Print Preview → Preview → Zoom percentage
+AMC	printform.dfm:137	ToolbarPreview	1	Zoom in	TTBXItem	Ctrl+PgUp	-	ActionPreviewZoomIn	TBItem16	-	-	File → Print Preview → Preview → +
+AMC	printform.dfm:384	popupReports	1	&Refresh	TTBXItem	F5	-	ActionPreviewRefresh	TBItem13	-	-	File → Print Preview → Preview → Refresh
+AMC	printform.dfm:387	popupReports	1	Load template...	TTBXItem	Ctrl+O	-	ActionFileLoad	TBItem12	-	-	File → Print Preview → Load layout (Ctrl+O) or Available templates → Load layout
+AMC	printform.dfm:394	popupPreview	1	&Refresh	TTBXItem	F5	-	ActionPreviewRefresh	TBItem24	-	-	File → Print Preview → Preview → Refresh
+AMC	printform.dfm:397	popupPreview	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem6	-	-	-
+AMC	printform.dfm:399	popupPreview	1	Full page	TTBXItem	-	-	ActionPreviewPageFull	TBItem25	-	-	File → Print Preview → Preview → Full page
+AMC	printform.dfm:402	popupPreview	1	Two pages	TTBXItem	-	-	ActionPreviewPageTwo	TBItem22	-	-	File → Print Preview → Preview → Two pages
+AMC	printform.dfm:405	popupPreview	1	Page width	TTBXItem	-	-	ActionPreviewPageWidth	TBItem21	-	-	File → Print Preview → Preview → Page width
+AMC	printform.dfm:408	popupPreview	1	Zoom in	TTBXItem	Ctrl+PgUp	-	ActionPreviewZoomIn	TBItem28	-	-	File → Print Preview → Preview → +
+AMC	printform.dfm:411	popupPreview	1	Zoom out	TTBXItem	Ctrl+PgDn	-	ActionPreviewZoomOut	TBItem23	-	-	File → Print Preview → Preview → −
+AMC	printform.dfm:414	popupPreview	1	—	TTBXSeparatorItem	-	-	-	TBSeparatorItem4	-	-	-
+AMC	printform.dfm:416	popupPreview	1	First page	TTBXItem	Ctrl+Home	-	ActionPreviewPageFirst	TBItem27	-	-	File → Print Preview → Preview → First
+AMC	printform.dfm:419	popupPreview	1	Last page	TTBXItem	Ctrl+End	-	ActionPreviewPageLast	TBItem26	-	-	File → Print Preview → Preview → Last
+AMC	stats.dfm:142	ToolbarGraphOptions	1	Save as...	TTBXItem	Ctrl+S	-	ActionSaveAs	tbbSaveAs	-	-	Statistics → Save As
+AMC	stats.dfm:145	ToolbarGraphOptions	1	Copy	TTBXSubmenuItem	-	-	ActionCopy	tbbCopy	-	-	-
+AMC	stats.dfm:148	ToolbarGraphOptions	2	Copy > As Metafile	TTBXItem	Ctrl+C	-	ActionCopyWMF	tbbCopyMetafile	-	-	Statistics → Copy WMF
+AMC	stats.dfm:151	ToolbarGraphOptions	2	Copy > As Bitmap	TTBXItem	Ctrl+Shift+C	-	ActionCopyBMP	tbbCopyBitmap	-	-	Statistics → Copy Chart
+AMC	stats.dfm:155	ToolbarGraphOptions	1	—	TTBXSeparatorItem	-	-	-	tbs1	-	-	-
+AMC	stats.dfm:157	ToolbarGraphOptions	1	&Options	TTBXSubmenuItem	-	-	ActionOptions	tbbOptions	-	-	-
+AMC	stats.dfm:161	ToolbarGraphOptions	2	&Options > Legend	TTBXItem	-	-	ActionOptionsLegend	tbbOptionsLegend	-	-	Statistics → Show legend
+AMC	stats.dfm:164	ToolbarGraphOptions	2	&Options > Labels	TTBXItem	-	-	ActionOptionsLabels	tbbOptionsLabel	-	-	Statistics → Show labels
+AMC	stats.dfm:167	ToolbarGraphOptions	2	&Options > Empty months	TTBXItem	-	-	ActionOptionsEmpty	tbbOptionsEmpty	-	-	Statistics > Show empty months
+AMC	stats.dfm:170	ToolbarGraphOptions	2	&Options > Group values	TTBXItem	-	-	ActionOptionsGroup	tbbOptionsGroup	-	-	Statistics > Group values
+Tk	-	Menu	1	File	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Get started...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > New Catalog...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Open Catalog...	command	Ctrl+O	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Recent Catalogs	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	3	File > Recent Catalogs > No recent catalogs	command	-	disabled	-	-	-	-	-
+Tk	-	Menu	2	File > Reload	command	F5	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Save	command	Ctrl+S	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Save As...	command	Ctrl+Shift+S	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Catalog Properties...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Default Values	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Custom Field Definitions...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Add Custom Field...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	File > Migrate an AMC collection...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Import wizard...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Import Catalog...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Import DVD Profiler, GCstar or NFO...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Import Database...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Import Jellyfin...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Import Media...	command	Ctrl+M	normal	-	-	-	-	-
+Tk	-	Menu	2	File > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	File > HTML Template Editor...	command	Ctrl+F12	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Print Preview...	command	Ctrl+P	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Recover from Snapshot...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Export...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Export HTML Template...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	File > Backups...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Backup...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Portable Collection...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > Restore...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	File > Preferences...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	File > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	File > Exit	command	-	normal	-	-	-	-	-
+Tk	-	Menu	1	Edit	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Add Movie	command	Ctrl+N	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Edit Movie	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Remove Movie	command	Delete	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	Edit > Undo	command	Ctrl+Z	disabled	-	-	-	-	-
+Tk	-	Menu	2	Edit > Redo	command	Ctrl+Y	disabled	-	-	-	-	-
+Tk	-	Menu	2	Edit > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	Edit > Toggle Checked	command	Space	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Check Selection	command	-	disabled	-	-	-	-	-
+Tk	-	Menu	2	Edit > Uncheck Selection	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Select All	command	Ctrl+A	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Select None	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Invert Selection	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Select Checked	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Select Unchecked	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Select Whole Group	command	-	disabled	-	-	-	-	-
+Tk	-	Menu	2	Edit > Check All Results	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Uncheck All Results	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	Edit > Copy Movies	command	Ctrl+C, Ctrl+Shift+C	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Cut Movies	command	Ctrl+X	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Paste Movies	command	Ctrl+V	disabled	-	-	-	-	-
+Tk	-	Menu	2	Edit > Paste Selected Fields...	command	Ctrl+Shift+V	disabled	-	-	-	-	-
+Tk	-	Menu	2	Edit > Duplicate Movies	command	Ctrl+D	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Edit Selected Movies...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Show results only	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Find Next	command	F3	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Find Previous	command	Shift+F3	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	Edit > Find	command	Ctrl+F	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Clear Search	command	Esc	normal	-	-	-	-	-
+Tk	-	Menu	2	Edit > Saved Filters and History	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	1	Movie	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Previous Movie	command	Ctrl+PageUp	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Next Movie	command	Ctrl+PageDown	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Go to Movie Number...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Random Movie	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Color Tag	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > No tag	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Red	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Orange	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Yellow	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Lime	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Green	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Cyan	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Sky blue	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Lavender	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Pink	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Purple	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Brown	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Color Tag > Gray	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	Movie > Loan Out...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Loan In	command	-	disabled	-	-	-	-	-
+Tk	-	Menu	2	Movie > Loans...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Loan History...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Extra Values...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	Movie > Set Pictures...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Assign Pictures...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Clear Pictures	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	Movie > Open URL	command	Ctrl+U	disabled	-	-	-	-	-
+Tk	-	Menu	2	Movie > Search on the Web	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Choose Linked File...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Open Linked Folder	command	-	disabled	-	-	-	-	-
+Tk	-	Menu	2	Movie > Copy URL	command	-	disabled	-	-	-	-	-
+Tk	-	Menu	2	Movie > Copy File Path	command	-	disabled	-	-	-	-	-
+Tk	-	Menu	2	Movie > Export Artwork...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Choose Player...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Export NFO...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Play Media...	command	-	disabled	-	-	-	-	-
+Tk	-	Menu	2	Movie > Show Media Folder	command	-	disabled	-	-	-	-	-
+Tk	-	Menu	2	Movie > Picture	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Picture > Show Picture	checkbutton	Shift+F12	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Picture > Undock Picture	checkbutton	Shift+F11	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Picture > View Picture...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Picture > Copy Picture	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Picture > Paste Picture	command	-	disabled	-	-	-	-	-
+Tk	-	Menu	3	Movie > Picture > Paste System Image	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Picture > Repair Missing Links...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Picture > Manage Pictures...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	Movie > Picture > Export Pictures...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	Movie > Update from IMDb...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Get Information from Script...	command	Ctrl+F6	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > AMC Script Manager...	command	Shift+F6	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	Movie > Change Number	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Movie > Renumber	command	-	normal	-	-	-	-	-
+Tk	-	Menu	1	Tools	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Statistics...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Collection Insights...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Rescan Media...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Smart Collections...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Script Sources...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Selective Rollback...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Sync from Catalog...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Three-Way Sync...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Clean Selection...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Duplicates...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Review Duplicates...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Catalog Health...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	Tools > Choose HTML Preview Template...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Tools > Use Built-in Movie Card	command	-	normal	-	-	-	-	-
+Tk	-	Menu	1	View	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Movie Columns	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Movie Columns > Movie number	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Movie Columns > Year	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Movie Columns > Director	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Movie Columns > Checked	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Movie Columns > Borrower	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Show Custom Fields	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Fit Columns to Contents	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Arrange Movie Columns...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Sort Movies...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Groups	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Groups > Group Options...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Groups > Open All Groups	command	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Groups > Close All Groups	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Grid Settings...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Edit Preview Template...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Classic AMC...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Customize Toolbars...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Toolbar Icon Theme	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Toolbar Icon Theme > Outline	radiobutton	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Toolbar Icon Theme > Color	radiobutton	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Toolbar Icon Theme > Text only	radiobutton	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Show File Toolbar	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Show Movie Toolbar	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Show Picture Toolbar	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Show Extras Toolbar	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Show Status Bar	checkbutton	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > —	separator	-	-	-	-	-	-	-
+Tk	-	Menu	2	View > Stretch List	checkbutton	Ctrl+F11	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Give Movie List More Space	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Give Preview More Space	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Customize Workspace...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Save Workspace...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Load Workspace...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Reset catalog layout	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Recently Edited...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	View > Quick Commands	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	3	View > Quick Commands > Customize...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	1	Help	cascade	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Help > Find a Command...	command	Ctrl+Shift+P	normal	-	-	-	-	-
+Tk	-	Menu	2	Help > Where is this feature?	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Help > User Guide	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Help > Check for Updates...	command	-	normal	-	-	-	-	-
+Tk	-	Menu	2	Help > About AMC Python...	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Add Movie	command	Ctrl+N	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Edit Movie	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Remove Movie	command	Delete	normal	-	-	-	-	-
+Tk	-	Movie popup	1	—	separator	-	-	-	-	-	-	-
+Tk	-	Movie popup	1	Toggle Checked	command	Space	normal	-	-	-	-	-
+Tk	-	Movie popup	1	—	separator	-	-	-	-	-	-	-
+Tk	-	Movie popup	1	Loan Out...	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Loan In	command	-	disabled	-	-	-	-	-
+Tk	-	Movie popup	1	—	separator	-	-	-	-	-	-	-
+Tk	-	Movie popup	1	Open URL	command	Ctrl+U	disabled	-	-	-	-	-
+Tk	-	Movie popup	1	Search on the Web	cascade	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Choose Linked File...	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Open Linked Folder	command	-	disabled	-	-	-	-	-
+Tk	-	Movie popup	1	Copy URL	command	-	disabled	-	-	-	-	-
+Tk	-	Movie popup	1	Copy File Path	command	-	disabled	-	-	-	-	-
+Tk	-	Movie popup	1	—	separator	-	-	-	-	-	-	-
+Tk	-	Movie popup	1	Paste Picture	command	-	disabled	-	-	-	-	-
+Tk	-	Movie popup	1	Paste System Image	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Get Information from Script...	command	Ctrl+F6	normal	-	-	-	-	-
+Tk	-	Movie popup	1	—	separator	-	-	-	-	-	-	-
+Tk	-	Movie popup	1	Select All	command	Ctrl+A	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Select None	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Invert Selection	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Select Checked	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Select Unchecked	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Select Whole Group	command	-	disabled	-	-	-	-	-
+Tk	-	Movie popup	1	Check All Results	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Uncheck All Results	command	-	normal	-	-	-	-	-
+Tk	-	Movie popup	1	—	separator	-	-	-	-	-	-	-
+Tk	-	Movie popup	1	Copy Movies	command	Ctrl+C, Ctrl+Shift+C	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Cut Movies	command	Ctrl+X	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Paste Movies	command	Ctrl+V	disabled	-	-	-	-	-
+Tk	-	Movie popup	1	Paste Selected Fields...	command	Ctrl+Shift+V	disabled	-	-	-	-	-
+Tk	-	Movie popup	1	Duplicate Movies	command	Ctrl+D	normal	-	-	-	-	-
+Tk	-	Movie popup	1	Edit Selected Movies...	command	-	normal	-	-	-	-	-
+Tk	-	File toolbar	1	Open	button	-	normal	-	-	-	-	-
+Tk	-	File toolbar	1	Save As	button	-	normal	-	-	-	-	-
+Tk	-	File toolbar	1	Import	button	-	normal	-	-	-	-	-
+Tk	-	File toolbar	1	Import Media	button	-	normal	-	-	-	-	-
+Tk	-	File toolbar	1	Export	button	-	normal	-	-	-	-	-
+Tk	-	File toolbar	1	Backup	button	-	normal	-	-	-	-	-
+Tk	-	File toolbar	1	Restore	button	-	normal	-	-	-	-	-
+Tk	-	File toolbar	1	Preferences	button	-	normal	-	-	-	-	-
+Tk	-	Movie toolbar	1	Add	button	-	normal	-	-	-	-	-
+Tk	-	Movie toolbar	1	Edit	button	-	normal	-	-	-	-	-
+Tk	-	Movie toolbar	1	Remove	button	-	normal	-	-	-	-	-
+Tk	-	Movie toolbar	1	Toggle Checked	button	-	normal	-	-	-	-	-
+Tk	-	Movie toolbar	1	Undo	button	-	disabled	-	-	-	-	-
+Tk	-	Movie toolbar	1	Redo	button	-	disabled	-	-	-	-	-
+Web	-	Header	1	Statistics	A	-	-	-	-	-	-	-
+Web	-	Header	1	Print reports	A	-	-	-	-	-	-	-
+Web	-	Header	1	Loans	A	-	-	-	-	-	-	-
+Web	-	Header	1	Loan history	A	-	-	-	-	-	-	-
+Web	-	Header	1	Preferences	A	-	-	-	-	-	-	-
+Web	-	Header	1	Bugs	A	-	-	-	-	-	-	-
+Web	-	Header	1	Help	A	-	-	-	-	-	-	-
+Web	-	Header	1	Add movie	A	-	-	-	-	-	-	-
+Web	-	Header	1	Manage catalog	A	-	-	-	-	-	-	-
+Web	-	Header	1	Account	SUMMARY	-	-	-	-	-	-	-
+Web	-	Header	2	Account > Sign out	BUTTON	-	-	-	-	-	-	-
+Web	-	Header	2	Account > Sign out all browsers	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	Toggle sidebar	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	File	SUMMARY	-	-	-	-	-	-	-
+Web	-	Commands	2	File > Catalog files	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	File > Print reports	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	File > Import or merge catalog	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	File > Export catalog	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	File > Backups	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	File > Export HTML site	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	File > Pack portable ZIP	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	Edit	SUMMARY	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Add movie	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Custom Field Definitions	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Default values	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Suggestion lists	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > File name replacements	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Find	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > More filters	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Table columns	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Batch actions	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Saved Filters and History	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Select page	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Invert page	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Select none	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Select Checked	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Select Unchecked	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Find Next	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Find Previous	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Clear Search	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Copy Movies	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Cut Movies	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Duplicate Movies	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Paste Movies	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Paste Selected Fields	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Dock editor	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Edit > Edit cell	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	Movie	SUMMARY	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Loans	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Loan history	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Sort Extras	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Open movie	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Movie URL and files	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Previous Movie	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Next Movie	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Movie number	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Manage Extras	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Add extra	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Extra Values	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Toggle selection	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Edit	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Movie > Actions	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	Get information	SUMMARY	-	-	-	-	-	-	-
+Web	-	Commands	2	Get information > Rescan Media	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Get information > Import media folder	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Get information > Import NFO folder	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	Picture	SUMMARY	-	-	-	-	-	-	-
+Web	-	Commands	2	Picture > Manage pictures	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Picture > Assign pictures	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Picture > Clear pictures	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Picture > View Picture	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Picture > Copy picture	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Picture > Download picture	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Picture > Paste picture	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	Tools	SUMMARY	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Manage catalog	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Smart Collections	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Collection Insights	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Preview HTML template	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Clean Selection	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Sync from Catalog	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Selective Rollback	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Catalog health check	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Script Sources	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Review duplicates	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Renumber movies	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Prepare catalog for sync	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Catalog sync	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Catalog properties	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Search site links	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Tools > Reader accounts	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	View	SUMMARY	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Customize Workspace	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Grid Settings	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Toolbar Icon Theme	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Show Custom Fields	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Save Workspace	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Load Workspace	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Reset catalog layout	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Fit Columns to Contents	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Statistics	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Preferences	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Sort by Several Fields…	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Table	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Details	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Posters	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > HTML	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Poster	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Random movie	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Customize Toolbars	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Quick Commands	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	View > Customize commands	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	Help	SUMMARY	-	-	-	-	-	-	-
+Web	-	Commands	2	Help > Bugs	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Help > Help	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Help > Keyboard shortcuts	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	2	Help > About	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	Workspace	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	Quick Commands	BUTTON	-	-	-	-	-	-	-
+Web	-	Commands	1	CommandsCtrl Shift P	BUTTON	-	-	-	-	-	-	-

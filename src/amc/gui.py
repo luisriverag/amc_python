@@ -396,8 +396,9 @@ class CatalogWindow(ttk.Frame):
         self._build_details(master)
         if self.classic:
             self.classic_bar = gui_classic.ClassicBar(self)
-            self.find_bar.pack(fill="x", pady=(4, 0))
-            self.find_options.pack(fill="x", pady=(2, 0))
+            # Reserve the bottom commands before giving the list its requested height.
+            self.find_options.pack(side="bottom", before=self.catalog_panes, fill="x", pady=(2, 0))
+            self.find_bar.pack(side="bottom", before=self.catalog_panes, fill="x", pady=(4, 0))
         self._apply_toolbar_visibility()
         self._bind_shortcuts()
         self._build_menu_bar(master)
@@ -607,7 +608,10 @@ class CatalogWindow(ttk.Frame):
                 more.configure(text=local(self, "More filters"))
                 more.focus_set()
             else:
-                extra_filters.pack(after=search_options, fill="x", pady=(0, 8))
+                if self.classic:
+                    extra_filters.pack(side="bottom", before=search_options, fill="x")
+                else:
+                    extra_filters.pack(after=search_options, fill="x", pady=(0, 8))
                 more.configure(text=local(self, "Fewer filters"))
                 field_combo.focus_set()
             arrange_filters()

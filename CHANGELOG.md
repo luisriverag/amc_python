@@ -7,6 +7,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Keep Find and the status bar visible in small desktop windows.
+- Start web page titles with AMC Python followed by the page name.
+- Document the [Classic visual audit](docs/amc-visual-audit.md) and menu inventory.
 - Add reversible Classic AMC presets on desktop and web. Keep a compact
   list beside movie details. On desktop, fit the cover under the list,
   dock Extras when space permits and move Find below the record.

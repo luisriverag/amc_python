@@ -78,8 +78,14 @@ def test_classic_overflow(real_root, tmp_path):
         tmp_path / "prefs.json",
     )
     w = _open_window(real_root, tmp_path)
-    real_root.geometry("760x540")
+    real_root.geometry("760x480")
     real_root.update()
+    for control in (w.find_bar, w.find_options, w.status_row, w.table):
+        assert control.winfo_ismapped()
+        assert (
+            control.winfo_rooty() + control.winfo_height()
+            <= real_root.winfo_rooty() + real_root.winfo_height()
+        )
     bar = w.classic_bar
     assert bar.more.winfo_ismapped() and bar.hidden
     bar.populate()

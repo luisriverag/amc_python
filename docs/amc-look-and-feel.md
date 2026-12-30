@@ -1,5 +1,7 @@
 # Getting closer to Ant Movie Catalog 4.2
 
+See the [detailed visual audit](amc-visual-audit.md) and [menu inventory](amc-menu-inventory.tsv).
+
 ## Try Classic AMC
 
 **Desktop.** Open **View → Classic AMC…** for a schematic preview, or

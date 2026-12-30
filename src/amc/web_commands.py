@@ -762,7 +762,9 @@ function setupCommands(bar) {
     });
     main.addEventListener("contextmenu", event => {
       const row = event.target.closest("tr,article.card");
-      if (!row?.querySelector(titleSelector) || event.target.closest("a,button,input,summary")
+      // The Actions summary is part of the row's command surface. Keep native
+      // context menus on links, selected text and editable controls.
+      if (!row?.querySelector(titleSelector) || event.target.closest("a,button,input,textarea,select,[contenteditable]")
           || window.getSelection()?.toString()) return;
       event.preventDefault();
       selectRow(row);

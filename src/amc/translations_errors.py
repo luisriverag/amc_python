@@ -2169,6 +2169,30 @@ ERROR_TEXTS = {
         "El archivo de entrada del guion es demasiado grande.",
         "Le fichier d’entrée du script est trop grand.",
     ),
+    "Cannot create script folder.": (
+        "No se puede crear la carpeta del guion.",
+        "Impossible de créer le dossier du script.",
+    ),
+    "Script file aliases must be distinct.": (
+        "Los alias de los archivos del guion deben ser distintos.",
+        "Les alias des fichiers du script doivent être distincts.",
+    ),
+    "Script file allowance exceeds size or file count limits.": (
+        "Los archivos autorizados para el guion superan el límite de tamaño o de cantidad.",
+        "Les fichiers autorisés pour le script dépassent la limite de taille ou de nombre.",
+    ),
+    "Script folder conflicts with a file.": (
+        "La carpeta del guion tiene el mismo nombre que un archivo.",
+        "Le dossier du script porte le même nom qu’un fichier.",
+    ),
+    "Script folder limit reached.": (
+        "Se ha alcanzado el límite de carpetas del guion.",
+        "Le nombre maximal de dossiers du script est atteint.",
+    ),
+    "Script output folder does not exist.": (
+        "La carpeta de salida del guion no existe.",
+        "Le dossier de sortie du script n’existe pas.",
+    ),
     "Script output was not approved for this run.": (
         "El archivo de salida no se autorizó para esta ejecución.",
         "Le fichier de sortie n’a pas été autorisé pour cette exécution.",

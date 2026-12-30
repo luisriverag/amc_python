@@ -27,10 +27,17 @@ the window. For a fixed zoom, enter a percentage from 25 to 400 and press
 Enter. The plus and minus buttons adjust the zoom by ten percentage points.
 
 To print part of the report, enter **From page** and **To page** in the viewer.
-**Current page** selects the first visible sheet. Choose **Print…** or press
+For nonconsecutive sheets, enable **Page list** and enter a list such as
+`1, 3-5, 8`. As in FreeReport, each sheet appears once in report order.
+An invalid entry stops the whole job. **Current page** selects the first
+visible sheet. **All pages** restores the full range. Both buttons return
+to the From and To controls. These settings apply to **Print…** and
+**Save and Preview**. RTF export still includes the whole report.
+
+Choose **Print…** or press
 Ctrl+P in the viewer to open your browser’s print dialog. Confirm the printer,
 preview and paper size there. Keep the viewer open until printing finishes.
-Closing the viewer removes the temporary HTML copy. The browser may keep a
+Each print job has its own temporary HTML file. Closing the viewer removes these files. The browser may keep a
 history entry or a cached copy. Use **Save and Preview** to keep an HTML
 file or if your browser blocks automatic printing.
 

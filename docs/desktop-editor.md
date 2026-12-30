@@ -58,6 +58,10 @@ Text only hides all icons.
   or hidden details pane the full editor opens directly.
   Clear **Stretch the list in thumbnail view** to see details
   alongside thumbnails.
+- To rename copied covers after editing movie numbers or titles, see
+  [Manage Pictures](desktop-media.md). **Preview** checks the actual
+  destination names before you save the batch. **Undo** restores the
+  previous links and the original files remain available.
 - Turn on **Refresh the row while editing** to preview title, year,
   director, borrower and check mark changes in the list. Cancel restores
   the saved row. Filtering and sorting wait until Save.

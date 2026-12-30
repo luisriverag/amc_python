@@ -1822,3 +1822,41 @@ def test_current_dir_rollback():
             assert files.change_folder("Input")
             files.write("example.txt", b"not allowed")
     assert files.exists("Input/example.txt") and not files.exists("example.txt")
+
+
+def test_virtual_folder_operations(tmp_path):
+    preview = run_script(
+        tmp_path,
+        r"""begin
+          if DeleteFolder('source', False) then Error;
+          if not CopyFolder('SOURCE', 'target') then Error;
+          if not FileExists('target\source\sub\example.txt') then Error;
+          if CopyFolder('source', 'source\sub') then Error;
+          if DeleteFolder('target\source', True) then Error;
+          if not DeleteFolder('target\source', False) then Error;
+          if DirectoryExists('target\source') then Error;
+          if not CopyFolder('source', 'target') then Error;
+          if not CreateFolder('empty') or not DeleteFolder('empty', True) then Error;
+          if DeleteFolder(dirScripts, False) or DeleteFolder('.', False) then Error;
+          SetField(fieldComments, 'OK');
+        end.""",
+        file_inputs={"Source/Sub/example.txt": b"approved"},
+        file_outputs=("Target/Source/Sub/example.txt",),
+    )
+    assert preview.movie.comments == "OK"
+    assert preview.exports == (("Target/Source/Sub/example.txt", b"approved"),)
+
+
+def test_virtual_folder_copy_rolls_back_partial_exports():
+    from amc.script_files import ScriptFiles
+
+    files = ScriptFiles({"Input/a": b"a", "Input/b": b"b"}, ("Output/Input/a",))
+    with pytest.raises(ValueError, match="not approved"):
+        files.copy_folder("Input", "Output")
+    assert not files.exports() and not files.size
+    assert files.change_folder("Output/Input")
+    assert not files.delete_folder("..", False)
+    assert files.change_folder("../..")
+    assert files.delete_folder("Output", False)
+    with pytest.raises(ValueError, match="folder does not exist"):
+        files.write("Output/Input/a", b"no")

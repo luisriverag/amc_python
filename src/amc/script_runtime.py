@@ -1597,7 +1597,11 @@ class _Host:
                     return path[: len(path) - len(ntpath.basename(path))]
                 if name == "extractfileext":
                     return ntpath.splitext(path)[1]
+            if name == "deletefolder" and len(values) == 2:
+                return self.files.delete_folder(path, bool(values[1]))
             if len(values) == 2 and isinstance(values[1], str):
+                if name == "copyfolder":
+                    return self.files.copy_folder(path, values[1])
                 if name == "changefileext":
                     return ntpath.splitext(path)[0] + values[1]
                 if name == "listdirectory":

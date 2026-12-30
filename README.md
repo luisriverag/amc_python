@@ -105,7 +105,8 @@ upstream stubs, **0 of 941 distinct controls are missing on the desktop and 0 on
 according to the [checklist definitions](docs/ROADMAP.md#original-amc-42-interface-parity).
 The desktop column has **1,353 Available**, **12 Different**, **0 Partial**
 and **395 N/A** entries. The [latest desktop review](docs/ROADMAP.md#original-amc-42-interface-parity)
-checked the previous 19 differences and found seven more equivalent controls.
+improved all 12 remaining entries. The [look and feel review](docs/amc-look-and-feel.md)
+compares the original workspace with the desktop and browser defaults.
 The remaining 12 include repeated menu, toolbar and shortcut routes.
 Use [Run and Apply](docs/desktop-debugger.md) for a confirmed script batch,
 [choose Extra fields during paste](docs/desktop-workspace.md) or

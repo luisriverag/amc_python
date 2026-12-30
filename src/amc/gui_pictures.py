@@ -884,6 +884,7 @@ class PictureManager:
         self.running = False
         self.stopped = False
         self.dialog = tk.Toplevel(window)
+        self.reviewed: tuple[list[int], PictureJob, PictureResult] | None = None
         self.dialog.title(local(window, "Manage Pictures"))
         self.dialog.transient(window.winfo_toplevel())
         self.dialog.columnconfigure(1, weight=1)
@@ -1005,21 +1006,15 @@ class PictureManager:
         self.clear()
 
     def clear(self, _event: tk.Event | None = None) -> None:
+        self.reviewed = None
         self.status.configure(text="")
         self.review_button.state(
             ["!disabled" if self.actions[self.action.get()] == "rename" else "disabled"]
         )
 
     def review_names(self) -> None:
-        # Recompute after naming preferences or filters were changed.
-        service = self.window.service
-        try:
-            result = preview_picture_names(service.catalog, service.path, *self.job())
-        except _SERVICE_ERRORS as error:
-            self.failed(error)
-            return
-        self.show(result)
-        if not result.renamed:
+        result = self.preview()
+        if not result or not result.renamed:
             return
         dialog = tk.Toplevel(self.dialog)
         dialog.transient(self.dialog)
@@ -1079,14 +1074,26 @@ class PictureManager:
             summary += f"\n{before} → {after}"
         self.status.configure(text=summary)
 
-    def preview(self) -> PictureResult | None:
+    def plan(self, *, reuse: bool = False) -> tuple[list[int], PictureJob, PictureResult] | None:
+        service = self.window.service
         try:
-            result = self.window.service.preview_pictures(*self.job())
+            numbers, job = self.job()
+            if job.action == "rename":
+                if reuse and self.reviewed and self.reviewed[:2] == (numbers, job):
+                    return self.reviewed
+                result = preview_picture_names(service.catalog, service.path, numbers, job)
+                self.reviewed = numbers, job, result
+            else:
+                result = service.preview_pictures(numbers, job)
         except _SERVICE_ERRORS as error:
             self.failed(error)
             return None
         self.show(result)
-        return result
+        return numbers, job, result
+
+    def preview(self) -> PictureResult | None:
+        plan = self.plan()
+        return plan[2] if plan else None
 
     def failed(self, error: BaseException) -> None:
         messagebox.showerror(
@@ -1102,12 +1109,21 @@ class PictureManager:
         return not self.stopped
 
     def apply(self) -> None:
-        result = self.preview()
-        if result is None or not result.changed:
+        plan = self.plan(reuse=True)
+        if not plan:
             return
+        numbers, job, result = plan
+        self.reviewed = None
+        if not result.changed:
+            return
+        summary = local_error(self.window, result.summary())
+        if job.action == "rename":
+            job = replace(job, expected_renames=tuple(result.renamed))
+            for before, after in result.renamed[:3]:
+                summary += f"\n{before} → {after}"
         if not messagebox.askyesno(
             local(self.window, "Manage Pictures"),
-            f"{self.action.get()}?\n\n{local_error(self.window, result.summary())}",
+            f"{self.action.get()}?\n\n{summary}",
             parent=self.dialog,
         ):
             return
@@ -1116,7 +1132,7 @@ class PictureManager:
         for button in (self.preview_button, self.apply_button):
             button.state(["disabled"])
         try:
-            result = self.window.service.convert_pictures(*self.job(), self.progress)
+            result = self.window.service.convert_pictures(numbers, job, self.progress)
         except PictureWorkCancelled:
             self.status.configure(text=local(self.window, "Stopped. Nothing was changed."))
             return

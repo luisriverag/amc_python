@@ -111,6 +111,8 @@ class ScriptFiles:
         key = _key(name, self.current_dir)
         if key not in self.outputs:
             raise ValueError("Script output was not approved for this run.")
+        if ntpath.dirname(key) not in self.folders:
+            raise ValueError("Script output folder does not exist.")
         size = self.size + len(payload) - len(self.staged.get(key, b""))
         if len(payload) > MAX_FILE_BYTES or size > _MAX_TOTAL_BYTES:
             raise ValueError("Script output exceeds the file size limit.")
@@ -140,6 +142,52 @@ class ScriptFiles:
         if len(self.folders) >= _MAX_FOLDERS:
             raise ValueError("Script folder limit reached.")
         self._add_folder(folder)
+        return True
+
+    def delete_folder(self, name: str, only_if_empty: bool) -> bool:
+        """Remove virtual folders and staged exports, never an approved input."""
+        if not self.folder_exists(name) or (only_if_empty and not self.folder_is_empty(name)):
+            return False
+        root = _key(name, self.current_dir)
+        prefix = root + "\\"
+        protected = {_key(path) for path in (*DIRECTORIES.values(), self.current_dir)}
+        if ntpath.dirname(root) == root or any(
+            key == root or key.startswith(prefix) for key in (*protected, *self.inputs)
+        ):
+            return False
+        for key in list(self.staged):
+            if key.startswith(prefix):
+                self.discard_staged(key)
+        for key in list(self.folders):
+            if key == root or key.startswith(prefix):
+                del self.folders[key]
+        return True
+
+    def copy_folder(self, source: str, target: str) -> bool:
+        """Copy the virtual tree as one operation, subject to all output allowances."""
+        if not self.folder_exists(source) or not target or self.exists(target):
+            return False
+        root = _key(source, self.current_dir)
+        if ntpath.dirname(root) == root:
+            return False
+        dest = expand(target, self.current_dir)
+        if self.folder_exists(target):
+            dest = ntpath.join(dest, ntpath.basename(self.folders[root]))
+        key = _key(dest)
+        prefix = root + "\\"
+        if key == root or key.startswith(prefix) or ntpath.dirname(key) not in self.folders:
+            return False
+        with self.preview_movie():
+            for path, spelling in sorted(self.folders.items()):
+                if path == root or path.startswith(prefix):
+                    folder = dest + spelling[len(self.folders[root]) :]
+                    if self.exists(folder):
+                        raise ValueError("Script folder conflicts with a file.")
+                    if not self.folder_exists(folder) and not self.create_folder(folder):
+                        raise ValueError("Cannot create script folder.")
+            for path, data in {**self.inputs, **self.staged}.items():
+                if path.startswith(prefix):
+                    self.write(dest + path[len(root) :], data)
         return True
 
     def _children(self, name: str) -> list[tuple[str, int, bool]]:

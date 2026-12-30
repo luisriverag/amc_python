@@ -345,15 +345,20 @@ def test_confirm_compact_lookup_once(real_root, tmp_path, monkeypatch):
         manager = ScriptManager(window, lookup=True)
         real_root.update()
         assert manager.quick_button.winfo_ismapped()
+        assert manager.quick_button.cget("text") == "Confirm preview…"
         assert manager.choices
+        preview = manager.choices
         confirm.assert_not_called()
         _press_key(real_root, manager.script_choice, "<Shift-F9>")
         assert confirm.call_count == 1 and confirm.call_args.kwargs["default"] == "no"
         assert "2 movies" in confirm.call_args.args[1]
-        assert manager.choices.frame.winfo_ismapped()
+        assert manager.choices is preview and preview.frame.winfo_ismapped()
         assert all(m.comments != "One edit" for m in window.service.catalog)
         confirm.return_value = True
-        manager.quick_button.invoke()
+        with patch.object(manager, "preview_script") as replay:
+            manager.quick_button.invoke()
+            replay.assert_not_called()
+        assert manager.quick_button.cget("text") == "Run and Apply…"
         assert all(m.comments == "One edit" for m in window.service.catalog)
         window.service.undo()
         assert all(m.comments != "One edit" for m in window.service.catalog)
@@ -414,3 +419,51 @@ def test_compact_run_is_reachable_on_scaled_display(real_root, tmp_path, monkeyp
     assert button.winfo_ismapped()
     assert button.winfo_width() >= button.winfo_reqwidth() - 2
     assert button.winfo_rooty() + button.winfo_height() <= manager.dialog.winfo_rooty() + 680
+
+
+def test_script_scope_preserves_catalog_selection(real_root, tmp_path, monkeypatch):
+    script = b"var n: Integer; begin n := n+1; SetField(fieldNumber, IntToStr(n+10)); end."
+    window, dialog = _script_manager(
+        real_root,
+        tmp_path,
+        monkeypatch,
+        {"numbers.ifs": script},
+        [Movie(title="Moon"), Movie(title="Third")],
+    )
+    dialog.destroy()
+    window.table.selection_set("1", "3")
+    window.table.focus("3")
+    window._set_options(script_scope="all", script_close=False)
+    manager = ScriptManager(window)
+    title = manager.dialog.title()
+    captions = []
+    preview = manager.preview_movie
+
+    def track(*args):
+        captions.append(manager.dialog.title())
+        return preview(*args)
+
+    monkeypatch.setattr(manager, "preview_movie", track)
+    manager.run_saved()
+    assert captions == [f"{title} ({n}/3)" for n in range(1, 4)]
+    assert manager.dialog.title() == title
+    with patch("tkinter.messagebox.showinfo"):
+        manager.apply()
+    assert window.table.selection() == ("11", "13")
+    assert window.table.focus() == "13"
+    assert manager.scope() == "all"
+
+
+def test_compact_preview_preserves_manual_checks(real_root, tmp_path, monkeypatch):
+    script = b"begin SetField(fieldComments, 'One'); SetField(fieldDirector, 'Two'); end."
+    window, dialog = _script_manager(real_root, tmp_path, monkeypatch, {"sample.ifs": script})
+    dialog.destroy()
+    window._set_options(script_show_results=False)
+    manager = ScriptManager(window)
+    manager.run_saved()
+    manager.choices.checked[1].remove(0)
+    with patch("tkinter.messagebox.askyesno", return_value=True) as confirm:
+        manager.quick_run()
+        confirm.assert_not_called()
+    assert manager.choices.checked[1] == {1}
+    assert "Review this batch" in manager.results.get("1.0", "end")

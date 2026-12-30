@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from tkinter import filedialog, messagebox, ttk
 
 from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
@@ -554,6 +554,26 @@ def preview_pages(document: str, capacity: int) -> list[str]:
     ]
 
 
+def selected_sheets(pages: list[str], expression: str) -> list[str]:
+    """FreeReport page lists select each sheet once, in report order."""
+    ranges = []
+    for item in expression.split(","):
+        match = re.fullmatch(r"\s*([0-9]+)\s*(?:-\s*([0-9]+)\s*)?", item)
+        if not match:
+            raise ValueError
+        start = int(match[1])
+        end = int(match[2] or match[1])
+        if not 1 <= start <= end <= len(pages):
+            raise ValueError
+        ranges.append((start, end))
+    result = []
+    previous = 0
+    for start, end in sorted(ranges):
+        result.extend(pages[max(previous, start - 1) : end])
+        previous = max(previous, end)
+    return result
+
+
 def printable_pages(pages: list[str]) -> str:
     """Combine the selected preview sheets, preserving their original numbering."""
     head, body = pages[0].split("<body ", 1)
@@ -657,9 +677,11 @@ def page_viewer(
             document, width, height, capacity = render()
             pages = preview_pages(document, capacity)
             if print_range:
-                for spin, value in ((first, 1), (last, len(pages))):
+                for spin in (first, last):
                     spin.configure(to=len(pages))
-                    spin.set(str(value))
+                page_list.state(["!disabled"])
+                page_list.delete(0, "end")
+                select_all()
             page_width, page_height = round(width * 96 / 25.4), round(height * 96 / 25.4)
             show(page)
         except _SERVICE_ERRORS as exc:
@@ -774,9 +796,37 @@ def page_viewer(
         first = boundary("From page")
         last = boundary("To page")
 
+        custom = tk.BooleanVar(panel)
+        options = ttk.Frame(panel, padding=(6, 0, 6, 6))
+        options.pack(before=area, fill="x")
+        page_list = ttk.Entry(options, width=22)
+
+        def set_mode() -> None:
+            for spin in (first, last):
+                spin.state(["disabled" if custom.get() else "!disabled"])
+            page_list.state(["!disabled" if custom.get() else "disabled"])
+            if custom.get():
+                page_list.focus_set()
+                page_list.selection_range(0, "end")
+
         def select_page() -> None:
+            custom.set(False)
+            set_mode()
             first.set(str(page + 1))
             last.set(str(page + 1))
+
+        def select_all() -> None:
+            custom.set(False)
+            set_mode()
+            first.set("1")
+            last.set(str(len(pages)))
+
+        ttk.Checkbutton(
+            options, text=local(panel, "Page list"), variable=custom, command=set_mode
+        ).pack(side="left")
+        page_list.pack(side="left", padx=6)
+        ttk.Label(options, text="1, 3-5, 8").pack(side="left", padx=(0, 12))
+        button(options, "All pages", select_all)
 
         spool: TemporaryDirectory[str] | None = None
 
@@ -789,33 +839,40 @@ def page_viewer(
         def save_range(*, print_now: bool = False) -> None:
             nonlocal spool
             try:
-                begin, end = int(first.get()), int(last.get())
-                if not 1 <= begin <= end <= len(pages):
-                    raise ValueError
+                if custom.get():
+                    selected_pages = selected_sheets(pages, page_list.get())
+                else:
+                    begin, end = int(first.get()), int(last.get())
+                    if not 1 <= begin <= end <= len(pages):
+                        raise ValueError
+                    selected_pages = pages[begin - 1 : end]
             except ValueError:
-                first.focus_set()
+                (page_list if custom.get() else first).focus_set()
                 status.configure(text=local(panel, "Choose a valid page range."))
                 panel.bell()
                 return
-            selected_pages = pages[begin - 1 : end]
             if not print_now:
                 print_range(panel, selected_pages)
                 return
             try:
                 if spool is None:
                     spool = TemporaryDirectory(prefix="amc-print-", ignore_cleanup_errors=True)
-                target = Path(spool.name) / "report.html"
                 document = printable_pages(selected_pages).replace(
                     "</body>",
                     "<script>window.addEventListener('load', () => window.print());</script></body>",
                 )
-                target.write_text(document, encoding="utf-8")
+                # A browser may still be loading the previous selection.
+                with NamedTemporaryFile(
+                    mode="w", encoding="utf-8", dir=spool.name, suffix=".html", delete=False
+                ) as stream:
+                    stream.write(document)
+                    target = Path(stream.name)
                 if not webbrowser.open(target.as_uri()):
                     raise ValueError("Cannot open the print dialog. Use Save and Preview instead.")
             except (*_SERVICE_ERRORS, webbrowser.Error) as error:
                 messagebox.showerror(panel.title(), local_error(panel, error), parent=panel)
 
-        button(output, "Current page", select_page)
+        button(options, "Current page", select_page)
         button(output, "Print…", partial(save_range, print_now=True), "<Control-p>")
         button(output, "Save and Preview", save_range)
     panes[0].pack(side="left", fill="both", expand=True, padx=3)

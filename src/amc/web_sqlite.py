@@ -12,6 +12,7 @@ import stat
 import tempfile
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import closing, contextmanager
+from decimal import Decimal
 from pathlib import Path
 from threading import Event
 
@@ -177,6 +178,21 @@ def read_file(path: Path) -> bytes:
         raise ValueError("Use a closed, readable SQLite source up to 32 MB.") from None
 
 
+def _decimal(value: str) -> Decimal:
+    if (
+        not isinstance(value, str)
+        or len(value) > 128
+        or not re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?", value)
+    ):
+        raise ValueError("Choose a numeric column with only decimal numbers or nulls.")
+    return Decimal(value)
+
+
+def _compare_decimal(a: str, b: str) -> int:
+    left, right = Decimal(a), Decimal(b)
+    return (left > right) - (left < right)
+
+
 def select_query(
     table: str,
     available: list[str],
@@ -184,6 +200,7 @@ def select_query(
     *,
     postgres_schema: str = "",
     clauses: dict[str, str] | None = None,
+    numeric_column: str = "",
 ) -> tuple[str, list[str | int], list[str], bool]:
     """Build the query from validated column names and fixed SQL fragments only."""
 
@@ -191,6 +208,16 @@ def select_query(
         if name not in available:
             raise ValueError("Choose listed SQLite columns.")
         return _identifier(name)
+
+    # Desktop Access exports are text. Compare one explicitly selected field
+    # numerically without rewriting the projection or losing leading zeros.
+    if numeric_column and (postgres_schema or numeric_column not in available):
+        raise ValueError("Choose listed SQLite columns.")
+
+    def comparable(name: str) -> str:
+        return column(name) + (
+            " COLLATE AMC_DECIMAL" if numeric_column and name == numeric_column else ""
+        )
 
     selected = options.get("sqlite_columns", "").splitlines() or available
     if len(selected) > MAX_COLUMNS or len(set(selected)) != len(selected):
@@ -222,7 +249,9 @@ def select_query(
         if len(value) > 1024:
             raise ValueError("Use up to 1024 characters per SQLite filter.")
         if operation in OPERATORS:
-            conditions.append(f"{key} {OPERATORS[operation]} {bind}")
+            if numeric_column and field == numeric_column:
+                _decimal(value)
+            conditions.append(f"{comparable(field)} {OPERATORS[operation]} {bind}")
             parameters.append(value)
         elif operation == "contains":
             conditions.append(
@@ -239,7 +268,7 @@ def select_query(
     if conditions:
         query += " WHERE " + where
     if order := options.get("sqlite_sort"):
-        query += " ORDER BY " + column(order) + (" DESC" if direction == "desc" else " ASC")
+        query += " ORDER BY " + comparable(order) + (" DESC" if direction == "desc" else " ASC")
     limit = options.get("sqlite_limit", "")
     if limit and (not re.fullmatch("[0-9]{1,5}", limit) or not 1 <= int(limit) <= MAX_ROWS):
         raise ValueError("Enter a SQLite row limit between 1 and 50000.")
@@ -254,6 +283,7 @@ def table_csv(
     *,
     cancel: Event | None = None,
     progress: Callable[[int, int, str], None] | None = None,
+    numeric_column: str = "",
 ) -> bytes:
     """Use a fixed SELECT over known ordinary columns, with a second size cap on CSV."""
     with _snapshot(data, cancel=cancel) as db:
@@ -268,7 +298,9 @@ def table_csv(
         if requested not in tables:
             raise ValueError("Choose a listed SQLite table.")
         columns = tables[requested]
-        query, parameters, selected, filtered = select_query(requested, columns, options or {})
+        query, parameters, selected, filtered = select_query(
+            requested, columns, options or {}, numeric_column=numeric_column
+        )
 
         def authorize(
             action: int,
@@ -292,6 +324,15 @@ def table_csv(
             return sqlite3.SQLITE_DENY
 
         db.set_authorizer(authorize)
+        if numeric_column:
+            # Validate the whole column before collation, including rows a
+            # limit might hide. Never treat non-numeric text as zero.
+            source = f"SELECT {_identifier(numeric_column)} FROM main.{_identifier(requested)}"
+            for (cell,) in db.execute(source):
+                check_cancel(cancel)
+                if cell is not None:
+                    _decimal(cell)
+            db.create_collation("AMC_DECIMAL", _compare_decimal)
         stream = io.BytesIO()
         with io.TextIOWrapper(stream, encoding="utf-8", newline="", write_through=True) as text:
             writer = csv.writer(text)

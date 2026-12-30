@@ -6,6 +6,7 @@ import sqlite3
 import sys
 import tkinter as tk
 from dataclasses import replace
+from functools import partial
 from importlib.metadata import PackageNotFoundError, version
 from tkinter import messagebox
 from typing import TYPE_CHECKING
@@ -226,14 +227,17 @@ def ask_number(
         ttk.Label(body, text=shown_title(used[current]), wraplength=390).grid(
             row=0, columnspan=3, sticky="w", pady=(0, 8)
         )
-    ttk.Label(body, text=local(window, "New number")).grid(row=1, column=0, sticky="w")
+    number_label = local(window, "New number")
+    ttk.Label(body, text=number_label, underline=number_label.lower().find("n")).grid(
+        row=1, column=0, sticky="w"
+    )
     field = ttk.Spinbox(body, from_=1, to=2147483647, textvariable=value, width=12)
     field.grid(row=1, column=1, padx=6)
     ttk.Button(body, text=local(window, "Find free number"), command=free).grid(row=1, column=2)
     hint = ttk.Label(body, wraplength=390)
     hint.grid(row=2, columnspan=3, pady=8, sticky="w")
-    options = ttk.Frame(body)
-    options.grid(row=3, columnspan=3, sticky="w")
+    options = ttk.LabelFrame(body, padding=(6, 2))
+    options.grid(row=3, columnspan=3, sticky="ew")
     choices = [
         ("free", "Keep the existing movie and use the next free number"),
         ("move", "Give the other movie a free number"),
@@ -245,10 +249,20 @@ def ask_number(
         ttk.Checkbutton(
             body, text=local(window, "Use automatic numbering next time"), variable=automatic
         ).grid(row=6, columnspan=3, sticky="w")
+    # Keep AMC's Alt+A/G/S access keys. Accepting a conflict uses the next
+    # free number here because movie numbers also identify loans and edits.
+    shortcuts = {"free": "a", "move": "g", "shift": "s", "swap": "w"}
+    buttons: dict[str, ttk.Radiobutton] = {}
     for key, label in choices:
-        ttk.Radiobutton(options, text=local(window, label), variable=shift, value=key).pack(
-            anchor="w"
+        text = local(window, label)
+        buttons[key] = ttk.Radiobutton(
+            options,
+            text=text,
+            variable=shift,
+            value=key,
+            underline=text.lower().find(shortcuts[key]),
         )
+        buttons[key].pack(anchor="w")
 
     alternate = ttk.Spinbox(body, from_=1, to=maximum, textvariable=destination, width=12)
     alternate.grid(row=4, columnspan=3, sticky="w", padx=20)
@@ -333,10 +347,10 @@ def ask_number(
             if collision
             else ""
         )
-        if collision:
-            options.grid()
-        else:
-            options.grid_remove()
+        # Leave the choices in place while the spinbox is changing, just as
+        # in AMC's number dialog. A free number clears every previous choice.
+        for button in buttons.values():
+            button.state(["!disabled" if collision else "disabled"])
         allowed = 0 < number <= maximum and (not collision or bool(shift.get()))
         alternate.grid_remove()
         rows = []
@@ -398,6 +412,25 @@ def ask_number(
         free()
         return "break"
 
+    def select_number(_event: tk.Event) -> str:
+        field.focus_set()
+        field.selection_range(0, tk.END)
+        return "break"
+
+    def resolve(key: str, _event: tk.Event) -> str:
+        button = buttons[key]
+        if button.instate(["!disabled"]):
+            button.invoke()
+            if key == "move":
+                alternate.focus_set()
+                alternate.selection_range(0, tk.END)
+            else:
+                button.focus_set()
+        return "break"
+
+    for key in buttons:
+        dialog.bind(f"<Alt-{shortcuts[key]}>", partial(resolve, key))
+    dialog.bind("<Alt-n>", select_number)
     dialog.bind("<Control-f>", find_free)
     destination.trace_add("write", validate)
     value.trace_add("write", lambda *_: shift.set(""))

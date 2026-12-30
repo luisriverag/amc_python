@@ -384,3 +384,38 @@ def test_click_movie_during_draft(real_root, tmp_path):
         click(3)
     assert w.grab_current().movie.number == 3 and w.service.catalog.get(1).title == "Alien I"
     w.grab_current().cancel()
+
+
+def test_rename_checks_confirmed_names_before_saving(real_root, tmp_path):
+    from amc.gui_pictures import PictureManager
+
+    w = _open_window(real_root, tmp_path)
+    original = tmp_path / "shared.PNG"
+    Image.new("RGB", (4, 5), "green").save(original)
+    w.service.set_picture(1, original.name)
+    manager = PictureManager(w)
+    manager.action.set("Give copied pictures new names")
+    manager.action_changed()
+    plan = manager.preview()
+    assert plan.renamed == [(original.name, "1.PNG")]
+    occupied = tmp_path / "1.PNG"
+    occupied.write_bytes(b"added since preview")
+    with (
+        patch("tkinter.messagebox.askyesno", return_value=True) as confirm,
+        patch("tkinter.messagebox.showerror") as warning,
+    ):
+        manager.apply()
+        assert "shared.PNG → 1.PNG" in confirm.call_args.args[1]
+        assert "Picture names changed" in warning.call_args.args[1]
+    assert occupied.read_bytes() == b"added since preview"
+    assert w.service.catalog.get(1).picture == original.name
+    assert not (tmp_path / "1_2.PNG").exists()
+    assert manager.preview().renamed == [(original.name, "1_2.PNG")]
+    with patch("tkinter.messagebox.askyesno", return_value=True):
+        manager.apply()
+    assert w.service.catalog.get(1).picture == "1_2.PNG"
+    assert manager.preview().changed == 0
+    manager.close()
+    w.service.undo()
+    assert w.service.catalog.get(1).picture == original.name
+    assert original.is_file()

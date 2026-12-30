@@ -87,3 +87,38 @@ def test_mdb_programs_and_bounds(tmp_path, monkeypatch):
     cancelled.set()
     with pytest.raises(InterruptedError):
         access_import.snapshot(tmp_path / "ignored.mdb", cancelled)
+
+
+def test_numeric_column(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    path = tmp_path / "converted.sqlite"
+    with closing(sqlite3.connect(path)) as db:
+        access_import._convert(
+            db,
+            "Movies",
+            b"Rating,Title\n010,First\n2,Second\n2.0000000000000001,Third\n-1,Fourth\nNULL,Fifth\n",
+            "NULL",
+            Event(),
+        )
+        db.commit()
+    data = path.read_bytes()
+    options = {
+        "sqlite_sort": "Rating",
+        "sqlite_filter_1": "Rating",
+        "sqlite_compare_1": "gt",
+        "sqlite_value_1": "2",
+    }
+    result = web_sqlite.table_csv(data, "Movies", options, numeric_column="Rating")
+    assert result.splitlines() == [b"Rating,Title", b"2.0000000000000001,Third", b"010,First"]
+    options["sqlite_value_1"] = "10"
+    options["sqlite_compare_1"] = "eq"
+    assert b"010,First" in web_sqlite.table_csv(data, "Movies", options, numeric_column="Rating")
+    with pytest.raises(ValueError, match="listed"):
+        web_sqlite.table_csv(data, "Movies", options, numeric_column="Title; SELECT 1")
+    with pytest.raises(ValueError, match="numeric column"):
+        web_sqlite.table_csv(data, "Movies", options, numeric_column="Title")
+    options["sqlite_value_1"] = "0 OR 1"
+    with pytest.raises(ValueError, match="numeric column"):
+        web_sqlite.table_csv(data, "Movies", options, numeric_column="Rating")

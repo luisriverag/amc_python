@@ -8,6 +8,7 @@ import tkinter as tk
 from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import replace
+from datetime import date
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -39,11 +40,13 @@ _OPERATORS = {
 # Only this small grammar is accepted. The provider receives the same validated
 # column names and bound parameters as it does from the filter controls.
 _IDENTIFIER = r'(?:"(?:[^"]|"")+"|\[(?:[^\]]|\]\])+\]|\w+)'
-_LITERAL = r"(?:'(?:[^']|'')*'|[+-]?\d+(?:\.\d+)?)"
+_LITERAL = r"""(?:'(?:[^']|'')*'|"(?:[^"]|"")*"|#(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})#|[+-]?\d+(?:\.\d+)?)"""
+_ITEM = re.compile(_LITERAL)
 _FROM = re.compile(rf"({_IDENTIFIER})(?:\s+AS\s+({_IDENTIFIER}))?", re.I)
 _TERM = re.compile(
     rf"(?:(?P<table>{_IDENTIFIER})\s*\.\s*)?(?P<field>{_IDENTIFIER})\s*"
     r"(?:(?P<null>IS\s+(?:NOT\s+)?NULL)\b|"
+    rf"IN\s*\(\s*(?P<items>{_LITERAL}(?:\s*,\s*{_LITERAL}){{0,2}})\s*\)|"
     rf"BETWEEN\s+(?P<lower>{_LITERAL})\s+AND\s+(?P<upper>{_LITERAL})|"
     rf"(?P<op><>|<=|>=|=|<|>|LIKE\b|CONTAINS\b)\s*(?P<value>{_LITERAL}))",
     re.I,
@@ -66,7 +69,18 @@ def _listed(name: str, choices: list[str]) -> str:
 
 
 def _value(text: str) -> str:
-    value = text[1:-1].replace("''", "'") if text.startswith("'") else text
+    value = text
+    if text.startswith(("'", '"')):
+        quote = text[0]
+        value = text[1:-1].replace(quote * 2, quote)
+    elif text.startswith("#"):
+        try:
+            if "/" in text:
+                month, day, year = map(int, text[1:-1].split("/"))
+                return date(year, month, day).isoformat()
+            return date.fromisoformat(text[1:-1]).isoformat()
+        except ValueError:
+            raise ValueError("Choose a listed SQLite comparison or order.") from None
     if len(value) > 1024:
         raise ValueError("Use up to 1024 characters per SQLite filter.")
     return value
@@ -81,7 +95,15 @@ def parse_conditions(
     terms: list[tuple[str, str, str]] = []
     ops = {v: k for k, v in web_sqlite.OPERATORS.items()}
     ops.update(CONTAINS="contains", LIKE="like")
+    # Access query designer adds redundant grouping to exported WHERE text.
+    # A single connector across all terms makes flattening it lossless.
+    depth = 0
     while text:
+        while text.startswith("("):
+            depth += 1
+            if depth > 16:
+                raise ValueError("Choose a listed SQLite comparison or order.")
+            text = text[1:].lstrip()
         match = _TERM.match(text)
         if not match or len(terms) >= len(web_sqlite.FILTERS):
             raise ValueError("Choose a listed SQLite comparison or order.")
@@ -93,6 +115,16 @@ def parse_conditions(
         if match["null"]:
             op = "not_null" if len(match["null"].split()) == 3 else "null"
             value = ""
+        elif match["items"]:
+            items = [_value(item[0]) for item in _ITEM.finditer(match["items"])]
+            if len(terms) + len(items) > len(web_sqlite.FILTERS):
+                raise ValueError("Choose a listed SQLite comparison or order.")
+            if len(items) > 1:
+                if join == "AND":
+                    raise ValueError("Choose a listed SQLite comparison or order.")
+                join = "OR"
+            terms.extend((name, "eq", item) for item in items[:-1])
+            op, value = "eq", items[-1]
         elif match["lower"]:
             if join == "OR" or len(terms) + 2 > len(web_sqlite.FILTERS):
                 raise ValueError("Choose a listed SQLite comparison or order.")
@@ -109,12 +141,17 @@ def parse_conditions(
                 op, value = "contains", value[1:-1]
         terms.append((name, op, value))
         text = text[match.end() :]
+        while depth and text.lstrip().startswith(")"):
+            depth -= 1
+            text = text.lstrip()[1:]
         if text:
             connector = re.match(r"\s+(AND|OR)\s+(?=\S)", text, re.I)
             if not connector or join and join != connector[1].upper():
                 raise ValueError("Choose a listed SQLite comparison or order.")
             join = connector[1].upper()
             text = text[connector.end() :]
+    if depth:
+        raise ValueError("Choose a listed SQLite comparison or order.")
     return join == "OR", terms
 
 
@@ -213,7 +250,10 @@ class DatabaseImport:
         self.order.grid(row=5, column=2, sticky="ew", padx=(0, 4))
         ttk.Label(group, text="1 – 50,000").grid(row=6, column=2, sticky="w")
         actions = ttk.Frame(group)
-        actions.grid(row=7, column=0, columnspan=3, sticky="e", pady=(6, 0))
+        actions.grid(row=8, column=0, columnspan=3, sticky="e", pady=(6, 0))
+        self.numeric_label = ttk.Label(group, text=say("Numeric column"))
+        self.numeric = ttk.Combobox(group, state="readonly", width=16)
+        self.numeric.bind("<<ComboboxSelected>>", lambda _: self.refresh_clauses())
         ttk.Button(actions, text=say("Clear filters"), command=self.clear_filters).pack(side="left")
         self.sql = ttk.Button(
             actions, text=say("Preview SQL"), command=self.preview, state="disabled"
@@ -311,6 +351,8 @@ class DatabaseImport:
 
     def reload(self) -> None:
         self.alias = self.sources[self.source.current()]
+        self.numeric.grid_remove()
+        self.numeric_label.grid_remove()
         self.run.state(["disabled"])
         self.save.state(["disabled"])
         self.notice.configure(text="")
@@ -327,12 +369,14 @@ class DatabaseImport:
         self.table.set("")
         self.table.configure(values=())
         self.columns.delete(0, "end")
-        if not self.alias and self.path and self.path.suffix.casefold() in access_import.SUFFIXES:
+        if self.path and self._access:
 
             def loaded(data: bytes) -> None:
                 self.tables = web_sqlite.inspect_tables(data)
                 self.data = data
                 self.status.configure(text=self.say("Access snapshot · text columns"))
+                self.numeric_label.grid(row=7, column=0, sticky="w")
+                self.numeric.grid(row=7, column=1, columnspan=2, sticky="ew")
                 self._list_tables(old)
 
             self._background(
@@ -382,16 +426,25 @@ class DatabaseImport:
         identity = self.alias or str(self.path.absolute() if self.path else "")
         return hashlib.sha256(identity.encode("utf-8", "surrogatepass")).hexdigest()
 
+    @property
+    def _access(self) -> bool:
+        return bool(
+            not self.alias and self.path and self.path.suffix.casefold() in access_import.SUFFIXES
+        )
+
     def _validate(self, options: dict[str, str]) -> str:
         table = options.get("sqlite_table", "")
         if table not in self.tables:
             raise ValueError("Choose a listed SQLite table.")
         if not options.get("sqlite_columns"):
             raise ValueError("Choose at least one column.")
+        if options.get("numeric_column") and not self._access:
+            raise ValueError("Choose listed SQLite columns.")
         statement, *_ = web_sqlite.select_query(
             table,
             self.tables[table],
             options,
+            numeric_column=options.get("numeric_column", ""),
             postgres_schema="…" if self.alias.startswith(web_postgres.PREFIX) else "",
         )
         return statement
@@ -442,6 +495,7 @@ class DatabaseImport:
         for index, name in enumerate(self.tables[self.table.get()]):
             if name in chosen:
                 self.columns.selection_set(index)
+        self.numeric.set(options.get("numeric_column", ""))
         self.sort.set(options.get("sqlite_sort", ""))
         self.order.current(int(options.get("sqlite_direction") == "desc"))
         self.limit.delete(0, "end")
@@ -465,6 +519,8 @@ class DatabaseImport:
             field.current(0)
             op.current(0)
             value.delete(0, "end")
+        self.numeric.configure(values=("", *names))
+        self.numeric.set("")
         self.sort.configure(values=("", *names))
         self.sort.current(0)
         self.run.state(["!disabled"])
@@ -482,8 +538,10 @@ class DatabaseImport:
             value.delete(0, "end")
         self.match.current(0)
         self.order.current(0)
+        self.numeric.set("")
         self.sort.set("")
         self.limit.delete(0, "end")
+        self.refresh_clauses()
 
     def refresh_clauses(self, *_args: str) -> None:
         table = self.table.get()
@@ -497,6 +555,7 @@ class DatabaseImport:
                     options,
                     postgres_schema="…" if self.alias.startswith(web_postgres.PREFIX) else "",
                     clauses=parts,
+                    numeric_column=self.numeric.get(),
                 )
             except _SERVICE_ERRORS:
                 parts.clear()
@@ -562,8 +621,14 @@ class DatabaseImport:
         limit = ttk.Entry(ordering, width=8)
         limit.insert(0, self.limit.get())
         limit.pack(side="left")
+        numeric = ttk.Combobox(panel, state="readonly", width=16) if self._access else None
+        if numeric is not None:
+            ttk.Label(panel, text=self.say("Numeric column")).grid(
+                row=6, column=0, sticky="w", padx=8
+            )
+            numeric.grid(row=6, column=1, sticky="w", padx=8)
         preview = ttk.Label(panel, wraplength=500, font="TkFixedFont")
-        preview.grid(row=6, columnspan=2, sticky="w", padx=8)
+        preview.grid(row=7, columnspan=2, sticky="w", padx=8)
 
         def source_fields() -> tuple[str, str]:
             name = source.get()
@@ -589,6 +654,9 @@ class DatabaseImport:
             shown_table = table
             columns.delete(0, "end")
             names = self.tables.get(table, [])
+            if numeric is not None:
+                numeric.configure(values=("", *names))
+                numeric.set(self.numeric.get() if table == self.table.get() else "")
             sort.configure(values=("", *names))
             sort.set(self.sort.get() if table == self.table.get() else "")
             if names:
@@ -643,6 +711,7 @@ class DatabaseImport:
                     limit.get(),
                     any_match,
                     rows,
+                    numeric.get() if numeric is not None else "",
                 )
                 statement = self._validate(options)
                 if preview_only:
@@ -657,7 +726,7 @@ class DatabaseImport:
                 self.execute()
 
         actions = ttk.Frame(panel)
-        actions.grid(row=7, columnspan=2, sticky="e", padx=8, pady=8)
+        actions.grid(row=8, columnspan=2, sticky="e", padx=8, pady=8)
         ttk.Button(
             actions, text=self.say("Preview SQL"), command=lambda: apply(preview_only=True)
         ).pack(side="left")
@@ -719,6 +788,7 @@ class DatabaseImport:
                 (field.get(), tuple(_OPERATORS)[op.current()], value.get())
                 for field, op, value in self.filters
             ],
+            self.numeric.get(),
         )
 
     @staticmethod
@@ -730,6 +800,7 @@ class DatabaseImport:
         limit: str,
         any_match: bool,
         rows: list[tuple[str, str, str]],
+        numeric_column: str = "",
     ) -> dict[str, str]:
         if not columns:
             raise ValueError("Choose at least one column.")
@@ -741,6 +812,8 @@ class DatabaseImport:
             "sqlite_limit": limit.strip(),
             "sqlite_match": "any" if any_match else "all",
         }
+        if numeric_column:
+            values["numeric_column"] = numeric_column
         for i, (field, op, value) in enumerate(rows, 1):
             values[f"sqlite_filter_{i}"] = field
             values[f"sqlite_compare_{i}"] = op
@@ -765,7 +838,13 @@ class DatabaseImport:
         def read(cancel: Event) -> bytes:
             if alias.startswith(web_postgres.PREFIX):
                 return web_postgres.table_csv(alias, options, cancel=cancel)
-            return web_sqlite.table_csv(data, options["sqlite_table"], options, cancel=cancel)
+            return web_sqlite.table_csv(
+                data,
+                options["sqlite_table"],
+                options,
+                cancel=cancel,
+                numeric_column=options.get("numeric_column", ""),
+            )
 
         self._background("Run query", read, self.review)
 

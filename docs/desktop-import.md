@@ -30,7 +30,10 @@ If those programs are unavailable, export a table to CSV and use the
    parameterized query on the snapshot. **Run query** opens row review.
 
 The desktop reads a private copy and converts local table data to SQLite.
-Values are text, so leading zeros stay intact and sorting is lexical. Dates
+Values are text, so leading zeros stay intact and sorting is lexical by default.
+Choose **Numeric column** for decimal comparisons and ordering on one field
+without changing the original values. See the [query editor](desktop-wizards.md#inspect-a-database-query)
+for supported numbers, dates and Access conditions. Dates
 use year-month-day order. Database nulls remain distinct from empty strings
 when filtering. Binary fields, linked tables, saved queries and macros do
 not transfer. No Access SQL is run.

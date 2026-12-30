@@ -331,8 +331,13 @@ def test_print_selected_without_save(real_root, tmp_path):
         document = path.read_text(encoding="utf-8")
         assert "window.print()" in document and document.count('<section class="sheet">') == 1
         assert "Film 74<" not in document
+        _buttons(panel)["All pages"].invoke()
+        _buttons(panel)["Print…"].invoke()
+        second = Path(url2pathname(urlparse(browser.call_args.args[0]).path))
+        assert "Film 74<" in second.read_text(encoding="utf-8")
+        assert path.read_text(encoding="utf-8") == document
     _buttons(panel)["Close"].invoke()
-    assert not path.exists()
+    assert not path.exists() and not second.exists()
 
 
 def test_designer_paper_and_native_mode(real_root, tmp_path):
@@ -403,3 +408,49 @@ def test_remember_scope_sort_and_wheel(real_root, tmp_path):
         for c in _descendants(dialog)
         if isinstance(c, ttk.Radiobutton) and c.cget("value") == "visible"
     ).instate(["selected"])
+
+
+def test_page_list(real_root, tmp_path):
+    from amc.gui_report_layout import selected_sheets
+
+    sheets = ["one", "two", "three", "four", "five"]
+    assert selected_sheets(sheets, "5, 1 - 2, 1, 2-3") == ["one", "two", "three", "five"]
+    for invalid in ("", "1,", "0", "1-6", "5-3", "2--4", "1, 4x"):
+        with pytest.raises(ValueError):
+            selected_sheets(sheets, invalid)
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add_many([Movie(title=f"Film {number}") for number in range(120)])
+    w.print_preview()
+    dialog = _toplevels(real_root)[0]
+    _buttons(dialog)["Preview"].invoke()
+    viewer = _toplevels(dialog)[0]
+    widgets = list(_descendants(viewer))
+    switch = next(
+        c for c in widgets if isinstance(c, ttk.Checkbutton) and c.cget("text") == "Page list"
+    )
+    entry = next(c for c in widgets if type(c) is ttk.Entry)
+    bounds = [c for c in widgets if isinstance(c, ttk.Spinbox)][-2:]
+    total = bounds[-1].get()
+    assert int(total) > 2
+    switch.invoke()
+    assert all(c.instate(["disabled"]) for c in bounds)
+    entry.insert(0, "0,1")
+    target = tmp_path / "pages.html"
+    with (
+        patch("tkinter.filedialog.asksaveasfilename", return_value=str(target)) as pick,
+        patch("webbrowser.open"),
+    ):
+        _buttons(viewer)["Save and Preview"].invoke()
+        pick.assert_not_called()
+        entry.delete(0, "end")
+        entry.insert(0, f"{total}, 1, 1")
+        _buttons(viewer)["Save and Preview"].invoke()
+        document = target.read_text(encoding="utf-8")
+        assert document.count('<section class="sheet">') == 2
+        assert document.index("Film 0<") < document.index("Film 119<")
+    _buttons(viewer)["Current page"].invoke()
+    assert entry.instate(["disabled"])
+    assert [c.get() for c in bounds] == ["1", "1"]
+    _buttons(viewer)["All pages"].invoke()
+    assert [c.get() for c in bounds] == ["1", total]

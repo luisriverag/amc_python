@@ -25,14 +25,19 @@ DESKTOP_TEXTS = {
         "Selecciona al menos un campo con datos para cada extra copiado.",
         "Sélectionnez au moins un champ renseigné pour chaque supplément copié.",
     ),
+    "Picture names changed. Review the names again before applying.": (
+        "Los nombres de las imágenes han cambiado. Revísalos de nuevo antes de aplicar.",
+        "Les noms des images ont changé. Vérifiez-les à nouveau avant d’appliquer.",
+    ),
     "Keep the existing movie and use the next free number": (
         "Conservar la película existente y usar el siguiente número libre",
         "Garder le film existant et utiliser le numéro libre suivant",
     ),
     "Run and Apply…": ("Ejecutar y aplicar…", "Exécuter et appliquer…"),
-    "With Show results off, Shift+F9 runs and asks once before saving field changes.": (
-        "Con Mostrar resultados desactivado, Mayús+F9 ejecuta y pide confirmación antes de guardar los campos.",
-        "Si Afficher les résultats est désactivé, Maj+F9 exécute le script et demande confirmation avant d’enregistrer les champs.",
+    "Confirm preview…": ("Confirmar vista previa…", "Confirmer l’aperçu…"),
+    "With Show results off, Shift+F9 confirms the current preview or runs once if none is open.": (
+        "Con Mostrar resultados desactivado, Mayús+F9 confirma la vista previa actual o ejecuta el script una vez si no hay ninguna abierta.",
+        "Si Afficher les résultats est désactivé, Maj+F9 confirme l’aperçu en cours ou exécute le script une fois si aucun aperçu n’est ouvert.",
     ),
     "Review this batch before applying changes.": (
         "Revisa este lote antes de aplicar cambios.",
@@ -654,6 +659,8 @@ DESKTOP_TEXTS = {
         "Intro abre la selección. Ctrl+Tab vuelve al editor sin perder los cambios.",
         "Entrée ouvre la sélection. Ctrl+Tab revient à l’éditeur sans perdre les modifications.",
     ),
+    "Page list": ("Lista de páginas", "Liste de pages"),
+    "All pages": ("Todas las páginas", "Toutes les pages"),
     "From page": ("Desde la página", "De la page"),
     "To page": ("Hasta la página", "À la page"),
     "Current page": ("Página actual", "Page actuelle"),
@@ -695,6 +702,11 @@ DESKTOP_TEXTS = {
     "Access snapshot · text columns": (
         "Copia de Access · columnas de texto",
         "Copie Access · colonnes de texte",
+    ),
+    "Numeric column": ("Columna numérica", "Colonne numérique"),
+    "Choose a numeric column with only decimal numbers or nulls.": (
+        "Elige una columna numérica con solo números decimales o valores nulos.",
+        "Choisissez une colonne numérique contenant uniquement des nombres décimaux ou des valeurs nulles.",
     ),
     "Read Access tables": ("Leer tablas de Access", "Lire les tables Access"),
     "Cannot read this Access database. Check the format and size limits.": (

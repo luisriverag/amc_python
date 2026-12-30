@@ -585,3 +585,48 @@ def test_external_link_chooses_local_cover(real_root, tmp_path):
     assert supplementary_rows(target)[0].title == "Map"
     w.service.undo()
     assert not w.service.catalog.get(1).picture
+
+
+def test_number_conflict_access_keys(real_root, tmp_path):
+    from amc.gui_commands import ask_number
+
+    window = _open_window(real_root, tmp_path)
+    window.service.add(Movie(title="B"), number=2)
+    window.refresh()
+    results = []
+
+    def choose():
+        dialog = _toplevels(window)[0]
+        try:
+            widgets = list(_descendants(dialog))
+            field, other = (c for c in widgets if isinstance(c, ttk.Spinbox))
+            choices = [c for c in widgets if isinstance(c, ttk.Radiobutton)]
+            field.focus_force()
+            real_root.update()
+            assert all(c.winfo_ismapped() and c.instate(["disabled"]) for c in choices)
+            field.event_generate("<Alt-g>")
+            assert not other.winfo_ismapped()
+            field.set("2")
+            ok = _buttons(dialog)["OK"]
+            assert ok.instate(["disabled"])
+            for key in ("s", "w", "g"):
+                field.event_generate(f"<Alt-{key}>")
+                real_root.update()
+                results.append(next(str(c["value"]) for c in choices if c.instate(["selected"])))
+                assert ok.instate(["!disabled"])
+            assert other.selection_present()
+            other.event_generate("<Alt-n>")
+            assert field.selection_present()
+            field.set("3")
+            assert all(c.instate(["disabled", "!selected"]) for c in choices)
+            field.set("2")
+            assert ok.instate(["disabled"])
+            field.event_generate("<Alt-a>")
+            ok.invoke()
+        finally:
+            if dialog.winfo_exists():
+                dialog.destroy()
+
+    window.after(100, choose)
+    assert ask_number(window, initialvalue=1, current=1) == (3, False)
+    assert results == ["shift", "swap", "move"]

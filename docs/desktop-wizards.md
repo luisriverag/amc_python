@@ -74,6 +74,24 @@ example, enter `[Film List] AS films` in **FROM** and
 **WHERE**. A range includes both endpoints and uses two of the three
 comparisons. Combine it with AND only. Table and field names match regardless
 of case when unambiguous. LIKE supports literal substrings between asterisks.
+
+Access query designer conditions may include parentheses and double-quoted
+text. Double the quote inside a string to escape it. For example,
+`([Genre] IN ("Drama", "Comedy"))` becomes two equalities joined by OR.
+A list can use up to three values, subject to the same three-comparison limit.
+Nested groups must still use a single connector. Dates such as `#1/2/2003#`
+(month/day/year) and `#2003-01-02#` become the text `2003-01-02`.
+Use a quoted timestamp for columns that include a time.
+
+For Access files, select **Numeric column** to compare and sort one field
+as decimal numbers. For example, `[Rating] > 2` then includes `010` and
+retains those leading zeros during import. Leave the selector blank for
+text comparisons. The entire chosen column must contain numbers or database
+nulls. Use an optional sign, digits and an optional decimal point followed by
+digits, up to 128 characters. An empty string is invalid. **Run query** checks
+all rows, including rows outside a limit. **Clear filters** resets the
+selection and **Remember query** saves it.
+
 Choose a **Sort order** field and direction and optionally set
 **Row limit** from 1 to 50,000. **Preview SQL** checks the draft without running it
 or changing the saved controls. In the inline editor F5 previews the draft,

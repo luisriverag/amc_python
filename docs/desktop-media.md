@@ -105,7 +105,13 @@ other records that reference the same managed paths, even outside the
 selected movies. Links to the same copy can use different letter case and
 Windows or POSIX separators. On a case-sensitive disk, two different files
 such as `Cover.jpg` and `cover.jpg` remain separate. Unrelated pictures
-on those records stay unchanged. Leave
-the box clear to update only the requested scope. Apply
-rechecks the folder, so a file created in the meantime can affect the final
-name. The completion summary shows the first three pairs.
+on those records stay unchanged. Leave the box clear to update only the
+requested scope.
+
+**Preview** calculates the actual destinations. A name already matching
+the pattern counts as unchanged. The extension keeps its original case,
+so `scan.PNG` can become `23.PNG`. **Apply** shows the first three pairs
+before you confirm. If another file takes a planned name before the catalog
+is saved, the operation stops and removes the new copies it created. Use
+**Review names** again to check the revised destinations. Changing the
+scope or naming rules starts a new plan.

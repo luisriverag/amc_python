@@ -1,5 +1,7 @@
 # UI/UX audit
 
+See the [AMC look and feel review](amc-look-and-feel.md) for the prioritized desktop and browser comparison.
+
 ## Catalog and editor overlap checks
 
 Run `python tools/ux_check.py --layout --language en` with Node Playwright and

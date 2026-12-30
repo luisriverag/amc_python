@@ -68,17 +68,22 @@ the remaining 49 distinct desktop controls to commands and regression tests.
 The review of 99 partial desktop rows brought the Different count to 243.
 The next pass checked all 243 against the forms, handlers and desktop
 workflows, leaving 103 differences. The following review reduced that to
-79, then 62, 53, 39, 29 and 19. The latest review checked all 19 and moved seven more to Available.
+79, then 62, 53, 39, 29 and 19. The review of 19 moved seven more to Available. A further pass improved all 12 remaining entries while retaining the limits below.
 The desktop now has **1,353 Available, 12 Different, 0 Partial and 395 N/A**.
 Counts include each menu, toolbar and action row.
 
 | Latest review by workflow | Reviewed | Moved to Available | Still different |
 | --- | ---: | ---: | ---: |
-| [Script Manager, lookup and related commands](desktop-debugger.md) | 9 | 2 | 7 |
+| [Script Manager, lookup and related commands](desktop-debugger.md) | 7 | 0 | 7 |
 | [List layout, preferences, movie fields and pictures](desktop-editor.md) | 1 | 0 | 1 |
 | [Reports and charts](desktop-reports.md), [templates](desktop-templates.md), exports and catalog properties | 1 | 0 | 1 |
-| [Movie clipboard and numbering](desktop-workspace.md) | 5 | 4 | 1 |
-| [File, media and database import](desktop-wizards.md) | 3 | 1 | 2 |
+| [Movie clipboard and numbering](desktop-workspace.md) | 1 | 0 | 1 |
+| [File, media and database import](desktop-wizards.md) | 2 | 0 | 2 |
+
+See the [look and feel review](amc-look-and-feel.md) for visual priorities.
+The latest changes preserve selection through script updates, reuse reviewed
+results, validate picture names at Apply, add number shortcuts, accept
+nonconsecutive printed pages and expand checked Access comparisons.
 
 The largest remaining group is scripting. Test the original scripts against
 the supported interpreter and compare stepping, result selection and Apply.

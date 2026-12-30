@@ -44,7 +44,10 @@ movies. Scripts marked `GetInfo=0` only appear in the regular manager.
 Press F5 in the manager to refresh the list after changing script files.
 Each mode remembers its last selection from the bundled and user folders,
 plus its **Close after Apply** setting. The regular manager also remembers
-the movie scope. F1 explains the active mode or script properties tab.
+the movie scope. While a script runs the title shows the current movie and total
+in parentheses, for example `(2/5)`. Applying a batch that renumbers movies
+keeps the original selection and focused movie where the filter permits.
+Running on **All movies** leaves unrelated rows unselected. F1 explains the active mode or script properties tab.
 Shift+F1 opens this online guide. In the editor it jumps to execution
 instructions, and in Properties it opens the option instructions. F1 also
 works inside the option and parameter editors and the separate script list.
@@ -88,12 +91,16 @@ in both modes.
 Failures and file exports always show the complete results.
 
 With **Show results** off, choose **Run and Apply…** or press Shift+F9 in
-the manager or lookup window to run the saved script once. For ordinary
-field updates, confirm the movie count, scope and fields in one prompt.
-Choose No to inspect the proposed values or modify the selection instead.
-A single Undo reverses the batch. Deletions, number changes, artwork,
-Extras, large field lists, exports, skipped movies and failures still
-require full review. F9 and automatic lookup only preview changes.
+the manager or lookup window to run the saved script once. If a preview is
+already open, the button reads **Confirm preview…**. Shift+F9 uses those
+same results, including automatic lookup results, without repeating script
+questions or web requests. F9 starts a fresh preview.
+For ordinary field updates, confirm the movie count, scope and fields in
+one prompt. Choose No to inspect the proposed values or modify the
+selection. A single Undo reverses the batch. Partial selections, one-at-a-time
+review, deletions, number changes, artwork, Extras, large field lists, exports,
+skipped movies and failures still require full review. Automatic lookup
+never saves changes on its own.
 
 For several movies, choose **Review movies → One movie at a time**.
 Lookup starts this way automatically when **Show results** is enabled.
@@ -187,3 +194,11 @@ independent run starts in the catalog folder again.
 The script can only read approved inputs and its own staged files. It can
 only write approved output names. Changing directories never changes the
 desktop application's working directory or grants access to the host disk.
+
+`CopyFolder('Source', 'Target')` copies into `Target\Source` if `Target`
+exists. Otherwise it creates `Target` under an existing parent. Approve
+every destination file name before running. A refused file cancels the
+whole folder copy. `DeleteFolder('Folder', True)` removes an empty virtual
+folder. Passing `False` also discards its staged exports and subfolders.
+Input files, built-in folders, the working directory and their parents
+are protected. Neither command changes files on disk.

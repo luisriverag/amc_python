@@ -214,10 +214,24 @@ def test_access_query(real_root, tmp_path):  # noqa:F811
     panel = _toplevels(query.dialog)[0]
     _labeled_widget(panel, "FROM").set("[Movie List]")
     where = _labeled_widget(panel, "WHERE")
+    _labeled_widget(panel, "Numeric column").set("year")
     where.insert(0, "[Movie Title] LIKE '*Al*' AND [year] >= 1970")
     _buttons(panel)["Apply"].invoke()
     assert query.options()["sqlite_value_1"] == "Al"
-    assert query.clauses["WHERE"].get() == 'instr("Movie Title", ?) > 0 AND "year" >= ?'
+    assert query.options()["numeric_column"] == "year"
+    assert (
+        query.clauses["WHERE"].get()
+        == 'instr("Movie Title", ?) > 0 AND "year" COLLATE AMC_DECIMAL >= ?'
+    )
+    with patch.object(query, "review") as review:
+        query.run.invoke()
+        end = time.monotonic() + 5
+        while not review.called and time.monotonic() < end:
+            real_root.update()
+            time.sleep(0.01)
+        assert b"Alien,1979" in review.call_args.args[0]
+    query.clear_filters()
+    assert "numeric_column" not in query.options()
     for expression in ("[year] = 1 OR 1 = 1", "[year] LIKE '*?*'", "[year] LIKE '*1*2*'"):
         try:
             parse_conditions(expression, ["year"])
@@ -301,3 +315,28 @@ def test_saved_query_source_and_range(real_root, tmp_path):  # noqa:F811
     ):
         with pytest.raises(ValueError):
             parse_conditions(where, ["title"], "films")
+
+
+def test_access_where_designer():
+    import pytest
+
+    from amc.gui_database import parse_conditions
+
+    assert parse_conditions(
+        '(((f.title IN ("A, B","He said ""Hi"""))) OR (f.title = \'C\'))', ["title"], "f"
+    ) == (True, [("title", "eq", "A, B"), ("title", "eq", 'He said "Hi"'), ("title", "eq", "C")])
+    assert parse_conditions(
+        "([Release Date] BETWEEN #1/2/2003# AND #2003-12-31#)", ["Release Date"]
+    ) == (False, [("Release Date", "ge", "2003-01-02"), ("Release Date", "le", "2003-12-31")])
+    for where in (
+        "(x IN (1,2) AND x=3)",
+        "x IN (1,2,3,4)",
+        "x IN (SELECT x FROM y)",
+        "(x=1",
+        "x=1)",
+        "x = #2/29/2025#",
+        "(x=1 AND x=2) OR x=3",
+        "x=1 OR x IN (2,3,4)",
+    ):
+        with pytest.raises(ValueError):
+            parse_conditions(where, ["x"])

@@ -433,7 +433,7 @@ class ScriptManager:
             + self.say("Finish review to see the entire batch before applying changes.")
             + "\n"
             + self.say(
-                "With Show results off, Shift+F9 runs and asks once before saving field changes."
+                "With Show results off, Shift+F9 confirms the current preview or runs once if none is open."
             ),
             parent=parent,
         )
@@ -456,7 +456,7 @@ class ScriptManager:
             + self.say("Finish review to see the entire batch before applying changes.")
             + "\n"
             + self.say(
-                "With Show results off, Shift+F9 runs and asks once before saving field changes."
+                "With Show results off, Shift+F9 confirms the current preview or runs once if none is open."
             )
             + "\n\n"
             + self.help_keys(),
@@ -482,8 +482,12 @@ class ScriptManager:
             )
             self.quick_button.grid(row=7, column=0, sticky="e", padx=18, pady=(0, 4))
 
+        if self.quick_button is not None:
+            action = "Confirm preview…" if self.choices else "Run and Apply…"
+            self.quick_button.configure(text=self.say(action))
+
     def quick_run(self) -> str:
-        """A manual, one-shot shortcut. Never used by automatic lookup or the debugger."""
+        """Confirm the visible snapshot, including an automatic lookup, without replaying it."""
         if (
             self.show_results.get()
             or self.preview_running
@@ -491,7 +495,8 @@ class ScriptManager:
             or self.preview_button.instate(["disabled"])
         ):
             return "break"
-        self.preview_script()
+        if self.choices is None:
+            self.preview_script()
         choices = self.choices
         if not choices:
             return "break"
@@ -500,9 +505,11 @@ class ScriptManager:
         )
         if (
             not self.quick_safe
+            or choices.single.get()
             or len(labels) > 400
             or any(
-                checked != set(choices.repeatable[number])
+                len(checked) != len(choices.labels[number])
+                or checked != set(choices.repeatable[number])
                 for number, checked in choices.checked.items()
             )
         ):
@@ -519,7 +526,7 @@ class ScriptManager:
         choices.frame.grid_remove()
         try:
             if messagebox.askyesno(
-                self.say("Run and Apply…"),
+                self.say("Confirm preview…"),
                 f"{message}\n\n{self.script_choice.get()}\n{self.scope_choice.get()}\n{labels}",
                 parent=self.dialog,
                 default="no",
@@ -657,6 +664,7 @@ class ScriptManager:
         if self.choices is not None:
             self.choices.frame.destroy()
             self.choices = None
+            self.arrange_quick_run()
             self.results_panel.rowconfigure(0, weight=0)
         self.apply_button.configure(state="disabled")
         self.save_files_button.configure(state="disabled")
@@ -1328,9 +1336,11 @@ class ScriptManager:
         debugger = Debugger(self, session, path) if debug else None
         if debugger:
             session.trace = debugger.trace
+        caption = self.dialog.title()
         try:
-            self._run_batch(path, options, parameters, session, debugger)
+            self._run_batch(path, options, parameters, session, debugger, caption)
         finally:
+            self.dialog.title(caption)
             if debugger:
                 debugger.close()
 
@@ -1341,6 +1351,7 @@ class ScriptManager:
         parameters: dict[str, str],
         script_session: ScriptSession,
         debugger: Debugger | None,
+        caption: str,
     ) -> None:
         outcomes = []
         before, after = self.say("Before"), self.say("After")
@@ -1351,6 +1362,7 @@ class ScriptManager:
             self.show(self.say("Failed: {error}", error=local_error(self.window, error)))
             return
         for index, movie in enumerate(self.movies or [Movie()], 1):
+            self.dialog.title(f"{caption} ({index}/{len(self.movies) or 1})")
             if debugger:
                 debugger.number = movie.number
             heading = f"#{movie.number} {shown_title(movie)}" if self.movies else path.name
@@ -1441,6 +1453,7 @@ class ScriptManager:
         )
         self.results_panel.rowconfigure(0, weight=1)
         self.choices.frame.grid(row=0, column=0, columnspan=2, sticky="nsew", pady=(0, 6))
+        self.arrange_quick_run()
         if self.show_results.get() and not self.draft:
             if self.lookup and len(self.current_previews) > 1:
                 self.choices.single.set(True)
@@ -1502,6 +1515,11 @@ class ScriptManager:
                 self.window.service.catalog.metadata,
             )
             numbers = ScriptSession.new_numbers(kept)
+            # The script scope can be broader than the main window selection.
+            table = self.window.table
+            selected = table.selection()
+            focus = table.focus()
+            focused = int(focus) if focus in selected else None
             result = apply_previews(
                 self.window.service,
                 kept,
@@ -1518,15 +1536,19 @@ class ScriptManager:
         total = len(self.movies)
         if not from_editor and self.close_after.get():
             self.dialog.destroy()
-        self.window.refresh(reveal=numbers.get(self.movies[0].number, self.movies[0].number))
+        reveal = numbers.get(focused, focused) if focused is not None else None
+        self.window.refresh(reveal=reveal)
         if numbers:
-            # Row IDs are movie numbers, so follow the same movies to their new rows.
-            renumbered = [str(numbers.get(m.number, m.number)) for m in self.movies]
-            rows = [row for row in renumbered if self.window.table.exists(row)]
-            self.window.table.selection_set(rows)
+            # Follow just the previously selected movies through swaps and filters.
+            renumbered = [str(numbers.get(n, n)) for n in map(int, selected)]
+            rows = [row for row in renumbered if table.exists(row)]
+            table.selection_set(rows)
             if rows:
-                self.window.table.focus(rows[0])
-                self.window.table.see(rows[0])
+                target = str(reveal) if str(reveal) in rows else rows[0]
+                table.focus(target)
+                table.see(target)
+            else:
+                table.focus("")
         if total > 1:
             self.window._report_batch(len(kept), total)
         if self.dialog.winfo_exists():

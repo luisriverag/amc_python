@@ -122,6 +122,13 @@ and fields on a disposable catalog before using this with an installed AMC.
 In **Movie → Change Number**, **Find free number** uses your first-free
 preference or the next number after the highest. Press Ctrl+Up or Ctrl+Down
 in either number box to jump to the next or previous unused number.
+Alt+N selects the requested number for editing. The collision choices
+remain visible but disabled until you enter an occupied number. Choose
+Alt+G to edit the other movie’s replacement number, Alt+S to shift the
+occupied numbers or Alt+W to swap two existing movies. Alt+A leaves the
+other movie in place and takes the next gap. This keeps movie numbers
+unique even when using AMC’s original shortcut for accepting a duplicate.
+Changing the requested number clears the choice.
 With **Give the other movie a free number** selected, Ctrl+F or **Find free
 number** fills the second box and leaves your requested number intact. If another movie has the
 requested number, choose **Keep the existing movie and use the next free

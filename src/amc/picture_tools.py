@@ -107,6 +107,8 @@ class PictureJob:
     only: frozenset[tuple[int, int | None]] | None = None
 
     settings: PictureSettings = PictureSettings()
+    # Optional snapshot of the old/new paths confirmed in Manage Pictures.
+    expected_renames: tuple[tuple[str, str], ...] | None = None
 
     def check(self) -> None:
         if self.action not in ACTIONS:
@@ -404,7 +406,7 @@ def _convert(item: _Item, files: _Files, job: PictureJob) -> tuple[str, str | No
     naming = job.naming
     if job.action == "rename":
         naming = naming or PictureNaming()
-        suffix = Path(link).suffix.lower() or suffix
+        suffix = Path(link).suffix or suffix
     if naming is not None:
         rows = supplementary_rows(item.movie)
         name = naming.stem(
@@ -691,6 +693,8 @@ def _run(
                     (link, outcome[0]) for (link, _), outcome in shared.items() if outcome
                 )
             )
+            if job.expected_renames is not None and tuple(result.renamed) != job.expected_renames:
+                raise ValueError("Picture names changed. Review the names again before applying.")
         if changed or files.exporting:
             save(changed)
     except BaseException:

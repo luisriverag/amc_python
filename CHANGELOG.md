@@ -7,6 +7,15 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Confirm an existing script preview without repeating requests, preserve
+  selection after renumbering and support virtual CopyFolder and DeleteFolder.
+- Check picture destinations against the approved rename plan, preserve
+  extension case and add keyboard shortcuts for number conflicts.
+- Compare Access text as exact decimals and accept grouped filters, IN lists,
+  double-quoted text and date literals within the checked query editor.
+- Print or save nonconsecutive preview pages in report order. Keep each
+  temporary print job separate until the viewer closes.
+
 - Reviewed all 19 remaining desktop differences. Seven more entries now
   match the original workflow, leaving 12. Preserve Windows encodings when
   saving scripts, run scripts that need no movie, choose Extra fields on

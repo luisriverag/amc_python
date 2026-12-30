@@ -360,7 +360,7 @@ def test_confirm_compact_lookup_once(real_root, tmp_path, monkeypatch):
         manager.show_results.set(True)
         manager.change_results()
         manager.quick_run()
-        assert confirm.call_count == 2 and not manager.quick_button.winfo_manager()
+        assert confirm.call_count == 2 and manager.quick_button is None
 
 
 def test_compact_run_keeps_deletions_for_review(real_root, tmp_path, monkeypatch):
@@ -400,3 +400,17 @@ def test_save_preserves_windows_script_bytes(real_root, tmp_path, monkeypatch):
     editor.code.insert("1.0", "// Test\n")
     editor.save(close=False)
     assert path.read_bytes().startswith(b"\xef\xbb\xbf// Test\n")
+
+
+def test_compact_run_is_reachable_on_scaled_display(real_root, tmp_path, monkeypatch):
+    real_root.tk.call("tk", "scaling", 2 * 96 / 72)
+    window, dialog = _script_manager(real_root, tmp_path, monkeypatch, {"sample.ifs": SCRIPT})
+    dialog.destroy()
+    window._set_options(script_show_results=False)
+    manager = ScriptManager(window)
+    manager.dialog.geometry("960x680")
+    real_root.update()
+    button = manager.quick_button
+    assert button.winfo_ismapped()
+    assert button.winfo_width() >= button.winfo_reqwidth() - 2
+    assert button.winfo_rooty() + button.winfo_height() <= manager.dialog.winfo_rooty() + 680

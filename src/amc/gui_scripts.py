@@ -374,9 +374,7 @@ class ScriptManager:
         self.preview_button.pack(side="left", padx=6)
         self.apply_button = ttk.Button(actions, text="Apply", command=self.apply, state="disabled")
         self.apply_button.pack(side="left")
-        self.quick_button = ttk.Button(
-            actions, text=self.say("Run and Apply…"), width=-1, command=self.quick_run
-        )
+        self.quick_button: ttk.Button | None = None
         self.arrange_quick_run()
         self.save_files_button = ttk.Button(
             actions,
@@ -474,9 +472,15 @@ class ScriptManager:
 
     def arrange_quick_run(self) -> None:
         if self.show_results.get() or not self.window.service.is_writable:
-            self.quick_button.pack_forget()
-        else:
-            self.quick_button.pack(side="left", before=self.apply_button, padx=(0, 6))
+            if self.quick_button is not None:
+                self.quick_button.destroy()
+                self.quick_button = None
+        elif self.quick_button is None:
+            # Give the optional command its own row at large display scales.
+            self.quick_button = ttk.Button(
+                self.dialog, text=self.say("Run and Apply…"), width=-1, command=self.quick_run
+            )
+            self.quick_button.grid(row=7, column=0, sticky="e", padx=18, pady=(0, 4))
 
     def quick_run(self) -> str:
         """A manual, one-shot shortcut. Never used by automatic lookup or the debugger."""

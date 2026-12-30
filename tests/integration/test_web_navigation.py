@@ -261,7 +261,7 @@ def test_table_actions_do_not_cover_movie_links_or_editors(workspace):
           return [...row.querySelectorAll(".edit-cell")].every(button => {
             const rect = button.getBoundingClientRect();
             const link = button.parentElement.querySelector("a")?.getBoundingClientRect();
-            return rect.right <= actions.left + 1 && (!link || rect.left >= link.right - 1 ||
+            return rect.left >= actions.right - 1 && (!link || rect.left >= link.right - 1 ||
               rect.top >= link.bottom - 1 || rect.bottom <= link.top + 1);
           });
         }"""), width

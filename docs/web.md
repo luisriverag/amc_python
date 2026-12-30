@@ -765,8 +765,9 @@ On narrow screens, **Catalog menu** opens account and navigation links.
 **Filters and sorting** expands the group, sort and advanced search controls.
 Press Escape from a link to close it. **Batch actions** shows the selection
 count even when collapsed. Open **Actions** on a row for check and loan
-controls. In a wide table, scroll horizontally to reach **Actions**. It moves
-with the row so it cannot hide the year or director. On a phone, choose
+controls. **Edit** and **Actions** lead each editor row, so both commands are
+visible when a wide table opens. They scroll with the other columns and
+cannot cover the year or director. On a phone, choose
 [Mobile list](web-mobile.md) to keep those controls with each movie.
 The desktop table reserves room for the pencil beside the title. In narrow
 columns it wraps below the value.

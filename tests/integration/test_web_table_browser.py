@@ -102,15 +102,18 @@ def test_reorder_grouped_columns_with_pointer_and_keyboard(catalog_browser):
     page.locator("[name=secret]").press("Enter")
     page.wait_for_url(base + "/")
     page.goto(base + "/?columns=year,title,number&widths=year:120,title:300&sort=title&group=Year")
-    headers = page.locator(".table-scroll thead th")
+    headers = page.locator(".table-scroll thead th:has(.column-resize)")
     title = page.locator(".column-resize[data-column=title]")
     order = page.locator(".catalog-filters input[name=order]")
     headers.nth(1).locator("a").drag_to(headers.nth(0))
     assert order.input_value() == "title,year,number"
     assert headers.nth(0).get_attribute("aria-sort") == "ascending"
-    assert headers.nth(3).inner_text() == "Actions"
+    assert page.locator(".table-scroll thead th").first.inner_text() == "Actions"
+    assert headers.count() == 3
     assert page.locator(".table-scroll tbody tr.group-row th").get_attribute("colspan") == "4"
-    assert "An example movie" in page.locator(".table-scroll tbody td").first.inner_text()
+    assert (
+        "An example movie" in page.locator(".table-scroll tbody td:nth-child(2)").first.inner_text()
+    )
     assert page.locator(".column-moving,.column-before,.column-after").count() == 0
     title.press("Alt+ArrowRight")
     title.press("Alt+ArrowRight")

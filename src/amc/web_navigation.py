@@ -78,7 +78,7 @@ CSS = """
   #catalog-keyboard.phone-list .table-scroll td[data-phone=field]::before {flex-shrink:0;max-width:48%;content:attr(data-caption) " ";font-weight:600}
   #catalog-keyboard.phone-list .table-scroll td[data-phone=field]:empty {display:none}
   #catalog-keyboard.phone-list .table-scroll table td:has(.row-actions) {
-    grid-column:1/-1;position:static;box-shadow:none;background:transparent;
+    order:1;grid-column:1/-1;position:static;box-shadow:none;background:transparent;
     display:flex;align-items:start;flex-wrap:wrap;gap:.4rem;border-top:1px solid var(--line)
   }
   #catalog-keyboard.phone-list .table-scroll .row-actions {width:auto;max-width:100%;margin-left:auto}
@@ -372,7 +372,7 @@ function mobileList(main) {
     const labels=[...table.tHead.rows[0].cells].map(th=>
       (th.querySelector("a") || th).textContent.replace(/[▼▲]$/,"").trim());
     for (const cell of table.querySelectorAll("tbody td")) {
-      const field=columns[cell.cellIndex];
+      const field=columns[cell.cellIndex - (labels.length - columns.length)];
       if (!field || field==="poster") continue;
       cell.dataset.phone=field==="title" ? "title" : "field";
       cell.dataset.caption=labels[cell.cellIndex];

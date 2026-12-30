@@ -1315,7 +1315,7 @@ def render_catalog(
                 editable = cell_attributes(movie, column) if csrf else ""
                 rendered.append(f"<td{editable}>{cells[column]}</td>")
         hidden_cover = " data-has-poster" if "poster" not in columns and has_poster(movie) else ""
-        return f"<tr{tag_class(movie)}{drop_target(movie)}{hidden_cover}>{''.join(rendered)}{row_actions(movie, index)}</tr>"
+        return f"<tr{tag_class(movie)}{drop_target(movie)}{hidden_cover}>{row_actions(movie, index)}{''.join(rendered)}</tr>"
 
     def card(movie: Movie, index: int) -> str:
         anchor = movie_anchor(movie.number, index)
@@ -1395,6 +1395,7 @@ def render_catalog(
     column_sizes = (
         f"<colgroup data-columns='{','.join(columns)}' data-state='{detail_query}' "
         f"data-reorder='{reorder_hint}'>"
+        + ("<col class='actions-column'>" if csrf else "")
         + "".join(
             f"<col style='width:{sizes_by_column[key]}px'>" if key in sizes_by_column else "<col>"
             for key in columns
@@ -1521,7 +1522,7 @@ def render_catalog(
         )
     table = (
         "<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable movie table'>"
-        f"<table><caption class='sr-only'>Movie catalog</caption>{column_sizes}<thead><tr>{headings}{action_heading}"
+        f"<table><caption class='sr-only'>Movie catalog</caption>{column_sizes}<thead><tr>{action_heading}{headings}"
         f"</tr></thead><tbody>{rows}</tbody></table></div>"
     )
     results = (
@@ -2349,7 +2350,7 @@ input[type=checkbox],input[type=radio] {{accent-color:var(--accent)}}
 .row-actions[open] {{width:min(12rem,45vw)}}
 .row-actions :is(form,label,input,button) {{min-width:0;max-width:100%;overflow-wrap:anywhere}}
 /* Scroll the action column with its row, keeping narrow columns unobstructed. */
-.table-scroll td:has(>.row-actions) {{border-inline-start:1px solid var(--line)}}
+.table-scroll td:has(>.row-actions) {{border-inline-end:1px solid var(--line)}}
 .editor-form {{grid-template-columns:minmax(0,1fr)}}
 .editor-form legend {{font-weight:700;color:var(--accent);padding:0 .4rem}}
 .editor-form label {{min-width:0;overflow-wrap:anywhere;align-content:start}}
@@ -2712,8 +2713,10 @@ if (sizing) {
   const columns = sizing.dataset.columns.split(",");
   const orderField = field.form.elements.order;
   const order = [...columns];
-  const colNodes = [...sizing.children];
-  const headers = [...table.tHead.rows[0].cells];
+  // Edit commands lead the row and are never part of the reorderable data.
+  const offset = sizing.querySelector(".actions-column") ? 1 : 0;
+  const colNodes = [...sizing.children].slice(offset);
+  const headers = [...table.tHead.rows[0].cells].slice(offset);
   const sizes = new Map();
   for (const pair of field.value.split(",").filter(Boolean)) {
     const split = pair.lastIndexOf(":");
@@ -2721,7 +2724,7 @@ if (sizing) {
   }
   const clamp = value => Math.max(48, Math.min(800, Math.round(value)));
   const widths = [];
-  const actions = headers[columns.length];
+  const actions = offset ? table.tHead.rows[0].cells[0] : null;
   let normal;
   function paint() {
     table.classList.add("sized-columns");
@@ -2761,10 +2764,10 @@ if (sizing) {
     const from = order.indexOf(key);
     if (from === to || to < 0 || to >= order.length) return;
     const before = to > from ? to + 1 : to;
-    sizing.insertBefore(sizing.children[from], sizing.children[before] || null);
+    sizing.insertBefore(sizing.children[from + offset], sizing.children[before + offset] || null);
     for (const row of table.rows) {
-      if (row.cells.length !== headers.length) continue; // Group heading.
-      row.insertBefore(row.cells[from], row.cells[before] || null);
+      if (row.cells.length !== headers.length + offset) continue; // Group heading.
+      row.insertBefore(row.cells[from + offset], row.cells[before + offset] || null);
     }
     order.splice(from, 1);
     order.splice(to, 0, key);
@@ -2799,7 +2802,7 @@ if (sizing) {
         }
       };
       heading.onpointerup = up => {
-        if (up.pointerId === event.pointerId && destination) moveColumn(key, destination.cellIndex);
+        if (up.pointerId === event.pointerId && destination) moveColumn(key, destination.cellIndex - offset);
       };
       heading.onlostpointercapture = () => {
         heading.onpointermove = heading.onpointerup = heading.onlostpointercapture = null;

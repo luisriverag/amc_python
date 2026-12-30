@@ -44,6 +44,7 @@ _CHOICES = {
     "script_scope": ("selected", "visible", "checked", "all"),
 }
 _LIMITS = {
+    "classic_divider": 900,
     "recent_catalogs": MAX_RECENT,
     "picture_width": MAX_PICTURE_SIDE,
     "picture_height": MAX_PICTURE_SIDE,
@@ -79,6 +80,8 @@ class DesktopOptions:
     whole_ratings: bool = False
     live_movie_row: bool = False
     expand_thumbnails: bool = True
+    classic_amc: bool = False
+    classic_divider: int = 300
     side_by_side: bool = False
     inline_edit: bool = False
     proxy_keyring: bool = False

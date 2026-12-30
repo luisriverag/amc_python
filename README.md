@@ -13,6 +13,11 @@ Bring along your linked posters, custom fields, Extras and HTML templates.
 This page describes **main** (`0.9.5rc3`), including [changes since the last release](CHANGELOG.md#unreleased).
 For the latest web workspace, run from source or rebuild the Docker service after pulling.
 
+**Prefer the original AMC layout?** On desktop, open **View → Classic AMC…**,
+enable the preset, save and restart. In the browser, choose **Workspace →
+Classic AMC**. Both versions put a compact list beside the current record
+and let you [restore your previous workspace](docs/amc-look-and-feel.md).
+
 > [!CAUTION]
 > Back up the catalog and its picture folders before testing the port.
 > Work on a copy. Confirmed edits can write immediately. Check the

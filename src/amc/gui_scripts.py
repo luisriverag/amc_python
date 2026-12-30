@@ -267,8 +267,30 @@ class ScriptManager:
         self.choices: ScriptChoiceList | None = None
         self.result_summary = ""
         self.result_details = ""
-        self.results_panel = results_panel = ttk.Frame(self.dialog)
-        results_panel.grid(row=5, column=0, sticky="nsew", padx=12, pady=4)
+        workspace = ttk.Frame(self.dialog)
+        workspace.grid(row=5, column=0, sticky="nsew", padx=12, pady=4)
+        workspace.rowconfigure(0, weight=1)
+        workspace.columnconfigure(1, weight=1)
+        library = ttk.LabelFrame(workspace, text=self.say("Scripts"))
+        self.library = tk.Listbox(
+            library, width=22, height=6, exportselection=False, activestyle="dotbox"
+        )
+        scroll = ttk.Scrollbar(library, command=self.library.yview)
+        scroll.pack(side="right", fill="y")
+        self.library.configure(yscrollcommand=scroll.set)
+        self.library.pack(fill="both", expand=True)
+        self.library.bind("<<ListboxSelect>>", self.pick_from_library)
+
+        def fit_library(event: tk.Event | None = None) -> None:
+            if self.listed and workspace.winfo_width() >= library.winfo_reqwidth() + 470:
+                library.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+            else:
+                library.grid_remove()
+
+        self.fit_library = fit_library
+        workspace.bind("<Configure>", fit_library)
+        self.results_panel = results_panel = ttk.Frame(workspace)
+        results_panel.grid(row=0, column=1, sticky="nsew")
         results_panel.columnconfigure(0, weight=1)
         results_panel.rowconfigure(1, weight=1)
         self.results = tk.Text(results_panel, width=55, height=10, state="disabled", wrap="word")
@@ -364,6 +386,9 @@ class ScriptManager:
     def _build_actions(self) -> None:
         actions = ttk.Frame(self.dialog)
         actions.grid(row=6, column=0, sticky="e", padx=12, pady=4)
+        self.progress = ttk.Progressbar(self.dialog, mode="determinate", length=90)
+        self.progress.grid(row=8, column=0, sticky="ew", padx=12, pady=(0, 4))
+        self.progress.grid_remove()
         self.close_button = ttk.Button(actions, text="Close", command=self.cancel_or_close)
         self.close_button.pack(side="left")
         self.debug_button = ttk.Button(
@@ -677,7 +702,19 @@ class ScriptManager:
         info = inspect_script(path)
         return with_default_values(info) if path in self.restored else info
 
+    def pick_from_library(self, _event: tk.Event) -> None:
+        selected = self.library.curselection()
+        if selected and selected[0] != self.script_choice.current() and not self.preview_running:
+            self.script_choice.current(selected[0])
+            self.select_script()
+
     def select_script(self, _event: tk.Event | None = None) -> None:
+        self.library.selection_clear(0, "end")
+        index = self.script_choice.current()
+        if index >= 0:
+            self.library.selection_set(index)
+            self.library.activate(index)
+            self.library.see(index)
         self.clear_preview()
         path = self.selected_path()
         self.debug_button.configure(state="disabled")
@@ -761,6 +798,10 @@ class ScriptManager:
             # A script that was just opened or saved must not be hidden by the filter.
             index, listed, chosen = 0, self.paths, preferred[0]
         self.listed = list(listed)
+        self.library.delete(0, "end")
+        if listed:
+            self.library.insert("end", *(path.name for path in listed))
+        self.fit_library()
         self.language_choice.current(index)
         self.script_choice.configure(
             values=[
@@ -1188,8 +1229,13 @@ class ScriptManager:
     def set_running(self, running: bool) -> None:
         """Lock the controls during a preview. Close then cancels it."""
         self.preview_running = running
+        self.library.configure(state="disabled" if running else "normal")
         if running:
             self.cancel_requested = False
+            self.progress.configure(value=0, maximum=len(self.movies) or 1)
+            self.progress.grid()
+        else:
+            self.progress.grid_remove()
         state = "disabled" if running else "!disabled"
         for control in (
             *self.sources.winfo_children(),
@@ -1362,6 +1408,7 @@ class ScriptManager:
             self.show(self.say("Failed: {error}", error=local_error(self.window, error)))
             return
         for index, movie in enumerate(self.movies or [Movie()], 1):
+            self.progress.configure(value=index)
             self.dialog.title(f"{caption} ({index}/{len(self.movies) or 1})")
             if debugger:
                 debugger.number = movie.number

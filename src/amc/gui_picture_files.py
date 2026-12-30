@@ -196,6 +196,22 @@ class NamingFields:
         )
 
 
+class TransferRoute:
+    """Show the current source and destination together without opening files."""
+
+    def __init__(self, parent: tk.Misc, source: str, target: str) -> None:
+        self.frame = ttk.Frame(parent, padding=(4, 3))
+        self.frame.columnconfigure(0, weight=1, uniform="path")
+        self.frame.columnconfigure(2, weight=1, uniform="path")
+        self.source = ttk.Label(
+            self.frame, text=source, anchor="e", wraplength=216, justify="right"
+        )
+        self.source.grid(row=0, column=0, sticky="ew")
+        ttk.Label(self.frame, text="->").grid(row=0, column=1, padx=6)
+        self.target = ttk.Label(self.frame, text=target, wraplength=216, justify="left")
+        self.target.grid(row=0, column=2, sticky="ew")
+
+
 def movie_scopes(window: CatalogWindow) -> dict[str, str]:
     """Return the movie choices with their counts."""
     counts = {

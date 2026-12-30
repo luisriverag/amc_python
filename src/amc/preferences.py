@@ -261,6 +261,7 @@ class CatalogView:
     divider: int
     page: int
     row_keys: tuple[str, ...] = ()
+    classic: bool = False
 
 
 def _catalog_views(records: object) -> tuple[CatalogView, ...]:
@@ -307,6 +308,7 @@ def _catalog_views(records: object) -> tuple[CatalogView, ...]:
                         item["divider"],
                         item["page"],
                         tuple(keys),
+                        item.get("classic") is True,
                     )
                 )
     return tuple(views)

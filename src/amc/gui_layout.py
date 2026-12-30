@@ -268,7 +268,7 @@ def bitmap_icon(path: Path, name: str) -> Image.Image | None:
 def _set_toolbar_icon(self: CatalogWindow, button: ttk.Button, name: str) -> None:
     theme = self.icon_theme.get()
     if theme == "Text only":
-        button.configure(image="")
+        button.configure(image="", compound="left")
         return
     if name not in self._toolbar_icons:
         glyph = Image.new("RGBA", (48, 48))
@@ -303,7 +303,7 @@ def _set_toolbar_icon(self: CatalogWindow, button: ttk.Button, name: str) -> Non
         self._toolbar_icons[name] = _tk_photo(
             glyph.resize((size, size), Image.Resampling.LANCZOS), master=self
         )
-    button.configure(image=self._toolbar_icons[name], compound="left")
+    button.configure(image=self._toolbar_icons[name], compound="image" if self.classic else "left")
 
 
 def _configure_toolbar(
@@ -311,7 +311,15 @@ def _configure_toolbar(
 ) -> None:
     self._toolbar_controls[area] = {str(button.cget("text")): button for button in buttons}
     controls: list[tk.Widget] = []
-    self._toolbar_layouts[area] = (controls, _wrap_toolbar(parent, controls))
+
+    def reflow() -> None:
+        if self.classic_bar:
+            self.classic_bar.arrange()
+
+    self._toolbar_layouts[area] = (
+        controls,
+        reflow if self.classic else _wrap_toolbar(parent, controls),
+    )
     self._refresh_toolbar_commands(area)
 
 
@@ -523,7 +531,7 @@ def apply_layout(self: CatalogWindow) -> None:
         for widget in self._table_widgets:
             widget.grid()
     self.details_tabs.pack_forget()
-    self.poster.pack_forget()
+    self.poster.hide()
     self.html_view.pack_forget()
     details_visible = str(self.details_frame) in self.catalog_panes.panes()
     docked = self.picture_visible.get() and not self.undocked.get()
@@ -535,8 +543,11 @@ def apply_layout(self: CatalogWindow) -> None:
     else:
         if not details_visible:
             self.catalog_panes.add(self.details_frame, weight=0)
-        if docked:
+        if docked and self.classic and show_details:
+            self.poster.under_list()
+        elif docked:
             self.poster.pack(
+                in_=self.details_frame,
                 side="left",
                 fill="y" if show_details else "both",
                 expand=not show_details,
@@ -546,6 +557,10 @@ def apply_layout(self: CatalogWindow) -> None:
             self.html_view.pack(fill="both", expand=True)
         elif mode in {"Details", "Thumbnails"}:
             self.details_tabs.pack(side="left", fill="both", expand=True)
+    if self.extras_dock:
+        self.extras_dock.arrange()
+    if self.classic:
+        self._apply_movie_columns()
     self._keep_results_visible()
     self.show_selected()
     resize_state = "disabled" if hidden else "normal"
@@ -600,6 +615,23 @@ def _layout_changed(self: CatalogWindow) -> None:
 
 
 def _apply_movie_columns(self: CatalogWindow) -> None:
+    if self.classic:
+        compact = not self.stretched.get() and self.layout.get() in {"Details", "HTML"}
+        if compact != getattr(self, "_compact_list", False):
+            self._compact_list = compact
+            if compact:
+                self._normal_widths = {
+                    k: self.table.column(k, "width") for k in ("number", "checked", "title")
+                }
+                for key, width in (("number", 55), ("checked", 70), ("title", 125)):
+                    self.table.column(key, width=width, stretch=key == "title")
+            else:
+                for key, width in self._normal_widths.items():
+                    self.table.column(key, width=width)
+            self._update_movie_sort_headings()
+        if compact:
+            self.table.configure(displaycolumns=("number", "title", "checked"))
+            return
     for key in self.table["columns"]:
         self.table.column(
             key,
@@ -687,6 +719,9 @@ def _start_movie_column_resize(self: CatalogWindow, event: tk.Event) -> str | No
 
 def _finish_movie_column_resize(self: CatalogWindow, _event: tk.Event | None) -> None:
     source, self._drag_column = self._drag_column, ""
+    if getattr(self, "_compact_list", False):
+        self._resizing_movie_column = False
+        return
     if source and _event and self.table.identify_region(_event.x, _event.y) == "heading":
         target = self._column_at(_event.x)
         order = list(self._preferences.movie_column_order)
@@ -751,7 +786,9 @@ def _arrange_movie_columns(self: CatalogWindow) -> None:
 
 def _toggle_file_toolbar(self: CatalogWindow) -> None:
     visible = self.show_file_toolbar.get()
-    if visible:
+    if self.classic_bar:
+        self.classic_bar.arrange()
+    elif visible:
         self.file_toolbar.pack(fill="x", pady=(0, 8), before=self.location_label)
     else:
         self.file_toolbar.pack_forget()
@@ -766,16 +803,19 @@ def _apply_toolbar_visibility(self: CatalogWindow) -> None:
         (self.picture_toolbar, self.show_picture_toolbar),
     ):
         toolbar.pack_forget()
-        if visible.get():
+        if visible.get() and not self.classic:
             toolbar.pack(fill="x", pady=(0, 8), before=self.catalog_panes)
     if self.show_extras_toolbar.get():
         self.extras_toolbar.grid()
     else:
         self.extras_toolbar.grid_remove()
+    if self.classic_bar:
+        self.classic_bar.arrange()
+    status = self.status_row if self.classic else self.status
     if self.show_status_bar.get():
-        self.status.pack(fill="x", pady=(6, 0))
+        status.pack(fill="x", pady=(6, 0))
     else:
-        self.status.pack_forget()
+        status.pack_forget()
 
 
 def _toolbar_visibility_changed(self: CatalogWindow) -> None:
@@ -793,6 +833,8 @@ def _toolbar_visibility_changed(self: CatalogWindow) -> None:
 def _update_movie_sort_headings(self: CatalogWindow) -> None:
     marker = " ▼" if self.sort_reverse else " ▲"
     for name, label, _ in MOVIE_TABLE_COLUMNS:
+        if getattr(self, "_compact_list", False) and name == "number":
+            label = "#"
         self.table.heading(
             name, text=local(self, label) + (marker if name == self.sort_field else "")
         )

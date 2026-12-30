@@ -75,7 +75,7 @@ _LONG_FIELDS = {"description": 6, "comments": 3}
 
 
 def _build_extras_tab(self: CatalogWindow) -> ttk.Frame:
-    extra_tab = ttk.Frame(self.details_tabs)
+    extra_tab = ttk.Frame(self.details_frame if self.classic else self.details_tabs)
     extra_tab.columnconfigure(0, weight=1)
     extra_tab.rowconfigure(0, weight=1)
     extra_tab.rowconfigure(1, weight=1)
@@ -93,6 +93,9 @@ def _build_extras_tab(self: CatalogWindow) -> ttk.Frame:
     for key, (label, width) in columns.items():
         self.extra_list.heading(key, text=local(self, label))
         self.extra_list.column(key, width=width, minwidth=24, stretch=key == "title")
+    if self.classic:
+        self.extra_list.column("title", width=82)
+        self.extra_list.column("category", width=86)
     scroll = ttk.Scrollbar(holder, orient="vertical", command=self.extra_list.yview)
     self.extra_list.configure(yscrollcommand=scroll.set)
     self._extra_group_names = []

@@ -47,7 +47,12 @@ apply. **Edit → Show results only** controls the same setting.
 
 **Movie → Loans** has its own search. Ctrl+F selects the query. Enter,
 F3 and **Find Next** advance through matching rows. Shift+F3 moves back.
-Use **Help** or F1 inside the window for loan instructions.
+Right-click a movie, borrower or loan or press Shift+F10 for commands that
+apply to the selection. **Loan history** adds a resizable pane below the
+current loans. Select a borrower to see their recorded checkouts and returns,
+or **Everyone** for the full history. The Movies selection stays in place.
+Choose **Loan history** again to close the pane. Use **Help** or F1 for loan
+instructions.
 
 ## Save, paste and renumber
 

@@ -31,6 +31,7 @@ from .collection_stats import (
 )
 from .gui_common import _SERVICE_ERRORS, _tk_photo, copy_png, make_modal
 from .gui_folders import pick
+from .gui_layout import _wrap_toolbar
 from .gui_picture_files import movie_scopes
 from .model import Movie
 from .storage import _atomic_binary
@@ -75,10 +76,6 @@ class StatisticsWindow:
             ttk.Button(buttons, text=self.say(label), command=command).pack(
                 side="right", padx=(0, 4)
             )
-        self.copy_picture = ttk.Button(
-            buttons, text=self.say("Copy Chart"), command=self.copy_chart
-        )
-        self.copy_picture.pack(side="right", padx=(0, 4))
         self._build_choices()
         self._build_results()
         dialog.bind("<Control-s>", lambda _event: self.save())
@@ -98,35 +95,6 @@ class StatisticsWindow:
         self.scopes = movie_scopes(self.window)
         self.charts = {self.say(label): key for key, label in DESKTOP_CHARTS.items()}
         self.scope = self._choice(options, "Movies", tuple(self.scopes))
-        self.chart = self._choice(options, "Chart", tuple(self.charts))
-        last = self.window._preferences.options
-        if last.chart_kind in DESKTOP_CHARTS:
-            self.chart.current(list(DESKTOP_CHARTS).index(last.chart_kind))
-        self.group = tk.BooleanVar(self.dialog, value=last.chart_group)
-        self.months = tk.BooleanVar(self.dialog, value=last.chart_empty_months)
-        self.group_box = ttk.Checkbutton(
-            options, text=self.say("Group values"), variable=self.group, command=self.changed
-        )
-        self.group_box.pack(anchor="w", pady=(6, 0))
-        self.months_box = ttk.Checkbutton(
-            options, text=self.say("Show empty months"), variable=self.months, command=self.changed
-        )
-        self.months_box.pack(anchor="w")
-        self.legend = tk.BooleanVar(self.dialog, value=last.chart_legend)
-        self.labels = tk.BooleanVar(self.dialog, value=last.chart_labels)
-        for label, variable in (("Show legend", self.legend), ("Show labels", self.labels)):
-            ttk.Checkbutton(
-                options, text=self.say(label), variable=variable, command=self.changed
-            ).pack(anchor="w")
-        copies = ttk.Frame(options)
-        copies.pack(anchor="w")
-        self.svg = ttk.Button(copies, text=self.say("Copy SVG"), width=-5, command=self.copy_svg)
-        self.svg.pack(side="left")
-        self.metafile = ttk.Button(
-            copies, text=self.say("Copy WMF"), width=-5, command=self.copy_metafile
-        )
-        if sys.platform == "win32":
-            self.metafile.pack(side="left", padx=4)
         ttk.Label(side, text=self.say("Count by")).pack(anchor="w")
         self.field_list = tk.Listbox(side, width=30, exportselection=False, activestyle="dotbox")
         scroll = ttk.Scrollbar(side, orient="vertical", command=self.field_list.yview)
@@ -155,6 +123,44 @@ class StatisticsWindow:
         self.panes = ttk.PanedWindow(self.dialog, orient="vertical")
         self.panes.pack(side="left", fill="both", expand=True, padx=(4, 8), pady=(8, 0))
         self.chart_frame = ttk.Frame(self.panes)
+        options = ttk.Frame(self.chart_frame)
+        options.pack(fill="x", pady=(0, 4))
+        self.chart = ttk.Combobox(options, width=15, values=tuple(self.charts), state="readonly")
+        self.chart.current(0)
+        self.chart.bind("<<ComboboxSelected>>", lambda _event: self.changed())
+        controls: list[tk.Widget] = [ttk.Label(options, text=self.say("Chart")), self.chart]
+        last = self.window._preferences.options
+        if last.chart_kind in DESKTOP_CHARTS:
+            self.chart.current(list(DESKTOP_CHARTS).index(last.chart_kind))
+        self.group = tk.BooleanVar(self.dialog, value=last.chart_group)
+        self.months = tk.BooleanVar(self.dialog, value=last.chart_empty_months)
+        self.group_box = ttk.Checkbutton(
+            options, text=self.say("Group values"), variable=self.group, command=self.changed
+        )
+        controls.append(self.group_box)
+        self.months_box = ttk.Checkbutton(
+            options, text=self.say("Show empty months"), variable=self.months, command=self.changed
+        )
+        controls.append(self.months_box)
+        self.legend = tk.BooleanVar(self.dialog, value=last.chart_legend)
+        self.labels = tk.BooleanVar(self.dialog, value=last.chart_labels)
+        for label, variable in (("Show legend", self.legend), ("Show labels", self.labels)):
+            controls.append(
+                ttk.Checkbutton(
+                    options, text=self.say(label), variable=variable, command=self.changed
+                )
+            )
+        self.copy_picture = ttk.Button(
+            options, text=self.say("Copy Chart"), width=-5, command=self.copy_chart
+        )
+        self.svg = ttk.Button(options, text=self.say("Copy SVG"), width=-5, command=self.copy_svg)
+        controls.extend([self.copy_picture, self.svg])
+        self.metafile = ttk.Button(
+            options, text=self.say("Copy WMF"), width=-5, command=self.copy_metafile
+        )
+        if sys.platform == "win32":
+            controls.append(self.metafile)
+        _wrap_toolbar(options, controls)
         self.canvas = tk.Canvas(self.chart_frame, background="white", highlightthickness=0)
         across = ttk.Scrollbar(self.chart_frame, orient="horizontal", command=self.canvas.xview)
         down = ttk.Scrollbar(self.chart_frame, orient="vertical", command=self.canvas.yview)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import tkinter as tk
 from collections.abc import Callable
 from dataclasses import replace
@@ -9,7 +10,7 @@ from tkinter import font as tk_font
 from tkinter import messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Any
 
-from .gui_common import _SERVICE_ERRORS, make_modal, show_context_help
+from .gui_common import _SERVICE_ERRORS, loan_event_row, make_modal, show_context_help
 from .model import Movie
 from .texts import local_error
 from .title_display import shown_title
@@ -78,6 +79,12 @@ class LoanManager:
         panes.add(lower, weight=1)
         self._build_borrowers(lower)
         self._build_lent(lower)
+        self.panes = panes
+        self.history: ttk.Treeview | None = None
+        self.history_frame: ttk.LabelFrame
+        self._context(self.movies, self.out_button, self.holder_button)
+        self._context(self.names, self.add_button, self.delete_button, self.history_button)
+        self._context(self.lent, self.in_button, self.history_button)
         self.refresh()
         chosen = [str(movie.number) for movie in window.selected_movies()]
         present = [row for row in chosen if self.movies.exists(row)]
@@ -97,6 +104,86 @@ class LoanManager:
         self.find_entry.bind("<Return>", self.find_next)
         self.dialog.bind("<Escape>", lambda _event: self.dialog.destroy())
         make_modal(self.dialog, focus=self.find_entry)
+
+    def _context(self, table: ttk.Treeview, *buttons: ttk.Button) -> None:
+        menu = tk.Menu(table, tearoff=False)
+        for button in buttons:
+            menu.add_command(label=button.cget("text"), command=button.invoke)
+
+        def popup(event: tk.Event) -> str:
+            if event.keysym == "F10":
+                x, y = table.winfo_rootx(), table.winfo_rooty()
+                if table.focus() and (box := table.bbox(table.focus())):
+                    y += box[1] + box[3]
+            else:
+                row = table.identify_row(event.y)
+                if not row:
+                    return "break"
+                if row not in table.selection():
+                    table.selection_set(row)
+                table.focus(row)
+                table.focus_set()
+                x, y = event.x_root, event.y_root
+            self.update_buttons()
+            for index, control in enumerate(buttons):
+                menu.entryconfigure(
+                    index, state="disabled" if control.instate(["disabled"]) else "normal"
+                )
+            try:
+                menu.tk_popup(x, y)
+            finally:
+                menu.grab_release()
+                if self.dialog.winfo_exists():
+                    self.dialog.grab_set()
+            return "break"
+
+        table.bind("<Shift-F10>", popup)
+        table.bind("<Button-2>" if sys.platform == "darwin" else "<Button-3>", popup)
+
+    def toggle_history(self) -> None:
+        if self.history is not None:
+            self._sorting.pop(self.history, None)
+            self.history_frame.destroy()
+            self.history = None
+            return
+        self.history_frame = ttk.LabelFrame(
+            self.panes, text=local(self.window, "Loan history"), padding=4
+        )
+        self.panes.add(self.history_frame, weight=1)
+        self.history = self._table(
+            self.history_frame,
+            (
+                ("date", "Date and time", 244),
+                ("action", "Action", 105),
+                ("number", "#", 55),
+                ("title", "Movie", 210),
+                ("borrower", "Borrower", 150),
+            ),
+            selectmode="browse",
+            height=4,
+        )
+        self.fill_history()
+
+    def fill_history(self) -> None:
+        if self.history is None:
+            return
+        self.history.delete(*self.history.get_children())
+        try:
+            events = self.service.loan_history()
+        except (TypeError, ValueError) as error:
+            messagebox.showerror(
+                local(self.window, "Could not read loan history"),
+                local_error(self.window, error),
+                parent=self.dialog,
+            )
+            return
+        name = self.borrower().casefold()
+        for event in reversed(events):
+            if name and name != event.borrower.casefold():
+                continue
+            when, action, *details = loan_event_row(event)
+            self.history.insert("", "end", values=(when, local(self.window, str(action)), *details))
+        self._apply_sort(self.history)
 
     def focus_find(self, event: tk.Event) -> str:
         self.find_entry.focus_set()
@@ -185,7 +272,7 @@ class LoanManager:
         panes.add(frame, weight=1)
         bar = ttk.Frame(frame)
         bar.pack(side="bottom", fill="x", pady=(6, 0))
-        self._button(bar, "Add...", self.add_borrower)
+        self.add_button = self._button(bar, "Add...", self.add_borrower)
         self.delete_button = self._button(bar, "Delete", self.delete_borrower)
         self.names = self._table(
             frame,
@@ -201,6 +288,7 @@ class LoanManager:
         bar = ttk.Frame(self.lent_frame)
         bar.pack(side="bottom", fill="x", pady=(6, 0))
         self.in_button = self._button(bar, "Check In", self.check_in)
+        self.history_button = self._button(bar, "Loan history", self.toggle_history)
         self.lent = self._table(self.lent_frame, _COLUMNS, selectmode="extended", height=6)
         self.lent.bind("<<TreeviewSelect>>", lambda _event: self.update_buttons())
 
@@ -279,10 +367,13 @@ class LoanManager:
 
     def fill_lent(self) -> None:
         name = self.borrower()
+        selected = self.lent.selection()
         self.lent.delete(*self.lent.get_children())
         for movie in self.service.movies_lent_to(name):
             self.lent.insert("", "end", str(movie.number), values=self._row(movie))
         self._apply_sort(self.lent)
+        self.lent.selection_set([row for row in selected if self.lent.exists(row)])
+        self.fill_history()
         title = local(self.window, "On loan")
         self.lent_frame.configure(text=f"{title}: {name}" if name else title)
         self.update_buttons()

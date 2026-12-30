@@ -7,6 +7,16 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Add reversible Classic AMC presets on desktop and web. Keep a compact
+  list beside movie details. On desktop, fit the cover under the list,
+  dock Extras when space permits and move Find below the record.
+- Group short editor fields, offer toolbar overflow and keyboard access to
+  the movie menu, and identify the active Preferences category.
+- Add a script library pane, live print preview, contextual chart controls,
+  loan history and source and destination summaries for transfers.
+- Compact the browser header and editor, restore the previous browser
+  workspace on request and prioritize movie titles on touch phones.
+
 - Confirm an existing script preview without repeating requests, preserve
   selection after renumbering and support virtual CopyFolder and DeleteFolder.
 - Check picture destinations against the approved rename plan, preserve

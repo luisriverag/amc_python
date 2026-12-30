@@ -10,7 +10,7 @@ import webbrowser
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from . import gui_commands
+from . import gui_classic, gui_commands
 from .gui_common import movie_web_url
 from .gui_extra_values import ExtraValuesDialog
 from .gui_shortcuts import use_list_keys
@@ -357,6 +357,7 @@ def _view_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     view_menu.add_command(
         label="Edit Preview Template...", command=lambda: self.edit_html_template(current=True)
     )
+    view_menu.add_command(label="Classic AMC...", command=lambda: gui_classic.choose(self))
     view_menu.add_command(label="Customize Toolbars...", command=self._customize_toolbars)
     icon_menu = tk.Menu(view_menu, tearoff=False)
     for theme in ICON_THEMES:
@@ -533,6 +534,23 @@ def _build_context_menu(self: CatalogWindow) -> None:
     self._selection_menu(menu)
     self.context_menu = menu
     self.table.bind("<Button-3>", self._show_context_menu)
+
+    def popup(event: tk.Event) -> str:
+        table = self.table
+        row = table.focus()
+        x = y = 4
+        if row and table.exists(row):
+            table.see(row)
+            if box := table.bbox(row):
+                x, y = box[0] + 5, box[1] + box[3]
+        try:
+            menu.tk_popup(table.winfo_rootx() + x, table.winfo_rooty() + y)
+        finally:
+            menu.grab_release()
+        return "break"
+
+    self.table.bind("<Shift-F10>", popup)
+    self.table.bind("<Menu>", popup)
 
 
 def _show_context_menu(self: CatalogWindow, event: tk.Event) -> None:

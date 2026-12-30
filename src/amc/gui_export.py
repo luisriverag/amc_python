@@ -21,7 +21,7 @@ from .csv_format import (
 )
 from .export_settings import XML_COPY_ENCODINGS, catalog_xml_encoding
 from .gui_common import _SERVICE_ERRORS, make_modal, open_with_default, translate_choices
-from .gui_picture_files import result_text
+from .gui_picture_files import TransferRoute, movie_scopes, result_text
 from .gui_saved_choices import SettingsBar
 from .picture_tools import ACTIONS, EXPORT_ACTIONS, INCLUDE, SOURCES, PictureJob, PictureResult
 from .sorting import SortKey, check_sort, format_sort, parse_sort, sort_choices
@@ -112,20 +112,13 @@ def _build_export_scope_controls(
 
     Returns the scope variable, the sort fields and the next unused grid row.
     """
-    counts = {
-        "all": len(self.service.catalog),
-        "selected": len(self.selected_movies()),
-        "checked": sum(1 for movie in self.service.catalog if movie.checked),
-        "visible": len(self.table.get_children()),
-    }
     scope = tk.StringVar(value="all")
     row = start_row
     ttk.Label(dialog, text=local(self, "Movies to include:")).grid(
         row=row, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0)
     )
     row += 1
-    for key in ("all", "selected", "checked", "visible"):
-        text = f"{local(self, key.capitalize())} ({counts[key]})"
+    for text, key in movie_scopes(self).items():
         ttk.Radiobutton(dialog, text=text, variable=scope, value=key).grid(
             row=row, column=0, columnspan=3, sticky="w", padx=24
         )
@@ -669,10 +662,15 @@ class ExportDialog:
             check=self.arguments,
         )
         self.saved.frame.grid(row=1, column=0, columnspan=2, sticky="w", padx=8, pady=(12, 0))
+        target = destination or "*." + format_name
+        if destination_exists:
+            target = local(window, "This file already exists: {name}").format(name=destination)
+        self.route = TransferRoute(parent, window.service.path.name, target)
+        self.route.frame.grid(row=2, column=0, columnspan=2, sticky="ew", padx=8, pady=(4, 0))
         if self.embedded:
             return
         buttons = ttk.Frame(dialog)
-        buttons.grid(row=2, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+        buttons.grid(row=3, column=0, columnspan=2, sticky="e", padx=8, pady=8)
         ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(
             side="left", padx=(0, 4)
         )

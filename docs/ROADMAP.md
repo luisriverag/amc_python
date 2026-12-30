@@ -80,7 +80,9 @@ Counts include each menu, toolbar and action row.
 | [Movie clipboard and numbering](desktop-workspace.md) | 1 | 0 | 1 |
 | [File, media and database import](desktop-wizards.md) | 2 | 0 | 2 |
 
-See the [look and feel review](amc-look-and-feel.md) for visual priorities.
+See the [look and feel review](amc-look-and-feel.md) for the sixteen visual priorities,
+implemented changes and checks still requiring installed builds. Both the
+desktop and web now offer a reversible Classic AMC workspace.
 The latest changes preserve selection through script updates, reuse reviewed
 results, validate picture names at Apply, add number shortcuts, accept
 nonconsecutive printed pages and expand checked Access comparisons.

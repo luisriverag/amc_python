@@ -3,7 +3,14 @@
 ## Browse report pages
 
 In **File → Print Preview**, choose the scope, ordering and paper settings.
-After previewing or exporting a report, the next print window restores your
+Turn on **Live preview** to replace the right-hand design controls with the
+report pages. Use **Previous** and **Next** while keeping the template list
+and scope in view. Changing the template, order, scope, artwork or paper
+rebuilds the report. Leave this off for large catalogs if rendering is slow.
+Turn it off again to return to the same design controls. This preview alone
+does not save your sorting preferences or write any report files.
+
+After opening the full preview or exporting a report, the next print window restores your
 movie scope and up to three sort fields with their directions. Scope means
 the current selection, checks or visible list, so check the counts again
 when switching catalogs. Sort fields missing from the new catalog are skipped.
@@ -136,7 +143,12 @@ sort rows and again to update the catalog view. The file order stays intact.
 
 ## Draw and export a chart
 
-In **Statistics**, choose a field and select **Pie chart** to compare
+In **Statistics**, choose the movie scope under the category list. Selecting
+a category reveals the chart toolbar directly above the graph. Chart type,
+grouping, label and copy commands follow the graph as you resize the panes.
+**General information** hides that toolbar and keeps the selected scope.
+
+Select **Pie chart** to compare
 categories. The largest categories get separate slices. Smaller ones can
 share an Others slice. A movie with multiple categories may contribute
 to several slices. Hover over a slice for its name and count. The table

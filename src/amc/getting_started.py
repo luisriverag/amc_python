@@ -185,10 +185,12 @@ def welcome(window) -> None:
         button.pack(fill="x", pady=3)
         buttons.append(button)
     from .accessibility import legacy_reference
+    from .gui_classic import choose
     from .workspace import workspace
 
     more = ttk.Frame(body)
     for caption, callback in (
+        ("Classic AMC...", partial(choose, window)),
         ("Where is this feature?", partial(legacy_reference, window)),
         ("Load Workspace", partial(workspace, window, False)),
         ("Save Workspace", partial(workspace, window, True)),

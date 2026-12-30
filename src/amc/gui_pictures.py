@@ -26,6 +26,7 @@ from .gui_common import (
 from .gui_folders import pick
 from .gui_picture_files import (
     NamingFields,
+    TransferRoute,
     ask_storage,
     movie_scopes,
     result_text,
@@ -909,15 +910,17 @@ class PictureManager:
             self.source_boxes[key] = box
         self._build_size()
         self._build_names()
+        self.route = TransferRoute(self.dialog, window.path.name, "")
+        self.route.frame.grid(row=6, column=0, columnspan=2, sticky="ew", padx=8)
         self.status = ttk.Label(self.dialog, wraplength=460, justify="left")
-        self.status.grid(row=6, column=0, columnspan=2, sticky="w", padx=8, pady=4)
+        self.status.grid(row=7, column=0, columnspan=2, sticky="w", padx=8, pady=4)
         ttk.Label(
             self.dialog,
             text=local(window, "Existing picture files are never changed or deleted."),
             wraplength=460,
-        ).grid(row=7, column=0, columnspan=2, sticky="w", padx=8)
+        ).grid(row=8, column=0, columnspan=2, sticky="w", padx=8)
         buttons = ttk.Frame(self.dialog)
-        buttons.grid(row=8, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+        buttons.grid(row=9, column=0, columnspan=2, sticky="e", padx=8, pady=8)
         self.review_button = ttk.Button(
             buttons, text=local(window, "Review names"), command=self.review_names
         )
@@ -1007,6 +1010,15 @@ class PictureManager:
 
     def clear(self, _event: tk.Event | None = None) -> None:
         self.reviewed = None
+        path = self.window.path
+        targets = {
+            "catalog_folder": str(path.parent),
+            "pictures_folder": str(path.parent / f"{path.stem}_pics"),
+        }
+        self.route.source.configure(text=f"{path.name} · {self.scope.get()}")
+        self.route.target.configure(
+            text=targets.get(self.actions[self.action.get()], self.action.get())
+        )
         self.status.configure(text="")
         self.review_button.state(
             ["!disabled" if self.actions[self.action.get()] == "rename" else "disabled"]

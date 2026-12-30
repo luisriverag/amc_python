@@ -1,12 +1,39 @@
 # Getting closer to Ant Movie Catalog 4.2
 
-**Start with the workspace.** Put the list, cover and editable movie record
-on screen together. Keep the current movie in place when moving between
-browsing, editing, script lookup and Extras. This would change the feel of
-every session, even though the [control checklist](upstream/interface-checklist.tsv)
-already counts most of these commands as available.
+## Try Classic AMC
 
-## Evidence and limits
+**Desktop.** Open **View → Classic AMC…** for a schematic preview, or
+**Get started → Show more tools → Classic AMC…**. Enable the checkbox,
+save and restart. The same switch is in **Preferences → Movie list**.
+Clear it and restart to return to the normal layout. The preset does not
+rewrite your usual column order, hidden columns or startup layout.
+The Classic divider is saved on close. When per-catalog views are enabled
+the two layouts have separate entries in the recent view history.
+
+**Browser.** Choose **Workspace → Classic AMC**. To undo the change in
+the same browser, choose **Restore previous workspace** before resetting
+or loading another workspace. See [browser storage and saved views](web.md#catalog-workspace).
+There is no need to change the catalog file or server settings.
+
+## What changed in the sixteen areas
+
+| Review items | Current behavior | Remaining comparison |
+| --- | --- | --- |
+| 1–3. Workspace, record and artwork | The [desktop](desktop-editor.md) puts a fitted cover below the list and shows an editable record next to it. Short fields share a row. Extras use a right pane when space permits and a tab otherwise. | Changing the preset requires a restart. Save or cancel a draft before changing Extras. |
+| 4–5. Toolbar and Find | One icon row uses the existing commands. **More** holds overflow. Hover or focus a button for its label. Find sits below the record and keeps the full list by default. Choose **Show results only** to filter. Escape in Find returns focus to the list. Status panels show current, selected and checked movies. | Toolbars remain fixed to the window. Catalog changes save on confirmation, so the status bar has no persistent unsaved catalog flag. |
+| 6–8. List, keyboard and dialogs | The Classic list shows number, title and check state. **Stretch List** uses the configured grid. Shift+F10 opens the movie menu at the focused row. Preferences shows the active category above its fields. | Custom columns remain in the full grid. Compare native focus cues and high DPI fonts on Windows. |
+| 9. Scripts | The [script library](desktop-debugger.md) sits alongside the options on wide screens. Progress and cancellation stay available during a run. | Lookup and script changes still require explicit review or confirmation. |
+| 10. Reports | [Live preview](desktop-reports.md) keeps page navigation beside template and scope controls. Turn it off to resume designing. | Use the full viewer to print. Browser pagination can differ from FreeReport. |
+| 11. Statistics and loans | Chart tools follow the graph. Loan history can stay open next to the active loan list. | Check chart and splitter spacing on installed systems. |
+| 12. Transfer | [Import, export and picture operations](desktop-wizards.md) expose more source and destination information before confirmation. | File dialogs remain platform-specific. |
+| 13–14. Catalog | The header fits a single row when space permits. Compact actions and the Classic split leave room for details beside the list. | Long labels can still wrap. |
+| 15–16. Editor and phones | The editor groups navigation and save actions. Cancel returns to the catalog with draft protection. The [mobile list](web-mobile.md) reduces controls before the first movie. | Verify touch and native keyboard behavior on physical phones. |
+
+The following review records the baseline and design targets used for this
+work. The [functional comparison](upstream/interface-checklist.tsv) tracks
+behavior separately.
+
+## Original review evidence and limits
 
 I compared the retained [AMC forms and handlers](../src/original/Movie%20Catalog/)
 with AMC Python using the five-movie sample. I inspected Linux Tk under Xvfb
@@ -23,7 +50,7 @@ dock. The picture window is docked under the list. Find has a bottom dock.
 These are designer dimensions. Runtime choices and saved settings change
 them. Use the proportions as a starting point, with content-based minimums.
 
-## First implementation pass
+## Original workspace targets
 
 Offer a reversible **Classic AMC** preset. Keep existing preferences and
 customized layouts intact. Show a preview, allow reset and offer the preset
@@ -94,5 +121,5 @@ browser history, link semantics and touch targets where they help.
 
 The twelve functional differences remain separately tracked. Keep unique
 movie IDs, recoverable originals, explicit script approval and checked database
-queries while improving presentation. These recommendations are design work
-to schedule, not a claim that the preset or redesigned windows already ship.
+queries while improving presentation. Use the current behavior table above to distinguish implemented changes
+from longer-term comparison targets.

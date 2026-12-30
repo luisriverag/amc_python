@@ -154,6 +154,7 @@ class DisplayPage(Page):
             "Text limit per cell (0 for all)", self.options.cell_text_limit, 0, 10000
         )
         self.heading("Movie details")
+        self.classic = self.check("Classic AMC (restart required)", self.options.classic_amc)
         self.side_by_side = self.check(
             "List and details side by side at startup", self.options.side_by_side
         )
@@ -183,6 +184,7 @@ class DisplayPage(Page):
                 icon_folder=self.icon_folder.get().strip(),
                 toolbar_bitmap=self.bitmap.get().strip(),
                 expand_thumbnails=self.expand.get(),
+                classic_amc=self.classic.get(),
                 side_by_side=self.side_by_side.get(),
                 inline_edit=self.inline_edit.get(),
                 details_background=self.details_background.value(),
@@ -824,11 +826,15 @@ class PreferencesWindow:
         self.page_list = tk.Listbox(
             dialog, exportselection=False, activestyle="dotbox", width=22, height=len(PAGES)
         )
+        self.category = ttk.Label(dialog, anchor="w", padding=(6, 4), relief="groove")
+        self.category.grid(row=0, column=1, sticky="new", padx=(6, 10), pady=(6, 0))
         self.page_list.grid(row=0, column=0, sticky="ns", padx=(10, 6), pady=10)
         self.pages = []
         for kind in PAGES:
             frame = ttk.Frame(dialog, padding=(6, 10, 12, 0))
-            frame.grid(row=0, column=1, sticky="nsew")
+            frame.grid(
+                row=0, column=1, sticky="nsew", pady=(self.category.winfo_reqheight() + 8, 0)
+            )
             self.pages.append(kind(window, frame))
             self.page_list.insert("end", local(window, kind.title))
         # Keep the older Folders shortcut in sync with the Export category.
@@ -920,6 +926,7 @@ class PreferencesWindow:
         chosen = self.page_list.curselection()
         for index, page in enumerate(self.pages):
             if chosen and index == chosen[0]:
+                self.category.configure(text=self.page_list.get(index))
                 page.frame.grid()
                 page.frame.tkraise()
             elif chosen:

@@ -24,6 +24,7 @@ from .gui_import import (
     picture_report,
 )
 from .gui_media_import import ask_media_import
+from .gui_picture_files import TransferRoute
 from .gui_preferences import proxy_ready
 from .import_xml import XML_SUFFIXES
 from .media import movie_from_media
@@ -81,6 +82,9 @@ def import_wizard(window: CatalogWindow) -> None:
     filename = ttk.Entry(panel, width=32, state="readonly")
     filename.grid(row=1, column=0, sticky="ew", padx=(0, 6))
 
+    route = TransferRoute(body, "", window.path.name)
+    route.frame.grid(row=1, columnspan=2, sticky="ew", pady=(6, 0))
+
     def selection() -> str:
         return next(iter(sources.selection()), "csv")
 
@@ -98,6 +102,7 @@ def import_wizard(window: CatalogWindow) -> None:
             )
             if selected:
                 paths[key].set(selected)
+                route.source.configure(text=Path(selected).name)
                 filename.xview_moveto(1)
 
     choose = ttk.Button(panel, text=local(dialog, "Browse..."), command=browse)
@@ -106,6 +111,7 @@ def import_wizard(window: CatalogWindow) -> None:
     def changed(event: tk.Event | None = None) -> None:
         key = selection()
         caption, suffixes = formats[key]
+        route.source.configure(text=Path(paths[key].get()).name or local(dialog, caption))
         if suffixes:
             summary.configure(text=f"{local(dialog, caption)}\n{suffixes}")
             filename.configure(textvariable=paths[key])
@@ -140,7 +146,7 @@ def import_wizard(window: CatalogWindow) -> None:
         return "break"
 
     actions = ttk.Frame(body)
-    actions.grid(row=1, columnspan=2, sticky="e", pady=(12, 0))
+    actions.grid(row=2, columnspan=2, sticky="e", pady=(6, 0))
     ttk.Button(actions, text=local(dialog, "Cancel"), command=dialog.destroy).pack(
         side="left", padx=6
     )

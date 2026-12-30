@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import sys
 import tkinter as tk
@@ -41,6 +42,8 @@ from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
+    from tkinterweb import HtmlFrame
+
     from .gui import CatalogWindow
 
 
@@ -164,6 +167,7 @@ def print_preview(self: CatalogWindow) -> None:
     design.rowconfigure(12, weight=1)
 
     def refresh(index: int = 0) -> None:
+        queue_proof()
         selected.delete(0, "end")
         for key in columns:
             selected.insert("end", styles.get(key, ColumnStyle()).caption or labels[key])
@@ -714,7 +718,7 @@ def print_preview(self: CatalogWindow) -> None:
                 local(dialog, "Report"), local_error(dialog, error), parent=viewer or dialog
             )
 
-    def pages() -> tuple[str, int, int, int]:
+    def pages(*, remember: bool = True) -> tuple[str, int, int, int]:
         width, height = {"A5": (148, 210), "Letter": (216, 279)}.get(paper.get(), (210, 297))
         if orientation.current() == 1:
             width, height = height, width
@@ -729,8 +733,86 @@ def print_preview(self: CatalogWindow) -> None:
             ),
         )
         document = content(layout["layout"], layout["accent"])
-        remember_order()
+        if remember:
+            remember_order()
         return document, width, height, capacity
+
+    # Keep the template list and sorting controls available during proofing.
+    # Defer the HTML widget and the potentially costly full report until requested.
+    live = tk.BooleanVar(dialog)
+    proof = ttk.LabelFrame(body, text=local(dialog, "Live preview"), padding=4)
+    proof.columnconfigure(0, weight=1)
+    proof.rowconfigure(1, weight=1)
+    bar = ttk.Frame(proof)
+    bar.grid(row=0, column=0, sticky="ew", pady=(0, 4))
+    sheets: list[str] = []
+    position = 0
+    pending: str | None = None
+
+    viewer: HtmlFrame | None = None
+
+    def turn(delta: int) -> None:
+        nonlocal position
+        position = max(0, min(position + delta, len(sheets) - 1))
+        previous.state(["disabled" if position == 0 else "!disabled"])
+        following.state(["disabled" if position + 1 >= len(sheets) else "!disabled"])
+        if sheets and viewer is not None:
+            counter.configure(text=f"{position + 1} / {len(sheets)}")
+            viewer.load_html(sheets[position])
+
+    def redraw() -> None:
+        nonlocal pending
+        pending = None
+        if not live.get() or viewer is None:
+            return
+        sheets.clear()
+        try:
+            document, _, _, capacity = pages(remember=False)
+            sheets.extend(layouts.preview_pages(document, capacity))
+        except _SERVICE_ERRORS as error:
+            counter.configure(text="—")
+            viewer.load_html("<p>" + html.escape(local_error(dialog, error)) + "</p>")
+        turn(0)
+
+    def queue_proof(*args: object) -> None:
+        nonlocal pending
+        if live.get() and pending is None:
+            pending = dialog.after_idle(redraw)
+
+    def toggle_proof() -> None:
+        nonlocal viewer
+        if live.get():
+            design.grid_remove()
+            proof.grid(row=0, column=3, rowspan=row + 10, sticky="nsew", padx=8, pady=8)
+            if viewer is None:
+                from tkinterweb import HtmlFrame
+
+                viewer = HtmlFrame(proof, messages_enabled=False, zoom=0.65)
+                viewer.grid(row=1, column=0, sticky="nsew")
+            queue_proof()
+        else:
+            proof.grid_remove()
+            design.grid()
+
+    previous = ttk.Button(bar, text=local(dialog, "Previous"), width=-3, command=lambda: turn(-1))
+    previous.pack(side="left")
+    counter = ttk.Label(bar, width=12, anchor="center")
+    counter.pack(side="left", expand=True)
+    following = ttk.Button(bar, text=local(dialog, "Next"), width=-3, command=lambda: turn(1))
+    following.pack(side="right")
+    ttk.Checkbutton(
+        body, text=local(dialog, "Live preview"), variable=live, command=toggle_proof
+    ).grid(row=row + 7, column=2, sticky="w")
+    for option in (scope, artwork, *(direction for _, direction in sort.rows)):
+        option.trace_add("write", queue_proof)
+    for combo in (template, language, paper, margin, orientation, *(box for box, _ in sort.rows)):
+        combo.bind("<<ComboboxSelected>>", queue_proof, add="+")
+
+    def cancel_redraw(event: tk.Event) -> None:
+        if event.widget is dialog and pending is not None:
+            dialog.after_cancel(pending)
+
+    dialog.bind("<Destroy>", cancel_redraw, add="+")
 
     actions = ttk.Frame(dialog)
     actions.grid(row=2, column=0, columnspan=2, sticky="e", padx=8)

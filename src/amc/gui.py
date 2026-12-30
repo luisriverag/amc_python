@@ -27,7 +27,9 @@ from . import (
     __version__,
     gui_advanced_search,
     gui_backups,
+    gui_classic,
     gui_commands,
+    gui_detail_docks,
     gui_editor,
     gui_export,
     gui_export_html,
@@ -141,6 +143,8 @@ class CatalogWindow(ttk.Frame):
     quick_menu: tk.Menu
     recent_catalog_menu: tk.Menu
     view_menu: tk.Menu
+    classic = False
+    overview: gui_detail_docks.Overview | None = None
     floating_picture: tk.Toplevel | None = None
     picture_menu: tk.Menu
     html_menu: tk.Menu
@@ -342,6 +346,11 @@ class CatalogWindow(ttk.Frame):
             default_preferences_path() if preferences_path is None else preferences_path
         )
         self._preferences = load_preferences(self.preferences_path)
+        self.classic = self._preferences.options.classic_amc
+        self._compact_list = False
+        self._normal_widths: dict[str, int] = {}
+        self._classic_ratio = self._preferences.options.classic_divider or 300
+        self.classic_bar: gui_classic.ClassicBar | None = None
         self.service = CatalogService(path, history_limit=self._preferences.history_limit)
         self._row_ids: dict[str, str] = {}
         self._row_revision = ""
@@ -356,17 +365,15 @@ class CatalogWindow(ttk.Frame):
         self._clipboard_dir = path.resolve().parent
         self._typed = ""
         self._typed_at = 0.0
-        self.results_only = tk.BooleanVar(self, value=True)
+        self.results_only = tk.BooleanVar(self, value=not self.classic)
+        initial_layout = "Details" if self.classic else self._preferences.layout
         self.stretched = tk.BooleanVar(
             self,
-            value=self._preferences.layout == "Thumbnails"
-            and self._preferences.options.expand_thumbnails,
+            value=initial_layout == "Thumbnails" and self._preferences.options.expand_thumbnails,
         )
-        self.last_pane_layout = self._preferences.layout
+        self.last_pane_layout = initial_layout
         self.saved_sash = 0
-        self.picture_visible = tk.BooleanVar(
-            self, value=self._preferences.layout in {"Poster", "Details"}
-        )
+        self.picture_visible = tk.BooleanVar(self, value=initial_layout in {"Poster", "Details"})
         self.undocked = tk.BooleanVar(self)
         self.floating_picture = None
         self.floating_label: tk.Label
@@ -375,7 +382,7 @@ class CatalogWindow(ttk.Frame):
         self._collection_rule = ""
         self._advanced_predicate: Predicate | None = None
         self.view_filter = tk.StringVar(value=self._preferences.view_filter)
-        self.layout = tk.StringVar(value=self._preferences.layout)
+        self.layout = tk.StringVar(value=initial_layout)
         self.html_preview_template = self._preferences.html_preview_template
         self._checking_updates = False
         self.sort_field = self._preferences.movie_sort_field
@@ -387,6 +394,10 @@ class CatalogWindow(ttk.Frame):
         self._build_action_toolbars()
         self._build_movie_table()
         self._build_details(master)
+        if self.classic:
+            self.classic_bar = gui_classic.ClassicBar(self)
+            self.find_bar.pack(fill="x", pady=(4, 0))
+            self.find_options.pack(fill="x", pady=(2, 0))
         self._apply_toolbar_visibility()
         self._bind_shortcuts()
         self._build_menu_bar(master)
@@ -438,7 +449,7 @@ class CatalogWindow(ttk.Frame):
         files = ttk.Frame(self)
         self.file_toolbar = files
         self.show_file_toolbar = tk.BooleanVar(self, value=self._preferences.show_file_toolbar)
-        if self.show_file_toolbar.get():
+        if self.show_file_toolbar.get() and not self.classic:
             files.pack(fill="x", pady=(0, 8))
         open_button = self._toolbar_button(files, "Open", self.open_catalog)
         save_button = self._toolbar_button(files, "Save As", self.save_as)
@@ -474,11 +485,14 @@ class CatalogWindow(ttk.Frame):
             file_buttons.append(self._toolbar_button(files, label, callback))
         self._configure_toolbar("File", files, file_buttons)
         self.location_label = ttk.Label(self, text=str(self.path))
-        self.location_label.pack(fill="x", pady=(0, 8))
+        if not self.classic:
+            self.location_label.pack(fill="x", pady=(0, 8))
 
     def _build_search_bar(self) -> None:
         bar = ttk.Frame(self)
-        bar.pack(fill="x", pady=(0, 8))
+        self.find_bar = bar
+        if not self.classic:
+            bar.pack(fill="x", pady=(0, 8))
         ttk.Label(bar, text="Search:").pack(side="left")
         self.search_entry = ttk.Entry(bar, textvariable=self.search_text)
         self.search_entry.pack(side="left", fill="x", expand=True, padx=6)
@@ -515,7 +529,9 @@ class CatalogWindow(ttk.Frame):
 
     def _build_filters(self) -> None:
         search_options = ttk.Frame(self)
-        search_options.pack(fill="x", pady=(0, 8))
+        self.find_options = search_options
+        if not self.classic:
+            search_options.pack(fill="x", pady=(0, 8))
         extra_filters = ttk.Frame(self)
         field_group = ttk.Frame(extra_filters)
         ttk.Label(field_group, text="Search in field:").pack(side="left", padx=(0, 4))
@@ -602,6 +618,20 @@ class CatalogWindow(ttk.Frame):
             search_options,
             [more, advanced_search_button, clear_filters_button, self.filter_summary],
         )
+        if self.classic:
+
+            def return_to_list(_event: tk.Event) -> str:
+                self._focus_catalog_results()
+                return "break"
+
+            self.search_entry.bind("<Escape>", return_to_list)
+            for label, direction in (("Find Previous", -1), ("Find Next", 1)):
+                ttk.Button(
+                    self.find_bar,
+                    text=local(self, label),
+                    width=-3,
+                    command=functools.partial(self._find_result, direction),
+                ).pack(side="left")
         self._arrange_filters = arrange_filters
         self.search_controls: dict[tk.Widget, str] = {
             field_combo: "Search in field",
@@ -653,6 +683,8 @@ class CatalogWindow(ttk.Frame):
             ("Renumber", self.renumber),
         ):
             parent = self.picture_toolbar if text in picture_actions else actions
+            if self.classic:
+                parent = self.file_toolbar
             button = self._toolbar_button(parent, text, command)
             if text in picture_actions:
                 picture_buttons.append(button)
@@ -673,7 +705,10 @@ class CatalogWindow(ttk.Frame):
             for name, _, _ in MOVIE_TABLE_COLUMNS
         }
         self.catalog_panes = ttk.Panedwindow(
-            self, orient="horizontal" if self._preferences.options.side_by_side else "vertical"
+            self,
+            orient="horizontal"
+            if self.classic or self._preferences.options.side_by_side
+            else "vertical",
         )
         self.catalog_panes.pack(fill="both", expand=True)
         table_frame = ttk.Frame(self.catalog_panes)
@@ -723,6 +758,10 @@ class CatalogWindow(ttk.Frame):
         horizontal_scroll.grid(row=1, column=0, sticky="ew")
         self._table_widgets = (self.table, vertical_scroll, horizontal_scroll)
         self.catalog_panes.bind("<Configure>", self._keep_results_visible)
+        if self.classic:
+            self.catalog_panes.bind(
+                "<Configure>", lambda _: gui_classic.restore_split(self), add="+"
+            )
         self.catalog_panes.bind("<ButtonRelease-1>", self._keep_results_visible)
         self._build_thumbnails(table_frame)
         self.table.bind(
@@ -737,7 +776,7 @@ class CatalogWindow(ttk.Frame):
             self.catalog_panes, text=local(self, "Movie details"), padding=6
         )
         self.details_frame = details_frame
-        self.poster = ttk.Label(details_frame, text="No poster", anchor="center")
+        self.poster = gui_detail_docks.Cover(self)
         self.poster.bind("<Double-1>", lambda _: self.view_picture())
         self._picture_clipboard: bytes | None = None
         if getattr(master, "TkdndVersion", None):
@@ -747,17 +786,32 @@ class CatalogWindow(ttk.Frame):
                 target.drop_target_register(DND_FILES)  # type: ignore[union-attr]
                 target.dnd_bind("<<Drop>>", self._drop_picture)  # type: ignore[union-attr]
         self.details_tabs = ttk.Notebook(details_frame)
-        self.details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
+        self.overview = gui_detail_docks.Overview(self) if self.classic else None
+        self.details = (
+            self.overview.body
+            if self.overview
+            else tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
+        )
         self.custom_details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
         extra_tab = self._build_extras_tab()
-        self.details_tabs.add(self.details, text=local(self, "Overview"))
+        self.details_tabs.add(self.overview or self.details, text=local(self, "Overview"))
         self.details_tabs.add(self.custom_details, text=local(self, "Custom Fields"))
         self.details_tabs.add(extra_tab, text=local(self, "Extras"))
+        self.extras_dock = gui_detail_docks.ExtrasDock(self, extra_tab) if self.classic else None
         self.details_tabs.enable_traversal()
         self.html_view = HtmlFrame(details_frame, messages_enabled=False)
         gui_commands.preview_menu(self)
         self._action_result = ""
-        self.status = ttk.Label(self, anchor="w")
+        self.status_row = ttk.Frame(self)
+        self.status = ttk.Label(self.status_row if self.classic else self, anchor="w")
+        if self.classic:
+            self.classic_checked, self.classic_selected, self.classic_current = (
+                ttk.Label(self.status_row, anchor="center", padding=(6, 1), relief="sunken")
+                for _ in range(3)
+            )
+            for field in (self.classic_checked, self.classic_selected, self.classic_current):
+                field.pack(side="right", padx=(3, 0))
+            self.status.pack(fill="x", expand=True)
 
     def _restore_movie(self) -> None:
         if not self._restore_view():
@@ -844,7 +898,7 @@ class CatalogWindow(ttk.Frame):
         preferences = replace(
             self._preferences,
             view_filter=self.view_filter.get(),
-            layout=self.layout.get(),
+            layout=self._preferences.layout if self.classic else self.layout.get(),
             window_width=width if width > 1 else self._preferences.window_width,
             window_height=height if height > 1 else self._preferences.window_height,
             history_limit=self.service.history_limit,
@@ -909,8 +963,13 @@ class CatalogWindow(ttk.Frame):
             divider,
             self._thumbnail_page,
             self._row_keys(rows),
+            self.classic,
         )
-        older = tuple(v for v in self._preferences.catalog_views if v.path != path)
+        older = tuple(
+            v
+            for v in self._preferences.catalog_views
+            if v.path != path or v.classic != self.classic
+        )
         self._preferences = replace(
             self._preferences, catalog_views=(view, *older)[:RECENT_CATALOG_LIMIT]
         )
@@ -923,7 +982,9 @@ class CatalogWindow(ttk.Frame):
         self.apply_layout()
         self.update_idletasks()
         if len(self.catalog_panes.panes()) == 2:
-            self.catalog_panes.sashpos(0, gui_layout.pane_extent(self) // 2)
+            self.catalog_panes.sashpos(
+                0, round(gui_layout.pane_extent(self) * (0.30 if self.classic else 0.50))
+            )
             self._keep_results_visible()
         self._save_preferences()
 
@@ -931,7 +992,14 @@ class CatalogWindow(ttk.Frame):
         if not self._preferences.remember_views:
             return False
         path = str(self.path.resolve())
-        view = next((v for v in self._preferences.catalog_views if v.path == path), None)
+        view = next(
+            (
+                v
+                for v in self._preferences.catalog_views
+                if v.path == path and v.classic == self.classic
+            ),
+            None,
+        )
         data = self._parse_filter(view.filters) if view else None
         self.layout.set(view.layout if view else "Details")
         self._thumbnail_page = view.page if view else 0
@@ -953,7 +1021,11 @@ class CatalogWindow(ttk.Frame):
         self.apply_layout()
         self.update_idletasks()
         if len(self.catalog_panes.panes()) == 2:
-            ratio = view.divider if view and view.divider else 500
+            ratio = (
+                view.divider
+                if view and view.divider
+                else (self._preferences.options.classic_divider if self.classic else 500)
+            )
             self.catalog_panes.sashpos(
                 0, round(gui_layout.pane_extent(self) * max(100, min(900, ratio)) / 1000)
             )
@@ -966,6 +1038,20 @@ class CatalogWindow(ttk.Frame):
     def _on_close(self) -> None:
         if hasattr(self, "table"):
             self._remember_view()
+            if (
+                self.classic
+                and len(self.catalog_panes.panes()) == 2
+                and self.catalog_panes.winfo_width() > 1
+            ):
+                ratio = round(
+                    1000 * self.catalog_panes.sashpos(0) / self.catalog_panes.winfo_width()
+                )
+                self._preferences = replace(
+                    self._preferences,
+                    options=replace(
+                        self._preferences.options, classic_divider=max(100, min(900, ratio))
+                    ),
+                )
             root = self.winfo_toplevel()
             zoom = root.state() == "zoomed" or (
                 sys.platform.startswith("linux") and bool(root.attributes("-zoomed"))
@@ -1061,7 +1147,10 @@ class CatalogWindow(ttk.Frame):
                 else ()
             )
             values = list(movie_row(movie))
-            values[4] = "☑" if movie.checked else "☐"
+            if self.classic:
+                values[4] = "[x]" if movie.checked else "[ ]"
+            else:
+                values[4] = "☑" if movie.checked else "☐"
             if self._custom_columns:
                 custom = {field.tag: field.value for field in custom_fields.fields(movie)}
                 values.extend(custom.get(tag, "") for tag in self._custom_columns.values())
@@ -1138,7 +1227,7 @@ class CatalogWindow(ttk.Frame):
         )
         self.status.configure(
             text=self._action_result
-            + summary
+            + (gui_classic.counts(self) if self.classic else summary)
             + (f" — {self._collection_rule}" if self._collection_rule else "")
             + (
                 f" — {local(self, 'advanced search active')}"
@@ -1373,6 +1462,23 @@ class CatalogWindow(ttk.Frame):
             )
             prefs = getattr(self, "_preferences", None)
             labels = (prefs.detail_fields if prefs else ()) or tuple(key for key, _ in values)
+            if self.overview and not (prefs and prefs.detail_fields):
+                labels = (
+                    "Original title",
+                    "Director",
+                    "Year",
+                    "Rating",
+                    "Category",
+                    "Country",
+                    "Actors",
+                    "Languages",
+                    "Source",
+                    "Borrower",
+                    "Color tag",
+                    "URL",
+                    "Description",
+                    "Comments",
+                )
             lines = [
                 f"{command_label(prefs.language if prefs else 'en', label)}: {mapping[label]}"
                 for label in labels
@@ -1380,9 +1486,16 @@ class CatalogWindow(ttk.Frame):
             ]
         self.details.configure(state="normal")
         self.details.delete("1.0", tk.END)
-        self.details.insert("1.0", "\n".join(lines))
+        if self.overview:
+            self.overview.render(
+                f"#{movie.number} · {shown_title(movie)}" if movie else "",
+                lines,
+                movie is not None and self.service.is_writable,
+            )
+        else:
+            self.details.insert("1.0", "\n".join(lines))
         self.details.configure(state="disabled")
-        if self.layout.get() == "Details":
+        if self.layout.get() == "Details" or (self.overview and self.layout.get() == "Thumbnails"):
             self._show_retained_details(movie)
         self._show_poster(movie)
         if self.layout.get() == "HTML":
@@ -1414,6 +1527,7 @@ class CatalogWindow(ttk.Frame):
     def _show_poster(self, movie: Movie | None) -> None:
         source = poster_source(movie, self.service.path) if movie is not None else None
         image = None
+        thumbnail = None
         status = local(self, "No poster assigned")
         if source is not None:
             try:
@@ -1424,9 +1538,10 @@ class CatalogWindow(ttk.Frame):
                 )
                 with Image.open(raw) as opened:
                     opened.thumbnail((320, 420), Image.Resampling.LANCZOS)
-                    image = _tk_photo(opened.copy(), master=self)
+                    thumbnail = opened.copy()
+                    image = _tk_photo(thumbnail, master=self)
             except (OSError, ValueError, UnidentifiedImageError, tk.TclError) as error:
-                image = None
+                image = thumbnail = None
                 status = local(self, "Poster could not be displayed: {error}").format(
                     error=local_error(self, error)
                 )
@@ -1442,7 +1557,10 @@ class CatalogWindow(ttk.Frame):
                 foreground=foreground,
             )
         self.poster_image = image
+        self.poster.source = thumbnail
+        self.poster.fitted = image
         self.poster.configure(image=image or "", text="" if image is not None else status)
+        self.poster.fit()
 
     def _show_html_preview(self, movie: Movie | None) -> None:
         """Render the selected movie through the chosen Individual template.

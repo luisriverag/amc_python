@@ -37,6 +37,19 @@ with hyphens, for example `add.png` or `toggle-checked.png`. Use images up
 to 512 pixels per side and 1 MiB. Missing images use the built-in theme.
 Text only hides all icons.
 
+- For the original workspace, enable **Movie list → Classic AMC** and
+  restart. In Details view, the fitted cover sits below the movie list.
+  Double-click it to open the picture viewer. The center **Overview** has
+  an **Edit** button that opens the record in place. Extras share the
+  right side when the details pane is wide enough. Drag the divider to
+  give the list more room and Extras return to a tab. While a draft is
+  open, save or cancel it before editing Extras. Turning Classic AMC off
+  restores your separate layout choices after restarting.
+- In the inline editor, short fields such as Year, Rating and User Rating
+  share a row when they fit. Make the window narrower to stack them
+  without losing the draft. Description and Comments grow taller with
+  the window. Classic AMC puts cast and credits ahead of picture and
+  media settings.
 - Open **Movie list** to choose a toolbar icon theme. Turn on **List and
   details side by side at startup** and reopen the app to place the list
   to the left of the details. Drag the divider to adjust the split.

@@ -2,6 +2,21 @@
 
 See the [AMC look and feel review](amc-look-and-feel.md) for the prioritized desktop and browser comparison.
 
+## Classic AMC verification
+
+The [desktop preset tests](../tests/gui/test_gui_classic.py) cover opting in
+and out, Find, keyboard menus, divider restoration, command overflow and
+the stretched list. The [dock tests](../tests/gui/test_gui_detail_docks.py)
+exercise cover proportions, Extras and editing during resizing. The
+[secondary pane tests](../tests/gui/test_gui_amc_panes.py) cover the script
+library, page viewer, statistics, loans and transfer dialogs.
+
+The browser sweep below was repeated during the workspace changes and
+reported zero layout warnings across 270 combinations. Separate
+[navigation tests](../tests/integration/test_web_navigation.py) exercise
+Classic AMC and restoration. The sweep does not cover every user-defined
+workspace or operating system font.
+
 ## Catalog and editor overlap checks
 
 Run `python tools/ux_check.py --layout --language en` with Node Playwright and

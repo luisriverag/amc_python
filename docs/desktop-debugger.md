@@ -1,6 +1,12 @@
 # Desktop Script Manager and debugger
 
-Open **Movie → AMC Script Manager…**. Choose **List…** to search the current
+Open **Movie → AMC Script Manager…**. In wide windows, the **Scripts**
+list beside the results follows the language filter and the script picker.
+Choose a name in either place to inspect its options. The list folds away
+in narrow windows. During a run, the progress bar tracks the current movie
+and **Cancel Preview** stops the batch.
+
+Choose **List…** to search the current
 language selection by file name, author, description, version or folder.
 Turn off **Detailed list** to show file names only. Press Down to move to
 the list and Enter to choose a script. Click a column heading to sort, then click again to reverse the order. The

@@ -389,6 +389,11 @@ WEB_TEXTS = {
         "Épinglez jusqu’à neuf commandes. Utilisez Alt+1 à Alt+9 pour les exécuter dans l’ordre.",
     ),
     "Filters and sorting": ("Filtros y orden", "Filtres et tri"),
+    "Restore previous workspace": ("Restaurar espacio anterior", "Rétablir l’espace précédent"),
+    "List on the left, details on the right, compact filters and rows.": (
+        "Lista a la izquierda, detalles a la derecha, filtros y filas compactos.",
+        "Liste à gauche, détails à droite, filtres et lignes compacts.",
+    ),
     "Workspace name": ("Nombre del espacio de trabajo", "Nom de l’espace de travail"),
     "Workspace saved": ("Espacio de trabajo guardado", "Espace de travail enregistré"),
     "Show catalog tools": ("Mostrar herramientas del catálogo", "Afficher les outils du catalogue"),

@@ -69,6 +69,40 @@ MOVIE_EDITOR_CSS = """
 .traversal-choice::backdrop {background:#1237}
 .traversal-choice button:first-child {background:var(--accent);color:white}
 .editor-actions kbd {font:inherit;font-size:.8rem;opacity:.9}
+main>.editor-form .editor-actions {flex-wrap:wrap;justify-content:start;gap:.4rem;border-radius:.4rem}
+main>.editor-form .editor-actions .editor-traversal {padding:0;gap:.4rem;justify-content:start}
+main>.editor-form .editor-actions .editor-identity {
+  min-width:0;flex:1 1 8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+main>.editor-form .editor-actions .editor-cancel {
+  display:inline-flex;align-items:center;min-height:44px;background:var(--paper);
+  color:var(--accent);border:1px solid var(--line);border-radius:.4rem;padding:.4rem .65rem
+}
+@media(min-width:851px) {
+  body:has(main>.editor-form) header.catalog-header+header {padding-block:.32rem}
+  body:has(main>.editor-form) main {padding-block:.55rem}
+  main>.editor-form {gap:.55rem}
+  main>.editor-form .editor-actions {padding:.4rem}
+  main>.editor-form .editor-actions label {max-width:15rem;flex:0 1 15rem}
+  main>.editor-form .editor-actions :is(a.editor-cancel,.editor-traversal a,select,button) {
+    padding:.3rem .55rem;min-height:36px;margin:0
+  }
+  main>.editor-form fieldset {border-radius:.4rem;padding:.65rem;gap:.6rem}
+  main>.editor-form fieldset[role=tabpanel]:not(:has(.custom-entry)) {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))
+  }
+  main>.editor-form fieldset[role=tabpanel]:has(input[name=title]) {
+    grid-template-columns:repeat(3,minmax(0,1fr))
+  }
+  main>.editor-form .movie-tabs {gap:.15rem}
+  main>.editor-form .movie-tabs button {
+    min-height:36px;border-radius:.35rem .35rem 0 0;padding:.3rem .65rem;margin:0
+  }
+}
+@media(max-width:850px) {
+  main>.editor-form .editor-actions {position:static}
+  main>.editor-form .editor-actions .editor-identity {flex-basis:100%}
+}
 @media(max-width:650px) {
   .movie-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .movie-tabs button {width:100%;font-size:.92rem;padding:.3rem}
@@ -476,6 +510,27 @@ function standaloneEditor(finder) {
   const form = finder.form;
   const editor = setupMovieForm(finder);
   const nav = document.querySelector(".editor-traversal");
+  const actions = form.querySelector(".editor-actions");
+  const title = document.createElement("strong");
+  title.className = "editor-identity";
+  title.textContent = title.title = form.dataset.displayTitle;
+  actions.prepend(title);
+  const back = document.querySelector("body>header:not(.catalog-header)>a");
+  if (back) {
+    const cancel = document.createElement("a");
+    cancel.className = "editor-cancel";
+    cancel.href = back.href;
+    cancel.textContent = say("Cancel");
+    cancel.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (editor.dirty() && !confirm(say("Discard unsaved changes?"))) {
+        event.preventDefault();
+        return;
+      }
+      editor.dispose();
+    });
+    actions.append(cancel);
+  }
   editorTraversal(form,nav,editor,async (link, save) => {
     if (save && !form.reportValidity()) return;
     try {

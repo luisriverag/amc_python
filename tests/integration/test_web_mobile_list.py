@@ -40,9 +40,16 @@ def test_phone_list_switch_preserves_editing_and_table_widths(phone):
     page.locator("[name=secret]").press("Enter")
     page.wait_for_url(base + "/")
     toggle = page.get_by_role("button", name="Mobile list")
-    toggle.tap()
+    assert toggle.get_attribute("aria-pressed") == "true"
+    assert not page.locator("#selection-tools").is_visible()
+    assert not page.locator(".selection-panel>details>summary").is_visible()
+    assert page.locator("#movie-1").bounding_box()["y"] < 510
+    page.locator(".compact-filters").tap()
+    assert page.locator(".layout-switch").is_visible()
+    page.locator(".compact-filters").tap()
     assert page.locator("#movie-1").bounding_box()["width"] > 140
     page.locator("[name=select_1]").tap()
+    assert page.locator(".selection-panel>details>summary").is_visible()
     page.locator(".row-actions summary").first.tap()
     assert page.locator(".row-actions [name=borrower]").first.is_visible()
     table = page.locator(".table-scroll")
@@ -60,13 +67,19 @@ def test_phone_list_switch_preserves_editing_and_table_widths(phone):
     toggle.tap()
     assert table.evaluate("el=>el.scrollWidth>el.clientWidth")
     assert table.locator(".cell-form input").is_visible()
+    page.locator(".cell-form input").press("Escape")
+    page.reload()
+    assert toggle.get_attribute("aria-pressed") == "false"
+    toggle.tap()
+    page.reload()
+    assert toggle.get_attribute("aria-pressed") == "true"
 
 
 def test_reader_phone_list_in_groups(phone):
     page, base = phone
     page.set_extra_http_headers({"Accept-Language": "es"})
     page.goto(base + "/?group=Category")
-    page.get_by_role("button", name="Lista móvil").tap()
+    assert page.get_by_role("button", name="Lista móvil").get_attribute("aria-pressed") == "true"
     assert not page.locator(".row-actions").count()
     page.locator(".group-toggle").first.tap()
     assert page.locator("a[id^=movie-]:visible").count() == 1

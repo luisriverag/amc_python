@@ -10,6 +10,16 @@ the list or double-click the format to continue. Database and Media files
 open their own source controls. **File → Import Catalog** still opens the
 file picker directly. Review rows before accepting an import.
 
+## Check the source and destination
+
+The arrow below the import choices shows the selected source and the open
+catalog. In **Export options**, the same row shows the open catalog and the
+chosen destination, including a warning for an existing file. Format tabs
+show the expected extension until you pick a name. The movie scope counts
+use the same order as **Manage Pictures**. There, changing the action or
+scope updates the row with the operation or copy folder. Check **Preview**
+or **Review names** before applying any changes.
+
 ## Assign CSV columns
 
 1. Open **File → Import Catalog** and choose a CSV file. Keep **The first row holds the headings** enabled when the file has column names.

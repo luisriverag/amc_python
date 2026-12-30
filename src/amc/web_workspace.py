@@ -39,6 +39,9 @@ WORKSPACE_TEXTS = (
     "Movie number",
     "Workspace",
     "Customize Workspace",
+    "Classic AMC",
+    "Restore previous workspace",
+    "List on the left, details on the right, compact filters and rows.",
     "Reset catalog layout",
     "Show catalog tools",
     "Give Movie List More Space",
@@ -99,6 +102,18 @@ WORKSPACE_CSS = """
 }
 @media(min-width:851px) {
   #catalog-preview:has(.preview-sections) {padding:.8rem}
+  #catalog-preview:has([data-section=general]>h3.sr-only) {container-type:inline-size}
+  @container (min-width:31rem) {
+    #catalog-preview .preview-sections button:not([hidden]) {flex-basis:7rem}
+    #catalog-preview [data-section=general]:has(>img,>.open-picture) {
+      display:grid;grid-template-columns:minmax(0,29%) minmax(0,1fr);
+      align-items:start;gap:.65rem
+    }
+    #catalog-preview [data-section=general] :is(img,.open-picture) {
+      max-width:100%;margin:0 auto;object-fit:contain
+    }
+    #catalog-preview [data-section=general]:has(>img,>.open-picture):not([hidden])>dl {margin-top:0}
+  }
   #catalog-preview:has(.preview-sections)>h2 {line-height:1.25;margin:.45rem 0 .75rem;overflow-wrap:anywhere}
   #catalog-preview .preview-sections {top:-.8rem;gap:.12rem;padding-top:.12rem}
   #catalog-preview .preview-sections button {flex:1 1 43%;overflow-wrap:anywhere;padding:.45rem .4rem;border-radius:.3rem .3rem 0 0}
@@ -253,6 +268,10 @@ main.details>section>dl dt {background:#f3f6f9;color:#395267}
 .workspace-options::backdrop {background:#10233470}
 .workspace-options h2 {margin-top:0;font-size:1.2rem}
 .workspace-options label {display:block;padding:.6rem 0}
+.workspace-options .classic-workspace {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-block:.6rem;padding:.4rem;border-left:3px solid var(--action);background:var(--tint)}
+.workspace-options .classic-workspace button {margin:0;white-space:normal}
+.workspace-options .classic-workspace small {flex:1 1 12rem;overflow-wrap:anywhere}
+.workspace-options .classic-workspace span:empty {display:none}
 .workspace-options button {border:1px solid var(--line);background:#edf3f9;border-radius:.35rem;color:var(--accent);margin:.6rem .5rem 0 0}
 """
 
@@ -506,6 +525,68 @@ function setupWorkspace(bar, add) {
     } catch { message.textContent = say("Browser storage is unavailable."); }
     populate();
   }
+  // Remember only the presentation keys changed by Classic. Preserve customized
+  // commands and never write search, selection, account or movie data here.
+  const classic = {filters:true,tools:false,icons:true,iconTheme:"color",lines:true,
+    compact:true,split:38,dock:true,movie:true,status:true,doubleClick:"dock"};
+  const classicBox = document.createElement("div");
+  classicBox.className="classic-workspace";
+  const hint = document.createElement("small");
+  hint.textContent = say("List on the left, details on the right, compact filters and rows.");
+  const notice = document.createElement("span");
+  notice.setAttribute("role","status");
+  function changeView(restore) {
+    const current = new URLSearchParams(workspace.querySelector(".catalog-pager").dataset.state);
+    const next = {...prefs};
+    if (restore) {
+      const previous=prefs.beforeClassic;
+      for (const field of Object.keys(classic)) {
+        delete next[field];
+        if (Object.hasOwn(previous.settings,field)) next[field]=previous.settings[field];
+      }
+      delete next.beforeClassic;
+      current.set("layout",previous.layout);
+      current.set("columns",previous.columns);
+      current.set("widths",previous.widths);
+    } else {
+      const settings = {};
+      for (const field of Object.keys(classic)) {
+        if (Object.hasOwn(prefs,field)) settings[field]=prefs[field];
+      }
+      // Save the applied column state, excluding unfinished filter input.
+      const gridState = workspace.querySelector("colgroup[data-state]");
+      const applied = gridState ? new URLSearchParams(gridState.dataset.state) : current;
+      next.beforeClassic={settings, layout:current.get("layout"),
+        columns:applied.get("columns") || form.elements.order.defaultValue,
+        widths:applied.get("widths") || ""};
+      Object.assign(next,classic);
+      current.set("layout","Details");
+      current.set("columns","poster,number,title");
+      current.set("widths","");
+    }
+    const active=workspace.querySelector(".active-movie a[id^=movie-]");
+    const number=active?.id.split("-")[1];
+    if (number) current.set("preview",number);
+    try { localStorage.setItem(key,JSON.stringify(next)); }
+    catch {
+      notice.textContent=say("Browser storage is unavailable.");
+      return;
+    }
+    location.assign("/?"+current);
+  }
+  const applyClassic = button("Classic AMC",()=>changeView(false));
+  const revert = button("Restore previous workspace",()=>changeView(true));
+  function refreshClassic() {
+    const old=prefs.beforeClassic;
+    const available=!!old?.settings && typeof old.layout==="string" &&
+      typeof old.columns==="string" && typeof old.widths==="string";
+    applyClassic.hidden=hint.hidden=available;
+    revert.hidden=!available;
+  }
+  fields.push(refreshClassic);
+  refreshClassic();
+  classicBox.append(applyClassic,revert,hint,notice);
+  heading.after(classicBox);
   const store = button("Save Workspace", () => {
     const label = name.value.trim();
     if (!label) { name.focus(); return; }
@@ -514,7 +595,7 @@ function setupWorkspace(bar, add) {
       sorting:[...form.querySelectorAll("select[name^=sort]")].map(select =>
         [select.value,fields.get(select.name.replace("sort","desc")) === "1"]),
       allSort:fields.has("sort_all"),
-      commands:commandSettings(), name:label, prefs:{...prefs, compact:document.body.classList.contains("compact")},
+      commands:commandSettings(), name:label, prefs:{...prefs, beforeClassic:undefined,compact:document.body.classList.contains("compact")},
       layout:fields.get("layout"), size:fields.get("size"),
       order:fields.get("order"), widths:fields.get("widths"), columns:fields.getAll("column"),
     };

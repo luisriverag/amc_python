@@ -3,7 +3,7 @@
 import shutil
 
 import pytest
-from test_access_table import EDITOR, web_server
+from test_access_table import EDITOR, png, web_server
 
 from amc.application import CatalogService
 from amc.model import Movie
@@ -23,6 +23,11 @@ def workspace(tmp_path, request):
         movie = service.catalog.get(1)
         movie.category = "Comedy, Drama"
         service.replace(1, movie)
+    if getattr(request, "param", None) == "poster":
+        movie = service.catalog.get(2)
+        (tmp_path / "poster.png").write_bytes(png())
+        movie.picture = "poster.png"
+        service.replace(2, movie)
     with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
         base = f"http://127.0.0.1:{request.port}"
         browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
@@ -269,3 +274,61 @@ def test_table_actions_do_not_cover_movie_links_or_editors(workspace):
     row.locator(".cell-form input").press("Escape")
     row.locator(".row-actions summary").click()
     assert row.locator(".row-actions[open]").count() == 1
+
+
+def test_compact_header_and_cancel_movie_draft(workspace):
+    page, base = workspace
+    page.set_viewport_size({"width": 1200, "height": 780})
+    page.goto(base + "/?q=Film")
+    assert page.locator("header.catalog-header").bounding_box()["height"] < 65
+    row = page.locator("#movie-1").locator("xpath=ancestor::tr")
+    assert row.locator("td").first.bounding_box()["width"] < 150
+    row.locator("a[href^='/edit/1?']").click()
+    actions = page.locator(".editor-actions")
+    assert actions.locator(".editor-identity").inner_text() == "Film 1"
+    page.locator("[name=title]").fill("Keep this draft")
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    actions.locator(".editor-cancel").click()
+    assert page.locator("[name=title]").input_value() == "Keep this draft"
+    page.once("dialog", lambda dialog: dialog.accept())
+    actions.locator(".editor-cancel").click()
+    page.wait_for_url("**#movie-1")
+    assert page.locator("[name=q]").input_value() == "Film"
+    assert page.locator("#movie-1").inner_text() == "Film 1"
+
+
+@pytest.mark.parametrize("workspace", ["poster"], indirect=True)
+def test_classic_workspace_round_trip(workspace):
+    page, base = workspace
+    page.goto(base + "/?q=Film&columns=year,title&widths=title:450&sort=title")
+    page.locator("#movie-2").focus()
+    page.get_by_role("button", name="Workspace", exact=True).click()
+    options = page.locator(".workspace-options")
+    options.locator("[data-setting=lines]").uncheck()
+    options.get_by_role("button", name="Classic AMC").click()
+    page.wait_for_selector(".catalog-split")
+    assert not page.locator("#catalog-tools").is_visible()
+    assert page.locator("colgroup").get_attribute("data-columns") == "poster,number,title"
+    assert page.locator("#catalog-preview").get_attribute("data-number") == "2"
+    panel = page.locator("#catalog-preview [data-section=general]")
+    poster = panel.locator("img").bounding_box()
+    fields = panel.locator("dl").bounding_box()
+    assert poster["x"] + poster["width"] < fields["x"]
+    assert fields["y"] + fields["height"] <= 800
+    page.set_viewport_size({"width": 390, "height": 820})
+    poster = panel.locator("img").bounding_box()
+    assert poster["y"] + poster["height"] <= panel.locator("dl").bounding_box()["y"]
+    page.set_viewport_size({"width": 1366, "height": 800})
+    assert page.locator("#catalog-keyboard").get_attribute("data-double-click") == "dock"
+    assert page.locator("[name=q]").input_value() == "Film"
+    assert page.locator("[name=sort]").input_value() == "title"
+    previous = page.evaluate("JSON.parse(localStorage['amc-workspace-v1']).beforeClassic")
+    assert set(previous) == {"settings", "layout", "columns", "widths"}
+    page.get_by_role("button", name="Workspace", exact=True).click()
+    options.get_by_role("button", name="Restore previous workspace").click()
+    page.wait_for_selector("colgroup[data-columns='year,title']", state="attached")
+    assert page.locator("#catalog-tools").is_visible()
+    assert not page.locator(".catalog-split").count()
+    assert page.locator("[name=widths]").input_value() == "title:450"
+    assert page.locator("[name=q]").input_value() == "Film"
+    assert not page.locator(".catalog-workspace.grid-lines").count()

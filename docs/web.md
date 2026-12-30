@@ -26,6 +26,20 @@ For container hosting, follow the [Docker deployment guide](deployment.md).
 
 ## Catalog workspace
 
+Choose **Workspace → Classic AMC** to put a compact list of covers, numbers
+and titles on the left and the selected record on the right. When there is
+room, the cover sits beside the fields. On narrower screens the preview
+stacks below the list. The preset folds the tools sidebar and filters,
+uses a compact grid and color icons, and lets editors double-click to dock
+the movie editor. The current filters, sort order and page carry over.
+
+Choose **Workspace → Restore previous workspace** to recover the prior layout,
+columns, widths and affected switches. This one-step restore uses local
+browser storage. Loading a named workspace or resetting the layout replaces
+that restore point. Named workspaces are separate. As with other layouts,
+bookmark the resulting URL or use the remember option below to reopen the
+same view on a fresh visit.
+
 The desktop view keeps filters, selection tools and movie commands above
 the grid. On smaller screens or with enlarged text, expand **Filters and sorting** to see additional
 controls. Scroll the editor tabs horizontally to reach the later sections.
@@ -762,7 +776,7 @@ column choices. The selected sort heading exposes its direction to assistive
 technology.
 
 On narrow screens, **Catalog menu** opens account and navigation links.
-**Filters and sorting** expands the group, sort and advanced search controls.
+**Filters and sorting** expands the layout, group, sort and advanced search controls.
 Press Escape from a link to close it. **Batch actions** shows the selection
 count even when collapsed. Open **Actions** on a row for check and loan
 controls. **Edit** and **Actions** lead each editor row, so both commands are
@@ -772,7 +786,10 @@ cannot cover the year or director. On a phone, choose
 The desktop table reserves room for the pencil beside the title. In narrow
 columns it wraps below the value.
 
-The movie editor groups fields in tabs. Move between tabs with Left and Right.
+The full movie editor keeps the movie title, field finder, Save, Cancel
+and available previous and next movie links together. **Cancel** returns to
+the catalog and asks before discarding changes. A record opened from a filtered
+catalog returns to that view. The movie editor groups fields in tabs. Move between tabs with Left and Right.
 **Find a field** and **Go** open the tab containing that field. Ctrl+S or
 Command+S saves changes across all tabs. If a field is invalid, the editor
 opens its tab for correction. Without JavaScript, the sections appear together.

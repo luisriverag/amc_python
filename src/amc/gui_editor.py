@@ -377,7 +377,7 @@ def edit_selection(self: CatalogWindow) -> None:
 def _dialog(self: CatalogWindow, movie: Movie, *, is_new: bool) -> None:
     if (
         not is_new
-        and self._preferences.options.inline_edit
+        and (self.classic or self._preferences.options.inline_edit)
         and self.details_frame.winfo_ismapped()
         and self.details_frame.winfo_width() >= 410
         and self.details_frame.winfo_height() >= 150
@@ -389,6 +389,40 @@ def _dialog(self: CatalogWindow, movie: Movie, *, is_new: bool) -> None:
         MovieEditor(self, movie, is_new=is_new)
 
 
+class _InlineRow(ttk.Frame):
+    """Keep short fields together when their translated labels and values fit."""
+
+    def __init__(self, form: ttk.Frame):
+        super().__init__(form)
+        self.grid(row=form.grid_size()[1], column=0, columnspan=2, sticky="ew")
+        self.cells: list[tuple[ttk.Label, ttk.Entry, int]] = []
+        self.wide: bool | None = None
+        self.bind("<Configure>", self.arrange)
+
+    def add(self, caption: str, field: ttk.Entry, key: str) -> None:
+        label = ttk.Label(self, text=caption, wraplength=152)
+        label.grid(row=len(self.cells), column=0, sticky="w", padx=3)
+        field.grid(row=len(self.cells), column=1, sticky="ew", padx=3, pady=1)
+        self.cells.append((label, field, _EDIT_FIELD_COMPACT_WIDTH.get(key, 14)))
+
+    def arrange(self, event: tk.Event) -> None:
+        box = self.master.grid_bbox(0, 0)
+        label_width = box[2] if box else 0
+        needed = max(label_width, self.cells[0][0].winfo_reqwidth() + 6)
+        needed += sum(label.winfo_reqwidth() + 6 for label, _, _ in self.cells[1:])
+        needed += sum(field.winfo_reqwidth() + 6 for _, field, _ in self.cells)
+        wide = event.width >= needed
+        if self.wide == wide:
+            return
+        self.wide = wide
+        self.columnconfigure(0, minsize=label_width)
+        for i, (label, field, weight) in enumerate(self.cells):
+            row, col = (0, i * 2) if wide else (i, 0)
+            label.grid_configure(row=row, column=col)
+            field.grid_configure(row=row, column=col + 1)
+            self.columnconfigure(i * 2 + 1, weight=weight if wide or not i else 0)
+
+
 class DetailsEditor(ttk.Frame):
     """Edit a selected movie in place. Keep the table visible and the draft isolated."""
 
@@ -397,7 +431,12 @@ class DetailsEditor(ttk.Frame):
         self.window = window
         self.movie = movie
         self.catalog = window.service.catalog
-        self.place(relwidth=1, relheight=1)
+        target = (
+            window.details_tabs
+            if window.classic and window.details_tabs.winfo_ismapped()
+            else window.details_frame
+        )
+        self.place(in_=target, relwidth=1, relheight=1)
         self.tkraise()
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
@@ -427,7 +466,7 @@ class DetailsEditor(ttk.Frame):
         self.fields: dict[str, ttk.Entry] = {}
 
         def reveal(event: tk.Event) -> None:
-            y = event.widget.winfo_y()
+            y = event.widget.winfo_rooty() - form.winfo_rooty()
             if y < canvas.canvasy(0) or y + event.widget.winfo_height() > canvas.canvasy(
                 canvas.winfo_height()
             ):
@@ -487,7 +526,15 @@ class DetailsEditor(ttk.Frame):
             widget.bind("<FocusIn>", reveal)
             return widget
 
-        for title, rows in _EDIT_FIELD_GROUPS:
+        groups = _EDIT_FIELD_GROUPS
+        if window.classic:
+            # Keep cast and credits on the main screen before files and media.
+            groups = tuple(
+                sorted(
+                    groups, key=lambda group: group[0] in {"Media", "Pictures", "Technical Details"}
+                )
+            )
+        for title, rows in groups:
             if title == "Pictures":
                 self.poster_label = ttk.Label(
                     form, text=movie.picture or local(self, "Pictures"), wraplength=280
@@ -520,6 +567,7 @@ class DetailsEditor(ttk.Frame):
                 row=form.grid_size()[1], columnspan=2, sticky="w", padx=3, pady=(5, 2)
             )
             for keys in rows:
+                pair = _InlineRow(form) if len(keys) > 1 else None
                 for key in keys:
                     raw = getattr(movie, key)
                     value = str(raw) if raw is not None else ""
@@ -530,11 +578,19 @@ class DetailsEditor(ttk.Frame):
                     ):
                         self.whole_originals[key] = value
                         value = str(int(raw))
-                    field = add_row(
-                        local(self, key.replace("_", " ").title()),
-                        value,
-                        key in _EDIT_MULTILINE_FIELDS,
-                    )
+                    field: ttk.Entry | tk.Text
+                    caption = local(self, key.replace("_", " ").title())
+                    if pair is not None:
+                        short = ttk.Entry(
+                            pair, width=min(10, _EDIT_FIELD_COMPACT_WIDTH.get(key, 10))
+                        )
+                        short.insert(0, value)
+                        short.bind("<Return>", self.save)
+                        short.bind("<FocusIn>", reveal)
+                        pair.add(caption, short, key)
+                        field = short
+                    else:
+                        field = add_row(caption, value, key in _EDIT_MULTILINE_FIELDS)
                     if isinstance(field, tk.Text):
                         self.notes[key] = field
                     else:
@@ -561,6 +617,14 @@ class DetailsEditor(ttk.Frame):
             self.custom[custom.tag] = field
             if custom.kind == "ftVirtual" and isinstance(field, ttk.Entry):
                 field.state(["readonly"])
+
+        def size_notes(event: tk.Event) -> None:
+            rows = min(12, max(4, event.height // 80))
+            for note in self.notes.values():
+                if note.cget("height") != rows:
+                    note.configure(height=rows)
+
+        canvas.bind("<Configure>", size_notes, add="+")
         self.initial = self.values()
         self.root = window.winfo_toplevel()
         self.previous = self.root.protocol("WM_DELETE_WINDOW")
@@ -893,7 +957,9 @@ class MovieEditor:
                 shown_title(movie),
                 self.values["year"].get(),
                 self.values["director"].get(),
-                "☑" if self.checked.get() else "☐",
+                ("[x]" if self.checked.get() else "[ ]")
+                if self.window.classic
+                else ("☑" if self.checked.get() else "☐"),
                 self.values["borrower"].get(),
             ]
             table.item(

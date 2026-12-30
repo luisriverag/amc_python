@@ -1,6 +1,16 @@
 """Spanish and French sentences of the desktop windows."""
 
 DESKTOP_TEXTS = {
+    "Classic AMC": ("AMC clásico", "AMC classique"),
+    "Use compact tools, a fitted cover and an inline editor. Clear this option to return to your usual layout.": (
+        "Usa herramientas compactas, una portada ajustada y un editor integrado. Desmarca esta opción para volver a tu diseño habitual.",
+        "Utilisez des outils compacts, une affiche ajustée et un éditeur intégré. Décochez cette option pour retrouver votre disposition habituelle.",
+    ),
+    "Classic AMC...": ("AMC clásico...", "AMC classique..."),
+    "Classic AMC (restart required)": (
+        "AMC clásico (requiere reiniciar)",
+        "AMC classique (redémarrage nécessaire)",
+    ),
     "The clipboard links to a file. Choose a local picture to embed instead.": (
         "El portapapeles enlaza a un archivo. Elige una imagen local para incrustarla.",
         "Le presse-papiers contient un lien vers un fichier. Choisissez une image locale à intégrer.",

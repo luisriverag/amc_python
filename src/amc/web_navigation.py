@@ -56,8 +56,6 @@ CSS = """
   #catalog-keyboard .phone-list-toggle {display:block;min-height:44px;max-width:45%;background:var(--paper);color:var(--accent);border:1px solid currentColor;border-radius:.45rem;padding:.3rem .5rem;font-size:.88rem;overflow-wrap:anywhere}
   #catalog-keyboard .phone-list-toggle[aria-pressed=true] {background:var(--accent);color:var(--paper)}
   #catalog-keyboard .phone-list-toggle[aria-pressed=true]::before {content:"✓ " / ""}
-  #catalog-keyboard.phone-list .selection-toggle {display:inline-block;min-height:44px}
-  #catalog-keyboard.phone-list #selection-tools.selection-folded {display:none!important}
   #catalog-keyboard.phone-list .table-scroll :is(thead,colgroup) {display:none}
   #catalog-keyboard.phone-list .table-scroll :is(table,tbody) {display:block;width:100%!important}
   #catalog-keyboard.phone-list .table-scroll tr:not([hidden]) {
@@ -351,7 +349,9 @@ function mobileList(main) {
   const screen=matchMedia("(max-width:650px)");
   const region=table.closest(".table-scroll");
   const originalLabel=region.getAttribute("aria-label");
-  let enabled=desktopPrefs.read("phone-list",false)===true;
+  // Narrow desktop windows keep their column controls. Use the list on touch
+  // phones until the user picks a mode, including an explicit table choice.
+  let enabled=desktopPrefs.read("phone-list",matchMedia("(pointer:coarse)").matches)===true;
   const toggle=desktopButton(say("Mobile list"),()=>{
     enabled=!enabled;
     desktopPrefs.write("phone-list",enabled);
@@ -600,9 +600,45 @@ body header.catalog-header #catalog-menu>details>summary {
     content:"";position:absolute;inset-block:22%;left:-.39rem;border-left:1px solid #ffffff47
   }
 }
-@media(min-width:1050px) and (max-width:1220px) {
-  body>header.catalog-header #catalog-menu {flex:1 0 100%;justify-content:flex-start;border-top:1px solid #ffffff26;padding-top:.28rem}
-  body>header.catalog-header .account-menu {margin-left:auto!important}
+/* Let translated labels wrap as a group when the filename no longer fits. */
+@media(min-width:1050px) {
+  body>header.catalog-header {padding:.22rem .7rem;column-gap:.6rem}
+  body>header.catalog-header p {padding-left:.6rem;flex:1 1 6rem}
+  body>header.catalog-header #catalog-menu {width:auto;max-width:100%;margin-left:auto;justify-content:flex-end}
+  #catalog-keyboard .table-scroll table:not(.sized-columns) td:has(>.row-actions) {width:1%}
+  #catalog-keyboard .table-scroll td .row-actions:not([open]) {margin-left:.4rem}
+  #catalog-keyboard .table-scroll td:has(>.row-actions)>a {
+    display:inline-flex;align-items:center;min-height:26px;padding-inline:.15rem
+  }
+  #catalog-keyboard .table-scroll td .row-actions summary {line-height:1.55}
+}
+@media(min-width:1050px) and (max-width:1450px) {
+  body>header.catalog-header #catalog-menu {gap:.08rem}
+  body>header.catalog-header #catalog-menu>a,body>header.catalog-header #catalog-menu>details>summary {
+    min-height:34px;padding:.3rem .32rem
+  }
+}
+@media(max-width:650px) {
+  #catalog-keyboard .catalog-filters.condensed>div:has(>.layout-switch) {display:none}
+  #catalog-keyboard .catalog-filters.condensed>.compact-filters {grid-row:2}
+  #catalog-keyboard .catalog-history:not(:has(details[open])) {gap:.2rem .65rem}
+  #catalog-keyboard .catalog-history :is(#saved-filters,#recent-edits) {margin:0}
+  #catalog-keyboard .catalog-history summary {display:list-item;padding-block:.65rem;min-height:44px}
+  #catalog-keyboard.phone-list .selection-toggle {display:inline-block;min-height:44px}
+  #catalog-keyboard.phone-list #selection-tools.selection-folded {display:none!important}
+  #catalog-keyboard.phone-list:has(#clear-selection:disabled) .selection-panel:has(.selection-folded)>details:not([open]) {
+    display:none
+  }
+  #catalog-keyboard .selection-panel .selection-toggle {padding:.25rem .4rem}
+  #catalog-keyboard .selection-panel {padding:.15rem .35rem}
+  #catalog-keyboard .movie-strip {margin-block:.12rem}
+  #catalog-keyboard.phone-list .table-scroll tr:not([hidden]) {padding:.35rem;row-gap:.1rem}
+  #catalog-keyboard.phone-list .table-scroll td[data-phone=title] {
+    grid-template-columns:minmax(0,1fr) auto auto;gap:.1rem
+  }
+  #catalog-keyboard.phone-list .table-scroll td[data-phone=title]>.edit-cell {grid-column:3;grid-row:1}
+  #catalog-keyboard.phone-list .table-scroll td[data-phone=title]>label {grid-row:1}
+  #catalog-keyboard.phone-list .table-scroll table td[data-phone=title]>a {grid-row:1}
 }
 @media(max-width:1049px) {
   body>header.catalog-header {padding:.4rem .65rem}

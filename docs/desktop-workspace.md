@@ -1,5 +1,31 @@
 # Desktop workspace commands
 
+## Classic AMC commands
+
+Turn on **View → Classic AMC…**, save and restart. In Classic, use
+**Display → Classic AMC…** to switch back. The default menus now follow
+AMC's File, Movie, Display, Tools and Help order. Open **Display → Workspace**
+for the additional layout controls. Use the arrow beside Open for recent
+catalogs or the one beside Get Information for sources. Alt+Down opens
+the list from its button. **More** holds commands that do not fit. Saved
+custom toolbar choices and key assignments take precedence over defaults.
+
+| Classic action | Windows and Linux defaults |
+| --- | --- |
+| New catalog, Import, Export, Properties | Ctrl+N, Ctrl+I, Ctrl+E, Alt+Enter |
+| Add or delete movie | Alt+Insert, Alt+Delete |
+| Change number, Random, Loans, Preferences | F2, F8, F9, F10 |
+| Script lookup, information from files | F6, F7 |
+| Grid, thumbnails, HTML | Shift+F4, F4, F12 |
+| Stretch list, full screen | F11, Ctrl+F11 |
+| Show or hide Extras | Ctrl+Shift+F12 |
+| Help index, describe focused control | F1, Shift+F1 |
+
+Use **Movie → Picture** to display, dock, select, save, copy, paste or
+delete artwork. Use **Display → Groups formatting → Kind of rounding**
+to choose Down, Nearest or Up. Browser shortcut reservations and macOS
+key mappings differ. The guide below describes the standard desktop profile.
+
 ## Set up the catalog window
 
 Choose **View → Customize Toolbars** and select **File**. Add the commands

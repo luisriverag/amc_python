@@ -157,7 +157,8 @@ function portableId(id) {
   return typeof id==="string" && id.length<=120 && !id.startsWith("file:recent:") &&
     /^(File|Edit|Movie|Get information|Picture|Tools|View|Help|movie|extras|path|select|script|file):[^?\x00-\x1f]+$/.test(id);
 }
-const toolbarTools = new Set(["previous","next","open","links","select","edit","picture","dock","import","export","backup","copy","download","paste"]);
+const toolbarTools = new Set(["print","add","remove","find","random","movie-copy","movie-paste","scripts",
+  "loans","statistics","preferences","help","previous","next","open","links","select","edit","picture","dock","import","export","backup","copy","download","paste"]);
 function toolbarPrefs() {
   try {
     const saved=JSON.parse(localStorage.getItem("amc-workspace-v1"));
@@ -351,7 +352,8 @@ function mobileList(main) {
   const originalLabel=region.getAttribute("aria-label");
   // Narrow desktop windows keep their column controls. Use the list on touch
   // phones until the user picks a mode, including an explicit table choice.
-  let enabled=desktopPrefs.read("phone-list",matchMedia("(pointer:coarse)").matches)===true;
+  let enabled=desktopPrefs.read("phone-list",document.body.classList.contains("classic-amc") ||
+    matchMedia("(pointer:coarse)").matches)===true;
   const toggle=desktopButton(say("Mobile list"),()=>{
     enabled=!enabled;
     desktopPrefs.write("phone-list",enabled);
@@ -679,5 +681,117 @@ body header.catalog-header #catalog-menu>details>summary {
 @media(max-width:395px) {
   body>header.catalog-header #tools-toggle {max-width:clamp(7.5rem,38vw,9rem);font-size:.82rem;line-height:1.2;padding-inline:.35rem}
   body>header.catalog-header .catalog-mark {display:none}
+}
+
+/* Classic keeps the browser's focus ring and uses theme colors for checked states. */
+.classic-amc .movie-popup {max-height:85vh;overflow:auto}
+.classic-amc #catalog-keyboard .movie-strip button[data-tool=remove] svg {color:var(--danger,#b4403c)}
+.classic-amc .command-bar>details>div {max-width:min(28rem,90vw);border-radius:.2rem}
+.classic-amc .command-bar>details>div :is(button,summary) {
+  white-space:normal;overflow-wrap:anywhere;line-height:1.35;padding:.32rem .55rem;
+  font-size:.9rem;border-radius:.15rem;color:var(--ink);background:var(--paper)
+}
+.classic-amc .command-bar>details>div :is(button,summary):is(:focus-visible,:hover) {
+  color:var(--action);background:var(--tint)
+}
+.classic-amc .command-bar div details {border-left:2px solid var(--line);margin-left:.35rem}
+.classic-amc .command-bar div details>button {padding-left:1.25rem}
+.classic-amc .command-bar div summary::before {content:"▸ " / ""}
+.classic-amc .command-bar div details[open]>summary::before {content:"▾ " / ""}
+.classic-amc .command-bar div button[aria-pressed=true] {
+  background:var(--tint);box-shadow:inset 3px 0 var(--action);font-weight:650
+}
+.classic-amc .command-bar div button[aria-pressed=true]::after {content:"✓" / ""}
+@media(min-width:651px) {
+  .classic-amc .command-bar>details>summary,.classic-amc .command-bar>button {
+    padding:.3rem .5rem;font-size:.9rem;border-radius:.18rem
+  }
+  .classic-amc .command-bar {padding:.2rem .65rem;gap:.12rem}
+}
+@media(min-width:651px) and (max-width:1049px) {
+  body.classic-amc>header.catalog-header {
+    grid-template-columns:44px auto minmax(0,1fr) auto;
+    grid-template-areas:"menu name file tools" "links links links links";padding-block:.15rem
+  }
+  .classic-amc .command-bar kbd {display:none}
+  .classic-amc #catalog-keyboard .catalog-history:not(:has(details[open])) {float:right}
+  .classic-amc #catalog-keyboard .catalog-count {margin:.3rem 0}
+  .classic-amc #catalog-keyboard .movie-strip {clear:both;margin-block:.2rem}
+}
+@media(min-width:851px) {
+  .classic-amc #catalog-keyboard .movie-strip {gap:.15rem}
+  .classic-amc #catalog-keyboard .movie-strip button {
+    border-radius:.15rem;min-width:28px;min-height:28px;padding:.2rem .35rem;
+    line-height:1.2
+  }
+  .classic-amc #catalog-keyboard .movie-strip button:active:not(:disabled) {
+    background:var(--tint);box-shadow:inset 1px 1px 2px var(--line)
+  }
+  .classic-amc .icons-only #catalog-keyboard .movie-strip button:has(svg) {font-size:0}
+  .classic-amc .icons-only #catalog-keyboard .movie-strip button svg {width:17px;height:17px;margin:0}
+  .classic-amc #catalog-keyboard .movie-strip strong {min-width:0;flex:1 1 4rem}
+  .classic-amc #catalog-keyboard .movie-strip :is([data-tool=add],[data-tool=movie-copy],
+    [data-tool=loans],[data-tool=help],[data-tool=previous]) {
+    margin-left:.36rem;box-shadow:-.23rem 0 0 -.16rem var(--line)
+  }
+}
+@media(min-width:1050px) and (max-width:1199px) {
+  body.classic-amc>header.catalog-header {column-gap:.38rem}
+  body.classic-amc>header.catalog-header p {flex-basis:4rem;padding-left:.35rem}
+  body.classic-amc>header.catalog-header #catalog-menu {font-size:.84rem;gap:.04rem}
+  body.classic-amc>header.catalog-header #catalog-menu>a,
+  body.classic-amc>header.catalog-header #catalog-menu>details>summary {padding-inline:.22rem}
+}
+@media(min-width:651px) and (max-width:1199px) and (pointer:fine) {
+  .classic-amc.compact #catalog-keyboard .selection-panel {padding:.1rem .4rem;font-size:.88rem}
+  .classic-amc.compact #selection-tools>label {min-height:32px!important}
+  .classic-amc.compact #catalog-keyboard :is(#selection-tools button,#selection-tools select, .selection-panel summary) {
+    min-height:32px;padding-block:.18rem
+  }
+  .classic-amc.compact #catalog-keyboard .table-scroll table :is(td,th) {
+    padding-block:.15rem;font-size:.86rem
+  }
+  .classic-amc.compact #catalog-keyboard .table-scroll table:not(.sized-columns) :is(td,th) {
+    padding-inline:.25rem
+  }
+  .classic-amc.compact #catalog-keyboard .table-scroll table:not(.sized-columns) th:has(.column-resize) {
+    padding-right:1rem;white-space:nowrap
+  }
+  .classic-amc.compact #catalog-keyboard .table-scroll table:not(.sized-columns) td[data-cell]:has(>.edit-cell) {
+    position:relative;padding-inline-end:2.1rem
+  }
+  .classic-amc.compact #catalog-keyboard .table-scroll table:not(.sized-columns) td[data-cell]>.edit-cell {
+    position:absolute;inset-inline-end:.15rem;top:50%;transform:translateY(-50%);margin:0
+  }
+  .classic-amc.compact #catalog-keyboard .table-scroll table:not(.sized-columns) td:has(a[id^=movie-]) {min-width:11.5rem}
+  .classic-amc.compact #catalog-keyboard .table-scroll table:not(.sized-columns) .poster-cell {width:2.4rem}
+  .classic-amc.compact #catalog-keyboard .table-scroll :is(td,th) :is(a,summary,label) {
+    padding-block:.1rem;min-height:26px;line-height:1.55
+  }
+  .classic-amc.compact #catalog-keyboard .table-scroll td:has(>.row-actions:not([open])) {
+    white-space:nowrap;width:1%
+  }
+  .classic-amc.compact #catalog-keyboard .catalog-split td .row-actions:not([open]) summary {
+    font-size:0;list-style:none;padding-inline:.15rem;vertical-align:middle;min-width:24px;text-align:center
+  }
+  .classic-amc.compact #catalog-keyboard .catalog-split td .row-actions:not([open]) summary::before {
+    content:"•••" / "";font-size:.75rem;line-height:1.75;color:var(--accent)
+  }
+  .classic-amc.compact #catalog-keyboard .table-scroll td .row-actions:not([open]) {
+    display:inline-block;margin-left:.35rem
+  }
+  .classic-amc.compact #catalog-keyboard .table-scroll td:has(>.row-actions:not([open]))>a {
+    display:inline-flex;align-items:center
+  }
+  .classic-amc.compact:not(.posters-large) #catalog-keyboard .table-scroll :is(.poster-placeholder,.poster-thumb) {
+    width:23px;height:32px
+  }
+}
+@media(max-width:650px) {
+  .classic-amc #catalog-keyboard .selection-toggle {display:inline-block;min-height:44px}
+  .classic-amc #catalog-keyboard #selection-tools.selection-folded {display:none!important}
+  .classic-amc #catalog-keyboard:has(#clear-selection:disabled) .selection-panel:has(.selection-folded)>details:not([open]) {
+    display:none
+  }
 }
 """

@@ -159,6 +159,32 @@ _EDIT_FIELD_GROUPS: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
     ),
 )
 
+# FrameMovie keeps the media block above Main. Retain the Python display
+# title as a separate editable value, after AMC's title/rating pairs.
+_GROUP_ROWS = dict(_EDIT_FIELD_GROUPS)
+_CLASSIC_FIELD_GROUPS = (
+    ("Media", _GROUP_ROWS["Media"]),
+    (
+        _EDIT_CHECKED_GROUP_TITLE,
+        (
+            ("original_title", "user_rating"),
+            ("translated_title", "rating"),
+            ("director",),
+            ("title",),
+            ("actors",),
+            ("producer", "writer"),
+            ("composer",),
+            ("country", "year", "length"),
+            ("category", "certification"),
+            ("date", "color_tag"),
+            ("date_watched",),
+        ),
+    ),
+    ("Description", _GROUP_ROWS["Description"]),
+    ("Technical Details", _GROUP_ROWS["Technical Details"]),
+    ("Pictures", _GROUP_ROWS["Pictures"]),
+)
+
 # Entry width (characters), used only for a field placed in a landscape-mode
 # paired row; a field alone on its row, or any field in portrait/narrow
 # mode, always uses _EDIT_FIELD_FULL_WIDTH instead.
@@ -392,7 +418,8 @@ def _dialog(self: CatalogWindow, movie: Movie, *, is_new: bool) -> None:
 class _InlineRow(ttk.Frame):
     """Keep short fields together when their translated labels and values fit."""
 
-    def __init__(self, form: ttk.Frame):
+    def __init__(self, form: ttk.Frame, classic: bool):
+        self.classic = classic
         super().__init__(form)
         self.grid(row=form.grid_size()[1], column=0, columnspan=2, sticky="ew")
         self.cells: list[tuple[ttk.Label, ttk.Entry, int]] = []
@@ -401,9 +428,21 @@ class _InlineRow(ttk.Frame):
 
     def add(self, caption: str, field: ttk.Entry, key: str) -> None:
         label = ttk.Label(self, text=caption, wraplength=152)
-        label.grid(row=len(self.cells), column=0, sticky="w", padx=3)
+        if self.classic and not self.cells:
+            # All first labels, including those nested inside a paired row, share a right edge.
+            column = self.master.grid_columnconfigure(0)
+            self.master.columnconfigure(
+                0, minsize=max(int(column["minsize"]), label.winfo_reqwidth() + 6)
+            )
+        if self.classic and key in {"rating", "user_rating"}:
+            field.configure(width=6)
+            label.configure(width=12, anchor="e")
+        label.grid(row=len(self.cells), column=0, sticky="e" if self.classic else "w", padx=3)
         field.grid(row=len(self.cells), column=1, sticky="ew", padx=3, pady=1)
-        self.cells.append((label, field, _EDIT_FIELD_COMPACT_WIDTH.get(key, 14)))
+        weight = _EDIT_FIELD_COMPACT_WIDTH.get(key, 14)
+        if self.classic and key in {"rating", "user_rating", "year", "length"}:
+            weight = 0
+        self.cells.append((label, field, weight))
 
     def arrange(self, event: tk.Event) -> None:
         box = self.master.grid_bbox(0, 0)
@@ -512,7 +551,9 @@ class DetailsEditor(ttk.Frame):
             label: str, value: str, multiline: bool, choices: tuple[str, ...] = ()
         ) -> ttk.Entry | tk.Text:
             row = form.grid_size()[1]
-            ttk.Label(form, text=label, wraplength=152).grid(row=row, column=0, sticky="nw", padx=3)
+            ttk.Label(form, text=label, wraplength=152).grid(
+                row=row, column=0, sticky="ne" if window.classic else "nw", padx=3
+            )
             widget: ttk.Entry | tk.Text
             if multiline:
                 widget = tk.Text(form, wrap="word", height=4, width=1, undo=True)
@@ -526,14 +567,7 @@ class DetailsEditor(ttk.Frame):
             widget.bind("<FocusIn>", reveal)
             return widget
 
-        groups = _EDIT_FIELD_GROUPS
-        if window.classic:
-            # Keep cast and credits on the main screen before files and media.
-            groups = tuple(
-                sorted(
-                    groups, key=lambda group: group[0] in {"Media", "Pictures", "Technical Details"}
-                )
-            )
+        groups = _CLASSIC_FIELD_GROUPS if window.classic else _EDIT_FIELD_GROUPS
         for title, rows in groups:
             if title == "Pictures":
                 self.poster_label = ttk.Label(
@@ -567,7 +601,7 @@ class DetailsEditor(ttk.Frame):
                 row=form.grid_size()[1], columnspan=2, sticky="w", padx=3, pady=(5, 2)
             )
             for keys in rows:
-                pair = _InlineRow(form) if len(keys) > 1 else None
+                pair = _InlineRow(form, window.classic) if len(keys) > 1 else None
                 for key in keys:
                     raw = getattr(movie, key)
                     value = str(raw) if raw is not None else ""
@@ -593,6 +627,13 @@ class DetailsEditor(ttk.Frame):
                         field = add_row(caption, value, key in _EDIT_MULTILINE_FIELDS)
                     if isinstance(field, tk.Text):
                         self.notes[key] = field
+                        if window.classic:
+                            # Compact notes grow in place for editing, including keyboard focus.
+                            field.configure(height=1)
+                            field.bind("<FocusIn>", lambda e: e.widget.configure(height=5), add="+")
+                            field.bind(
+                                "<FocusOut>", lambda e: e.widget.configure(height=1), add="+"
+                            )
                     else:
                         self.fields[key] = field
                     if key == rows[0][0]:
@@ -624,7 +665,8 @@ class DetailsEditor(ttk.Frame):
                 if note.cget("height") != rows:
                     note.configure(height=rows)
 
-        canvas.bind("<Configure>", size_notes, add="+")
+        if not window.classic:
+            canvas.bind("<Configure>", size_notes, add="+")
         self.initial = self.values()
         self.root = window.winfo_toplevel()
         self.previous = self.root.protocol("WM_DELETE_WINDOW")

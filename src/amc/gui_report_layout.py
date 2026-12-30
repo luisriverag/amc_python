@@ -590,11 +590,20 @@ def printable_pages(pages: list[str]) -> str:
     )
 
 
+@dataclass(frozen=True)
+class PreviewTools:
+    templates: ReportTemplates
+    load: Callable[[Path | None, tk.Toplevel], None]
+    design: Callable[[tk.Toplevel, Callable[[], None]], None]
+
+
 def page_viewer(
     dialog: tk.Toplevel,
     render: Callable[[], tuple[str, int, int, int]],
     export_rtf: Callable[[tk.Toplevel], None] | None = None,
     print_range: Callable[[tk.Toplevel, list[str]], None] | None = None,
+    *,
+    classic: PreviewTools | None = None,
 ) -> None:
     """Browse a fresh rendering of the selected movies without writing a file."""
     from tkinterweb import HtmlFrame
@@ -615,11 +624,14 @@ def page_viewer(
     views.pack(fill="x")
     status = ttk.Label(panel, padding=6)
     status.pack(side="bottom", fill="x")
-    area = ttk.Frame(panel)
-    area.pack(fill="both", expand=True)
+    workspace = ttk.Frame(panel)
+    workspace.pack(fill="both", expand=True)
+    area = ttk.Frame(workspace)
+    area.pack(side="right", fill="both", expand=True)
     panes = [HtmlFrame(area, messages_enabled=False) for _ in range(2)]
+    strip = actions if classic else views
     zoom = ttk.Combobox(
-        views, width=7, values=[f"{n}%" for n in (25, 50, 75, 100, 125, 150, 200, 300, 400)]
+        strip, width=7, values=[f"{n}%" for n in (25, 50, 75, 100, 125, 150, 200, 300, 400)]
     )
     controls: list[ttk.Button] = []
 
@@ -703,6 +715,25 @@ def page_viewer(
         return widget
 
     button(actions, "Refresh", refresh, "<F5>")
+    if classic:
+
+        def load(source: Path | None) -> None:
+            assert classic is not None
+            classic.load(source, panel)
+            templates.select(classic.templates.current)
+            refresh()
+
+        templates = ReportTemplates(workspace, panel, classic.templates.folder, load)
+        templates.configure(padding=0)
+        templates.tree.column("#0", width=round(175 * panel.winfo_fpixels("1i") / 96) - 16)
+        templates.pack(side="left", fill="y")
+        templates.select(classic.templates.current)
+        button(actions, "Load layout", partial(load, None), "<Control-o>")
+        button(actions, "Report designer", partial(classic.design, panel, refresh), "<F4>")
+        ttk.Separator(actions, orient="vertical")
+        if print_range:
+            button(actions, "Print…", lambda: save_range(print_now=True), "<Control-p>")
+        ttk.Separator(actions, orient="vertical")
     controls.extend(
         [
             button(actions, "First", lambda: show(0), "<Control-Home>"),
@@ -725,12 +756,13 @@ def page_viewer(
         jump.selection_range(0, "end")
         return "break"
 
-    ttk.Label(actions, text=local(panel, "Go to page")).pack(side="left", padx=(8, 2))
-    jump = ttk.Spinbox(actions, from_=1, to=1, width=5, command=go_to_page)
+    navigation = views if classic else actions
+    ttk.Label(navigation, text=local(panel, "Go to page")).pack(side="left", padx=(8, 2))
+    jump = ttk.Spinbox(navigation, from_=1, to=1, width=5, command=go_to_page)
     jump.pack(side="left", padx=(0, 6))
     jump.bind("<Return>", go_to_page)
     panel.bind("<Control-g>", focus_page)
-    button(actions, "Close", close, "<Escape>")
+    button(navigation, "Close", close, "<Escape>")
 
     def adjust(step: int) -> None:
         try:
@@ -752,13 +784,28 @@ def page_viewer(
     def fit(style: str) -> None:
         show(page, style)
 
+    if classic:
+        ttk.Separator(actions, orient="vertical")
     for label in ("Full page", "Two pages", "Page width"):
-        button(views, label, partial(fit, label))
-    button(views, "−", partial(adjust, -10), "<Control-Next>")
+        button(strip, label, partial(fit, label))
+    if classic:
+        ttk.Separator(actions, orient="vertical")
+    minus = button(strip, "−", partial(adjust, -10), "<Control-Next>")
     zoom.pack(side="left", padx=4)
     zoom.bind("<Return>", lambda event: magnify())
     zoom.bind("<<ComboboxSelected>>", lambda event: magnify())
-    button(views, "+", partial(adjust, 10), "<Control-Prior>")
+    plus = button(strip, "+", partial(adjust, 10), "<Control-Prior>")
+    if classic:
+        from .gui_layout import _wrap_toolbar
+
+        slots = [child for child in actions.winfo_children() if isinstance(child, tk.Widget)]
+        for widget in slots:
+            widget.pack_forget()
+        slots.remove(zoom)
+        slots.insert(slots.index(minus) + 1, zoom)
+        plus.configure(width=2)
+        minus.configure(width=2)
+        _wrap_toolbar(actions, slots)
     menu = tk.Menu(panel, tearoff=False)
     menu.add_command(label=local(panel, "Refresh"), accelerator="F5", command=refresh)
     menu.add_separator()
@@ -785,7 +832,7 @@ def page_viewer(
         button(views, "Export to RTF", partial(export_rtf, panel))
     if print_range:
         output = ttk.Frame(panel, padding=(6, 0, 6, 6))
-        output.pack(before=area, fill="x")
+        output.pack(before=workspace, fill="x")
 
         def boundary(label: str) -> ttk.Spinbox:
             ttk.Label(output, text=local(panel, label)).pack(side="left", padx=(0, 5))
@@ -798,7 +845,7 @@ def page_viewer(
 
         custom = tk.BooleanVar(panel)
         options = ttk.Frame(panel, padding=(6, 0, 6, 6))
-        options.pack(before=area, fill="x")
+        options.pack(before=workspace, fill="x")
         page_list = ttk.Entry(options, width=22)
 
         def set_mode() -> None:
@@ -873,7 +920,8 @@ def page_viewer(
                 messagebox.showerror(panel.title(), local_error(panel, error), parent=panel)
 
         button(options, "Current page", select_page)
-        button(output, "Print…", partial(save_range, print_now=True), "<Control-p>")
+        if not classic:
+            button(output, "Print…", partial(save_range, print_now=True), "<Control-p>")
         button(output, "Save and Preview", save_range)
     panes[0].pack(side="left", fill="both", expand=True, padx=3)
     area.bind("<Configure>", resize)

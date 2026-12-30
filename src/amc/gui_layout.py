@@ -44,7 +44,9 @@ def _wrap_toolbar(frame: ttk.Frame, controls: list[tk.Widget]) -> Callable[[], N
                 x = 0
                 y += row_height + gap
                 row_height = 0
-            control.place(x=x, y=y)
+            if isinstance(control, ttk.Separator):
+                height = max(height, round(frame.winfo_fpixels("15p")))
+            control.place(x=x, y=y, height=height)
             x += width + gap
             row_height = max(row_height, height)
         frame.configure(height=y + row_height)
@@ -54,6 +56,55 @@ def _wrap_toolbar(frame: ttk.Frame, controls: list[tk.Widget]) -> Callable[[], N
 
 
 _TOOLBAR_STROKES = {
+    "New Catalog": ((3, 2, 10, 2, 14, 6, 14, 14, 3, 14, 3, 2), (10, 2, 10, 6, 14, 6)),
+    "Find": ((2, 5, 5, 2, 9, 2, 11, 5, 11, 8, 8, 11, 5, 11, 2, 8, 2, 5), (10, 10, 14, 14)),
+    "Random Movie": (
+        (2, 3, 5, 3, 11, 13, 14, 13),
+        (2, 13, 5, 13, 11, 3, 14, 3),
+        (11, 1, 14, 3, 11, 5),
+        (11, 11, 14, 13, 11, 15),
+    ),
+    "Display extras": (
+        (2, 4, 6, 4, 8, 6, 14, 6, 14, 14, 2, 14, 2, 4),
+        (8, 7, 8, 13),
+        (5, 10, 11, 10),
+    ),
+    "Sort by": (
+        (2, 3, 8, 3),
+        (2, 7, 7, 7),
+        (2, 11, 5, 11),
+        (12, 2, 12, 14),
+        (9, 11, 12, 14, 15, 11),
+    ),
+    "Group by": (
+        (2, 2, 2, 13, 6, 13),
+        (2, 7, 6, 7),
+        (6, 5, 14, 5, 14, 9, 6, 9, 6, 5),
+        (6, 11, 14, 11, 14, 15, 6, 15, 6, 11),
+    ),
+    "Grid": ((2, 2, 14, 2, 14, 14, 2, 14, 2, 2), (2, 6, 14, 6), (2, 10, 14, 10), (6, 2, 6, 14)),
+    "Thumbnails": tuple(
+        (x, y, x + 5, y, x + 5, y + 5, x, y + 5, x, y) for x in (2, 9) for y in (2, 9)
+    ),
+    "Loans": (
+        (2, 3, 7, 3, 8, 5, 9, 3, 14, 3, 14, 13, 9, 13, 8, 14, 7, 13, 2, 13, 2, 3),
+        (8, 5, 8, 14),
+    ),
+    "User Guide": ((4, 5, 5, 3, 8, 2, 11, 3, 12, 5, 11, 7, 8, 9, 8, 11), (8, 13, 8, 15)),
+    "Export Artwork": (
+        (2, 2, 11, 2, 14, 5, 14, 14, 2, 14, 2, 2),
+        (3, 12, 6, 8, 9, 11, 11, 9, 14, 12),
+    ),
+    "Copy Picture": (
+        (4, 10, 2, 10, 2, 2, 10, 2, 10, 4),
+        (6, 6, 14, 6, 14, 14, 6, 14, 6, 6),
+        (6, 13, 10, 9, 14, 13),
+    ),
+    "Paste Picture": (
+        (4, 3, 2, 3, 2, 14, 14, 14, 14, 3, 11, 3),
+        (5, 2, 11, 2, 11, 5, 5, 5, 5, 2),
+        (2, 13, 7, 8, 10, 11, 12, 9, 14, 11),
+    ),
     "Print Preview": (
         (4, 6, 4, 2, 12, 2, 12, 6),
         (4, 12, 1, 12, 1, 6, 15, 6, 15, 12, 12, 12),
@@ -164,6 +215,11 @@ def _configure_style(self: CatalogWindow) -> None:
         font.configure(family=self._preferences.grid_font)
     self._grid_font = font
     padding = {"Compact": 3, "Standard": 8, "Spacious": 16}[self._preferences.grid_density]
+    if self.classic:
+        unit = max(1, round(self.winfo_fpixels("1.5p")))
+        ttk.Style(self).configure("AMC.TButton", padding=unit)
+        if self._preferences.grid_density == "Standard":
+            padding = 2 * unit
     ttk.Style(self).configure(
         "Treeview", font=font, rowheight=max(18, font.metrics("linespace") + padding)
     )
@@ -187,6 +243,19 @@ def _toolbar_button(
 # Ordinals in TIconIndex (ConstValues.pas). The first pixel is the mask
 # colour for the entire strip, including icons with a different corner.
 _AMC_ICONS = {
+    "New Catalog": 0,
+    "Find": 11,
+    "Random Movie": 94,
+    "Display extras": 108,
+    "Sort by": 103,
+    "Group by": 33,
+    "Grid": 27,
+    "Thumbnails": 104,
+    "Loans": 30,
+    "User Guide": 35,
+    "Export Artwork": 17,
+    "Copy Picture": 18,
+    "Paste Picture": 13,
     "Open": 1,
     "Save": 2,
     "Save As": 3,

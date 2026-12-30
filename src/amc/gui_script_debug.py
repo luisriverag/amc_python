@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import tkinter as tk
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from tkinter import ttk
@@ -28,6 +29,44 @@ def watch_name(code: tk.Text, fallback: str = "") -> str:
     if not re.fullmatch("[a-z_][a-z0-9_]{0,63}", name) or sensitive_parameter(name):
         return ""
     return name
+
+
+def classic_debug_buttons(
+    bar: ttk.Frame,
+    say: Callable[[str], str],
+    run: Callable[[], object],
+    toggle: Callable[[], object],
+    clear: Callable[[], object],
+    over: Callable[[], object],
+    cursor: Callable[[], object],
+    watch: Callable[[], object],
+    *,
+    stop: Callable[[], object] | None = None,
+    evaluate: Callable[[], object] | None = None,
+) -> list[tk.Widget]:
+    """The editor and paused debugger share AMC's command positions."""
+
+    def action(label: str, callback: Callable[[], object] | None, key: str = "") -> ttk.Button:
+        return ttk.Button(
+            bar,
+            text=say(label) + key,
+            command=callback or "",
+            width=-3,
+            state="normal" if callback else "disabled",
+        )
+
+    return [
+        action("Run", run, "  F9"),
+        action("Stop", stop, "  Ctrl+F2"),
+        ttk.Separator(bar, orient="vertical"),
+        action("Breakpoint", toggle, "  F5"),
+        action("Clear breakpoints", clear),
+        action("Step over", over, "  F8"),
+        action("Run to cursor", cursor, "  F4"),
+        action("Evaluate", evaluate),
+        action("Add watch", watch),
+        ttk.Separator(bar, orient="vertical"),
+    ]
 
 
 class Debugger:
@@ -79,25 +118,45 @@ class Debugger:
         self.name = tk.StringVar(dialog)
         bar = ttk.Frame(dialog)
         bar.grid(row=0, column=0, sticky="ew", padx=8, pady=6, columnspan=2)
-        self.arrange = _wrap_toolbar(
-            bar,
-            [
-                *[
-                    ttk.Button(
-                        bar, text=say(label) + shortcut, command=partial(self.action.set, cmd)
-                    )
-                    for label, shortcut, cmd in (
-                        ("Run", "  F9", "run"),
-                        ("Step", "", "step"),
-                        ("Step over", "  F8", "over"),
-                        ("Run to cursor", "  F4", "cursor"),
-                        ("Stop", "  Ctrl+F2", "stop"),
-                    )
+        if self.manager.window.classic:
+            controls = classic_debug_buttons(
+                bar,
+                say,
+                partial(self.action.set, "run"),
+                self.toggle,
+                self.clear,
+                partial(self.action.set, "over"),
+                partial(self.action.set, "cursor"),
+                partial(self.inspect, True, at_cursor=True),
+                stop=partial(self.action.set, "stop"),
+                evaluate=partial(self.inspect, at_cursor=True, expanded=True),
+            )
+            controls.append(
+                ttk.Button(
+                    bar, text=say("Step"), command=partial(self.action.set, "step"), width=-3
+                )
+            )
+            self.arrange = _wrap_toolbar(bar, controls)
+        else:
+            self.arrange = _wrap_toolbar(
+                bar,
+                [
+                    *[
+                        ttk.Button(
+                            bar, text=say(label) + shortcut, command=partial(self.action.set, cmd)
+                        )
+                        for label, shortcut, cmd in (
+                            ("Run", "  F9", "run"),
+                            ("Step", "", "step"),
+                            ("Step over", "  F8", "over"),
+                            ("Run to cursor", "  F4", "cursor"),
+                            ("Stop", "  Ctrl+F2", "stop"),
+                        )
+                    ],
+                    ttk.Button(bar, text=say("Breakpoint") + "  F5", command=self.toggle),
+                    ttk.Button(bar, text=say("Clear breakpoints"), command=self.clear),
                 ],
-                ttk.Button(bar, text=say("Breakpoint") + "  F5", command=self.toggle),
-                ttk.Button(bar, text=say("Clear breakpoints"), command=self.clear),
-            ],
-        )
+            )
         ttk.Label(dialog, textvariable=self.location, anchor="w").grid(
             row=1, column=0, sticky="ew", padx=8, columnspan=2
         )

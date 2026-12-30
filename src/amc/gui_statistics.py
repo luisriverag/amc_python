@@ -72,14 +72,22 @@ class StatisticsWindow:
         self.status = ttk.Label(buttons)
         self.status.pack(side="left", fill="x", expand=True)
         ttk.Button(buttons, text=self.say("Close"), command=dialog.destroy).pack(side="right")
-        for label, command in (("Copy", self.copy), ("Save As...", self.save)):
-            ttk.Button(buttons, text=self.say(label), command=command).pack(
-                side="right", padx=(0, 4)
-            )
+        if not window.classic:
+            for label, command in (("Copy", self.copy), ("Save As...", self.save)):
+                ttk.Button(buttons, text=self.say(label), command=command).pack(
+                    side="right", padx=(0, 4)
+                )
         self._build_choices()
         self._build_results()
         dialog.bind("<Control-s>", lambda _event: self.save())
         dialog.bind("<Control-c>", lambda _event: self.copy())
+        if window.classic:
+            dialog.bind("<Control-Shift-C>", lambda event: self.copy_chart())
+            if sys.platform == "win32":
+                dialog.bind(
+                    "<Control-c>",
+                    lambda event: self.copy_metafile() if self.drawing else self.copy(),
+                )
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         self.show()
         make_modal(dialog, focus=self.field_list)
@@ -120,6 +128,9 @@ class StatisticsWindow:
         return box
 
     def _build_results(self) -> None:
+        if self.window.classic:
+            self.tools = ttk.Frame(self.dialog)
+            self.tools.pack(fill="x", padx=4, pady=4)
         self.panes = ttk.PanedWindow(self.dialog, orient="vertical")
         self.panes.pack(side="left", fill="both", expand=True, padx=(4, 8), pady=(8, 0))
         self.chart_frame = ttk.Frame(self.panes)
@@ -160,6 +171,9 @@ class StatisticsWindow:
         )
         if sys.platform == "win32":
             controls.append(self.metafile)
+        if self.window.classic:
+            self._classic_tools()
+            controls = controls[:2]
         _wrap_toolbar(options, controls)
         self.canvas = tk.Canvas(self.chart_frame, background="white", highlightthickness=0)
         across = ttk.Scrollbar(self.chart_frame, orient="horizontal", command=self.canvas.xview)
@@ -185,6 +199,41 @@ class StatisticsWindow:
         scroll.pack(side="right", fill="y")
         self.table.pack(side="left", fill="both", expand=True)
         self.panes.add(self.table_frame, weight=1)
+
+    def _classic_tools(self) -> None:
+        save = ttk.Button(self.tools, text=self.say("Save As..."), command=self.save, width=-3)
+        copy = ttk.Menubutton(self.tools, text=self.say("Copy"), width=-3)
+        options = ttk.Menubutton(self.tools, text=self.say("Options"), width=-3)
+        self.copy_menu = tk.Menu(copy, tearoff=False)
+        copy.configure(menu=self.copy_menu)
+        if sys.platform == "win32":
+            self.copy_menu.add_command(
+                label=self.say("Copy WMF"), command=self.copy_metafile, accelerator="Ctrl+C"
+            )
+        self.copy_menu.add_command(
+            label=self.say("Copy Chart"), command=self.copy_chart, accelerator="Ctrl+Shift+C"
+        )
+        self.copy_menu.add_command(label=self.say("Copy SVG"), command=self.copy_svg)
+        self.copy_menu.add_separator()
+        self.copy_menu.add_command(
+            label=self.say("Copy"),
+            command=self.copy,
+            accelerator="" if sys.platform == "win32" else "Ctrl+C",
+        )
+        self.chart_options = tk.Menu(options, tearoff=False)
+        options.configure(menu=self.chart_options)
+        for label, variable in (
+            ("Show legend", self.legend),
+            ("Show labels", self.labels),
+            ("Show empty months", self.months),
+            ("Group values", self.group),
+        ):
+            self.chart_options.add_checkbutton(
+                label=self.say(label), variable=variable, command=self.changed
+            )
+        _wrap_toolbar(
+            self.tools, [save, copy, ttk.Separator(self.tools, orient="vertical"), options]
+        )
 
     def movies(self) -> list[Movie]:
         chosen = self.window._movies_by_scope(self.scopes[self.scope.get()])
@@ -220,6 +269,13 @@ class StatisticsWindow:
         self._enable(self.metafile, field is not None)
         self._enable(self.group_box, field is not None and field.kind != "date")
         self._enable(self.months_box, field is not None and field.kind == "date")
+        if self.window.classic:
+            for index in range(3 if sys.platform == "win32" else 2):
+                self.copy_menu.entryconfigure(index, state="normal" if field else "disabled")
+            for index, enabled in enumerate(
+                (field, field, field and field.kind == "date", field and field.kind != "date")
+            ):
+                self.chart_options.entryconfigure(index, state="normal" if enabled else "disabled")
         self.status.configure(text="")
         self._fill_table()
 

@@ -81,6 +81,7 @@ class DesktopOptions:
     live_movie_row: bool = False
     expand_thumbnails: bool = True
     classic_amc: bool = False
+    classic_extras: bool = True
     classic_divider: int = 300
     side_by_side: bool = False
     inline_edit: bool = False

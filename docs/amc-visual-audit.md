@@ -1,5 +1,57 @@
 # Classic AMC inspection, 30 December 2026
 
+## Follow-up on the 15 inspection areas
+
+The [inventory](amc-menu-inventory.tsv) and numbered inspection sections below
+preserve the **before** measurements. This follow-up compares the same
+sample after the Classic changes. The menu inventory includes commands in
+closed branches. Counts are not a measure of how many features are implemented.
+
+| Area | Classic behavior after the inspection |
+| --- | --- |
+| 1. Menu order | File, Movie, Display, Tools, Help on desktop and web. Desktop File starts with New, Open, Save and Save as. Python-specific commands remain available in secondary groups. |
+| 2. Nested commands | Both surfaces reach Display → Groups formatting → Kind of rounding. The choices change the active grouping settings. Display also exposes sort and group fields. |
+| 3. Keyboard | Desktop restores Ctrl+N for New catalog, Alt+Insert and Alt+Delete for movies, F6 for script lookup and F11 for Stretch List. See [the shortcut guide](desktop-workspace.md#classic-amc-commands). |
+| 4. Main toolbar | The default desktop row has 25 commands in seven groups. Save follows Open. Separate arrows offer recent catalogs and information sources. The web toolbar respects session permissions. |
+| 5. Movie editor | Media comes first. The original and translated titles share rows with user rating and rating. Director follows. Notes expand on focus. |
+| 6. Web density | At 1024 wide the first movie starts 144 pixels earlier and the first row is 43 pixels shorter. |
+| 7. Mobile selection | Select movies expands the selection tools. At 390 wide the closed panel uses 50 pixels instead of 144. |
+| 8. Pictures | Enable the Picture toolbar for Select, export artwork, Copy, Paste, Clear and dock controls. The Movie → Picture menu exposes the same operations. |
+| 9. Context menus | The movie popup groups movie, picture, selection and display operations. Check state and disabled actions use the current selection. |
+| 10. Preferences | The category pane starts at a scaled 172 pixels with a one-pixel divider. The heading follows the selected page. |
+| 11. Scripts | The editor groups run, stop, breakpoint, stepping, inspection and file controls. Commands that need a paused script depend on debugger state. |
+| 12. Reports | The preview has a template list beside the page and 18 toolbar positions including separators. Check template switching, page fit and zoom with real reports. |
+| 13. Other windows | Loans groups borrower actions with check-in and check-out. Statistics has chart options. Extras keeps frequent actions visible with overflow for narrow panes. |
+| 14. Icons and text | New toolbar glyphs follow the current icon setting. The split arrows use a drawn triangle. Labels in the inline form share a right edge. |
+| 15. Scaling | Automated Tk tests request 96, 120 and 144 DPI at three widths and check toolbar overlap, overflow, Find and the status bar. Native comparison with AMC at each Windows display scale remains open. |
+
+### Measured changes
+
+Linux Tk at 1200 × 780 with a 526 × 606 inline editor. Media label moved
+from y=808 to 63, Director from 337 to 189, and file path from 884 to 561.
+The two rating boxes now align at x=450 and are 54 pixels wide. This uses
+the editor viewport as the coordinate origin. The extra editable display
+title and the expandable notes are specific to AMC Python.
+
+Chromium with a mouse, English, Classic workspace, 780 pixels high.
+On phones the title precedes the other fields, so the phone measurement
+tracks the title itself.
+
+| Width | Measurement | Before | After |
+| ---: | --- | ---: | ---: |
+| 1200 | First row y / height | 284 / 38 | 272 / 38 |
+| 1024 | First row y / height | 432 / 81 | 288 / 38 |
+| 958 | First row y / height | 432 / 81 | 288 / 38 |
+| 850 | First row y / height | 425 / 81 | 304 / 38 |
+| 390 | First title y / height | 640 / 44 | 454 / 44 |
+
+For final sign-off, run the side-by-side captures in section 6 on a
+Windows desktop. Check translated menus, tab order, high contrast, hover
+and pressed states, and touch targets on a physical phone. Automated
+geometry checks cannot establish exact rendering on those devices.
+
+## Original findings before the follow-up
+
 **The largest differences are muscle memory and space.** Ctrl+N, F6 and
 F11 perform different jobs. The first movie in the Classic browser view starts
 below six bands of controls. The desktop editor still pushes media data a

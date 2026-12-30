@@ -527,7 +527,7 @@ function setupWorkspace(bar, add) {
   }
   // Remember only the presentation keys changed by Classic. Preserve customized
   // commands and never write search, selection, account or movie data here.
-  const classic = {filters:true,tools:false,icons:true,iconTheme:"color",lines:true,
+  const classic = {filters:true,tools:false,file:true,icons:true,iconTheme:"color",lines:true,
     compact:true,split:38,dock:true,movie:true,status:true,doubleClick:"dock"};
   const classicBox = document.createElement("div");
   classicBox.className="classic-workspace";
@@ -580,6 +580,7 @@ function setupWorkspace(bar, add) {
     const old=prefs.beforeClassic;
     const available=!!old?.settings && typeof old.layout==="string" &&
       typeof old.columns==="string" && typeof old.widths==="string";
+    document.body.classList.toggle("classic-amc", available);
     applyClassic.hidden=hint.hidden=available;
     revert.hidden=!available;
   }

@@ -826,9 +826,18 @@ class PreferencesWindow:
         self.page_list = tk.Listbox(
             dialog, exportselection=False, activestyle="dotbox", width=22, height=len(PAGES)
         )
+        if window.classic:
+            # One logical pixel separates the list and the active page in options.dfm.
+            category_width = round(172 * dialog.winfo_fpixels("1i") / 96)
+            self.page_list.configure(width=1, relief="sunken", borderwidth=1, highlightthickness=1)
+            dialog.columnconfigure(0, minsize=category_width + 1)
         self.category = ttk.Label(dialog, anchor="w", padding=(6, 4), relief="groove")
         self.category.grid(row=0, column=1, sticky="new", padx=(6, 10), pady=(6, 0))
         self.page_list.grid(row=0, column=0, sticky="ns", padx=(10, 6), pady=10)
+        if window.classic:
+            self.page_list.grid_configure(sticky="nsew", padx=(0, 1), pady=0)
+            self.category.grid_configure(padx=0, pady=0)
+            self.category.configure(relief="ridge")
         self.pages = []
         for kind in PAGES:
             frame = ttk.Frame(dialog, padding=(6, 10, 12, 0))
@@ -849,9 +858,21 @@ class PreferencesWindow:
         dialog.update_idletasks()
         frames = [page.frame for page in self.pages]
         width = max(frame.winfo_reqwidth() for frame in frames)
-        room = dialog.winfo_screenwidth() - self.page_list.winfo_reqwidth() - 16
+        room = (
+            dialog.winfo_screenwidth()
+            - (category_width if window.classic else self.page_list.winfo_reqwidth())
+            - 16
+        )
         dialog.columnconfigure(1, minsize=min(width, room))
-        dialog.rowconfigure(0, minsize=max(frame.winfo_reqheight() for frame in frames))
+        height = max(frame.winfo_reqheight() for frame in frames)
+        if window.classic:
+            height = max(
+                height,
+                min(
+                    round(474 * dialog.winfo_fpixels("1i") / 96), dialog.winfo_screenheight() - 140
+                ),
+            )
+        dialog.rowconfigure(0, minsize=height)
         buttons = ttk.Frame(dialog, padding=10)
         buttons.grid(row=1, column=0, columnspan=2, sticky="e")
         ttk.Button(
@@ -1032,6 +1053,8 @@ class PreferencesWindow:
         window._save_preferences()
         self.dialog.destroy()
         window.show_selected()
+        if window.classic and window.table.winfo_viewable():
+            window.table.focus_set()
 
 
 def open_preferences(self: CatalogWindow, page: str = "") -> None:

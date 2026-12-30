@@ -11,6 +11,23 @@ from .translations_sync import SYNC_TEXTS
 from .translations_web import WEB_TEXTS
 
 _COMMANDS = {
+    "From files": ("Desde archivos", "À partir de fichiers"),
+    "From internet using a script": (
+        "Desde Internet mediante un guion",
+        "Depuis Internet avec un script",
+    ),
+    "Open File": ("Abrir archivo", "Ouvrir le fichier"),
+    "Advanced": ("Avanzado", "Avancé"),
+    "Display extras": ("Mostrar extras", "Afficher les suppléments"),
+    "Versions": ("Versiones", "Versions"),
+    "Replace the existing file path?": (
+        "¿Reemplazar la ruta de archivo actual?",
+        "Remplacer le chemin actuel du fichier ?",
+    ),
+    "Help index": ("Índice de ayuda", "Sommaire de l’aide"),
+    "Undo changes": ("Deshacer cambios", "Annuler les modifications"),
+    "Search on internet": ("Buscar en Internet", "Rechercher sur Internet"),
+    "HTML editor": ("Editor HTML", "Éditeur HTML"),
     "{count} out of view": ("{count} fuera de la vista", "{count} hors de la vue"),
     "Show more movies": ("Mostrar más películas", "Afficher plus de films"),
     "Language": ("Idioma", "Langue"),

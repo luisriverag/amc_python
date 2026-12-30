@@ -47,7 +47,9 @@ def collect_commands(window: CatalogWindow) -> None:
     entries: dict[str, list[tuple[tk.Menu, int]]] = {}
     changing = {window.recent_catalog_menu, window._search_menu, window.quick_menu}
 
-    def visit(menu: tk.Menu, path: str) -> None:
+    classic = window.classic_menus
+
+    def visit(menu: tk.Menu, path: str, popup: bool = False) -> None:
         end = menu.index("end")
         for index in range(0 if end is None else end + 1):
             kind = menu.type(index)
@@ -55,14 +57,25 @@ def collect_commands(window: CatalogWindow) -> None:
                 continue
             name = f"{path}{menu.entrycget(index, 'label')}".rstrip(".…")
             if kind != "cascade":
+                if classic:
+                    primary = classic.ids.get((menu, index), "Display/" + name if popup else name)
+                    if not popup:
+                        classic.paths[primary] = name
+                    name = primary
                 entries.setdefault(name, []).append((menu, index))
                 continue
             child = menu.nametowidget(menu.entrycget(index, "menu"))
             # Menus that fill themselves when they open have no fixed commands.
-            if child not in changing and not child.cget("postcommand"):
-                visit(child, f"{name}/")
+            if child not in changing and (
+                not child.cget("postcommand") or (classic and child in classic.fixed_commands)
+            ):
+                visit(child, f"{name}/", popup)
 
     visit(window.menubar, "")
+    if classic:
+        visit(window.context_menu, "", True)
+        window._key_entries = entries
+        return
     # The context menu repeats commands of these two menus, and shows the same keys.
     end = window.context_menu.index("end")
     for index in range(int(end or 0) + 1):
@@ -109,7 +122,9 @@ def _quick_keys(window: CatalogWindow) -> dict[str, str]:
 
 def window_keys(window: CatalogWindow) -> dict[str, Keys]:
     """Return the keys that work now."""
-    return current_keys(dict(window._preferences.keys), blocked=_quick_keys(window))
+    return current_keys(
+        dict(window._preferences.keys), blocked=_quick_keys(window), classic=window.classic
+    )
 
 
 def bind_shortcuts(window: CatalogWindow) -> None:
@@ -165,6 +180,8 @@ def bind_shortcuts(window: CatalogWindow) -> None:
 def command_name(window: CatalogWindow, command: str) -> str:
     """Return a command as the menus show it, for example “Edit → Undo”."""
     language = window._preferences.language
+    if window.classic_menus and command in window.classic_menus.paths:
+        command = window.classic_menus.paths[command]
     if command in WINDOW_COMMANDS:
         area, label = "Window", WINDOW_COMMANDS[command]
         parts = [area, *(["Layout"] if ": " in command else []), label]
@@ -236,7 +253,7 @@ class ShortcutEditor:
 
     def keys(self) -> dict[str, Keys]:
         blocked = [key for key in self.quick if key not in self.freed]
-        return current_keys(self.changed, blocked=blocked)
+        return current_keys(self.changed, blocked=blocked, classic=self.window.classic)
 
     def fill(self) -> None:
         """Show the commands that contain every word of the search."""
@@ -288,7 +305,7 @@ class ShortcutEditor:
 
     def use(self, name: str, keys: Keys) -> None:
         """Store new keys. ValueError explains why a key cannot be used."""
-        self.changed = change_keys(self.changed, name, keys)
+        self.changed = change_keys(self.changed, name, keys, classic=self.window.classic)
         self.freed |= {key for key in keys if key in self.quick}
         self.note.configure(text="")
         self.fill()
@@ -309,7 +326,7 @@ class ShortcutEditor:
 
     def restore(self) -> None:
         def standard() -> None:
-            self.changed = restore_command(self.changed, name)
+            self.changed = restore_command(self.changed, name, classic=self.window.classic)
 
         name = self.command()
         self._try(standard)
@@ -417,7 +434,7 @@ class KeyQuestion:
 
 def refuse_used_key(window: CatalogWindow, key: str, parent: tk.Misc) -> bool:
     """Tell that a quick command cannot have a key of another command."""
-    name = owner(key, current_keys(dict(window._preferences.keys)))
+    name = owner(key, current_keys(dict(window._preferences.keys), classic=window.classic))
     if not name:
         return False
     messagebox.showerror(

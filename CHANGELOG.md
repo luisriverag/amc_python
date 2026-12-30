@@ -7,6 +7,13 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Restore the five Classic menus, nested grouping commands and desktop
+  shortcut profile. Match the toolbar order, move Media above the titles
+  and pair each title with its rating.
+- Compact the Classic browser controls on tablets and phones. Expand
+  selection tools on demand.
+- Refine Classic Preferences, debugger, report preview, Loans, Statistics
+  and Extras. See the [15-area follow-up](docs/amc-visual-audit.md#follow-up-on-the-15-inspection-areas).
 - Keep Find and the status bar visible in small desktop windows.
 - Start web page titles with AMC Python followed by the page name.
 - Document the [Classic visual audit](docs/amc-visual-audit.md) and menu inventory.

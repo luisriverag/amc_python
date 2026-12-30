@@ -72,18 +72,24 @@ def test_inline_reflows_without_recreating_draft(real_root, tmp_path):
     real_root.update()
     editor = w.grab_current()
     assert isinstance(editor, DetailsEditor)
-    year, rating = editor.fields["year"], editor.fields["rating"]
-    assert year.winfo_rooty() == rating.winfo_rooty()
+    year = editor.fields["year"]
+    title, rating = editor.fields["translated_title"], editor.fields["rating"]
+    assert (
+        editor.fields["media_label"].winfo_rooty() < editor.fields["original_title"].winfo_rooty()
+    )
+    assert editor.fields["director"].winfo_rooty() < year.winfo_rooty()
+    assert editor.fields["user_rating"].winfo_rootx() == rating.winfo_rootx()
+    assert title.winfo_rooty() == rating.winfo_rooty()
     assert year.winfo_width() < editor.fields["title"].winfo_width()
     assert w.extra_list.winfo_ismapped()
     year.delete(0, "end")
     year.insert(0, "1980")
     w.catalog_panes.sashpos(0, w.catalog_panes.winfo_width() - 310)
     real_root.update()
-    assert year.winfo_rooty() < rating.winfo_rooty()
+    assert title.winfo_rooty() < rating.winfo_rooty()
     assert year.get() == "1980"
     w.catalog_panes.sashpos(0, 300)
     real_root.update()
-    assert year.winfo_rooty() == rating.winfo_rooty()
+    assert title.winfo_rooty() == rating.winfo_rooty()
     editor.save()
     assert w.service.catalog.get(1).year == 1980

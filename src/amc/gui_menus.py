@@ -11,6 +11,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from . import gui_classic, gui_commands
+from .gui_classic_menus import ClassicMenus
 from .gui_common import movie_web_url
 from .gui_extra_values import ExtraValuesDialog
 from .gui_shortcuts import use_list_keys
@@ -277,9 +278,7 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     )
     movie_menu.add_command(label="AMC Script Manager...", command=self.run_catalog_script)
     movie_menu.add_separator()
-    self._add_tracked_menu_command(
-        movie_menu, "Change Number", "Change Number...", self.change_number
-    )
+    self._add_tracked_menu_command(movie_menu, "Change Number", "Change Number", self.change_number)
     add_action(movie_menu, "Renumber", "Renumber")
     return movie_menu
 
@@ -447,6 +446,9 @@ def _build_menu_bar(self: CatalogWindow, master: tk.Tk) -> None:
     ):
         menu = build(self, menubar)
         menubar.add_cascade(label=label, menu=menu)
+    if self.classic:
+        self.classic_menus = ClassicMenus(self, menubar)
+        menubar = self.classic_menus.bar
     master.config(menu=menubar)
     self.menubar = menubar
 
@@ -507,31 +509,37 @@ def _build_context_menu(self: CatalogWindow) -> None:
     button and the Edit menu entry, not just one of them.
     """
     menu = tk.Menu(self, tearoff=False)
-    self._add_menu_action(menu, "Add Movie", "Add")
-    self._add_menu_action(menu, "Edit Movie", "Edit")
-    self._add_menu_action(menu, "Remove Movie", "Remove")
-    menu.add_separator()
-    self._add_menu_action(menu, "Toggle Checked", "Toggle Checked")
-    menu.add_separator()
-    self._add_menu_action(menu, "Loan Out...", "Loan Out")
-    self._add_menu_action(menu, "Loan In", "Loan In")
-    menu.add_separator()
-    self._add_menu_action(menu, "Open URL", "Open URL")
-    self._add_site_menu(menu)
-    self._link_commands(menu)
-    menu.add_separator()
-    self._add_tracked_menu_command(menu, "Paste Picture", "Paste Picture", self.paste_picture)
-    self._add_tracked_menu_command(
-        menu, "Paste System Image", "Paste System Image", lambda: self.paste_picture(system=True)
-    )
-    self._add_tracked_menu_command(
-        menu,
-        "Get Information from Script...",
-        "Get Information",
-        lambda: gui_commands.get_information(self),
-    )
-    menu.add_separator()
-    self._selection_menu(menu)
+    if self.classic_menus:
+        self.classic_menus.popup(menu)
+    else:
+        self._add_menu_action(menu, "Add Movie", "Add")
+        self._add_menu_action(menu, "Edit Movie", "Edit")
+        self._add_menu_action(menu, "Remove Movie", "Remove")
+        menu.add_separator()
+        self._add_menu_action(menu, "Toggle Checked", "Toggle Checked")
+        menu.add_separator()
+        self._add_menu_action(menu, "Loan Out...", "Loan Out")
+        self._add_menu_action(menu, "Loan In", "Loan In")
+        menu.add_separator()
+        self._add_menu_action(menu, "Open URL", "Open URL")
+        self._add_site_menu(menu)
+        self._link_commands(menu)
+        menu.add_separator()
+        self._add_tracked_menu_command(menu, "Paste Picture", "Paste Picture", self.paste_picture)
+        self._add_tracked_menu_command(
+            menu,
+            "Paste System Image",
+            "Paste System Image",
+            lambda: self.paste_picture(system=True),
+        )
+        self._add_tracked_menu_command(
+            menu,
+            "Get Information from Script...",
+            "Get Information",
+            lambda: gui_commands.get_information(self),
+        )
+        menu.add_separator()
+        self._selection_menu(menu)
     self.context_menu = menu
     self.table.bind("<Button-3>", self._show_context_menu)
 
@@ -667,9 +675,12 @@ def update_action_states(self: CatalogWindow) -> None:
     self.restore_button.configure(state="normal" if writable else "disabled")
     self._set_menu_state("Default Values", writable)
     self._set_menu_state("Change Number", writable and selected == 1)
+    self._set_menu_state("From files", writable and selected == 1)
     self._set_action_state("Renumber", writable and len(self.service.catalog) > 0)
     self._set_action_state("Undo", writable and self.service.can_undo)
     self._set_action_state("Redo", writable and self.service.can_redo)
+    if bar := getattr(self, "classic_bar", None):
+        bar.update_state()
 
 
 def _set_action_state(self: CatalogWindow, name: str, enabled: bool) -> None:

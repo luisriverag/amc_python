@@ -65,7 +65,7 @@ WINDOW_COMMANDS = {
 }
 
 
-def standard_keys(mac: bool = MAC) -> dict[str, Keys]:
+def standard_keys(mac: bool = MAC, *, classic: bool = False) -> dict[str, Keys]:
     """Return the keys that commands have before anyone changes them."""
     keys: dict[str, Keys] = {
         "File/Open Catalog": ("Mod+O",),
@@ -108,6 +108,41 @@ def standard_keys(mac: bool = MAC) -> dict[str, Keys]:
         keys["File/Preferences"] = ("Mod+Comma",)
         keys["Edit/Find Next"] = ("F3", "Mod+G")
         keys["Edit/Redo"] = ("Mod+Y", "Mod+Shift+Z")
+    if classic:
+        # Keep the canonical command IDs when Classic moves or renames an item.
+        keys.update(
+            {
+                "File/New Catalog": ("Mod+N",),
+                "File/Import wizard": ("Mod+I",),
+                "File/Export": ("Mod+E",),
+                "File/Catalog Properties": ("Alt+Enter",),
+                "File/Preferences": ("F10", "Mod+Comma") if mac else ("F10",),
+                "File/Import Media": (),
+                "Edit/Add Movie": ("Alt+Insert",),
+                "Edit/Remove Movie": ("Alt+Delete",),
+                "Edit/Paste Movies": ("Mod+Shift+V", "Mod+V"),
+                "Edit/Paste Selected Fields": (),
+                "Edit/Undo": ("Mod+Shift+Z", "Mod+Z") if not mac else ("Mod+Z",),
+                "Movie/Random Movie": ("F8",),
+                "Movie/Change Number": ("F2",),
+                "Movie/Set Pictures": ("Shift+F7",),
+                "Movie/Display extras": ("Mod+Shift+F12",),
+                "Movie/Open Linked Folder": ("Mod+Shift+U",),
+                "Movie/Play Media": ("Ctrl+M" if mac else "Mod+M",),
+                "Movie/Show Media Folder": ("Mod+Shift+M",),
+                "Movie/Get information/From files": ("F7",),
+                "Movie/Get Information from Script": ("F6", "Mod+F6"),
+                "Movie/Loans": ("F9",),
+                "View/Stretch List": ("F11",),
+                "Help/User Guide": ("F1",),
+                "Window/Layout: Table": ("Shift+F4",),
+                "Window/Layout: Thumbnails": ("F4",),
+                "Window/Layout: HTML": ("F12",),
+                "Window/Full screen": ("Mod+F11",),
+                "Window/Describe the focused control": ("Shift+F1",),
+                "Window/Move between search and movies": ("Alt+F6",),
+            }
+        )
     return keys
 
 
@@ -259,12 +294,14 @@ def stored_keys(record: object, mac: bool = MAC) -> dict[str, Keys]:
     return changed
 
 
-def current_keys(changed: Overrides, mac: bool = MAC, blocked: Iterable[str] = ()) -> dict:
+def current_keys(
+    changed: Overrides, mac: bool = MAC, blocked: Iterable[str] = (), *, classic: bool = False
+) -> dict:
     """Return the keys of every command that has one. No key belongs to two commands.
 
     A changed key wins over a standard one. Keys in *blocked* are used elsewhere.
     """
-    standard = standard_keys(mac)
+    standard = standard_keys(mac, classic=classic)
     keys = {command: changed.get(command, entries) for command, entries in standard.items()}
     keys |= {command: entries for command, entries in changed.items() if command not in keys}
     taken = {key for entries in changed.values() for key in entries}
@@ -288,12 +325,14 @@ def owner(key: str, keys: Overrides) -> str:
     return next((command for command, entries in keys.items() if key in entries), "")
 
 
-def change_keys(changed: Overrides, command: str, keys: Sequence[str], mac: bool = MAC) -> dict:
+def change_keys(
+    changed: Overrides, command: str, keys: Sequence[str], mac: bool = MAC, *, classic: bool = False
+) -> dict:
     """Give a command new keys, and take them from the commands that had them."""
     wanted = tuple(dict.fromkeys(parse_key(key, mac) for key in keys))
     if len(wanted) > KEY_LIMIT:
         raise ValueError(f"A command can have up to {KEY_LIMIT} keys.")
-    now = current_keys(changed, mac)
+    now = current_keys(changed, mac, classic=classic)
     if not wanted and command in ESSENTIAL:
         raise ValueError("This command needs a key, because it finds all the others.")
     result = dict(changed)
@@ -305,10 +344,14 @@ def change_keys(changed: Overrides, command: str, keys: Sequence[str], mac: bool
             raise ValueError("Give “Find a Command” another key first.")
         result[other] = left
     result[command] = wanted
-    standard = standard_keys(mac)
+    standard = standard_keys(mac, classic=classic)
     return {name: entries for name, entries in result.items() if entries != standard.get(name, ())}
 
 
-def restore_command(changed: Overrides, command: str, mac: bool = MAC) -> dict:
+def restore_command(
+    changed: Overrides, command: str, mac: bool = MAC, *, classic: bool = False
+) -> dict:
     """Give a command its standard keys back, also when another command has them now."""
-    return change_keys(changed, command, standard_keys(mac).get(command, ()), mac)
+    return change_keys(
+        changed, command, standard_keys(mac, classic=classic).get(command, ()), mac, classic=classic
+    )

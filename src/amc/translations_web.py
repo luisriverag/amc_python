@@ -294,6 +294,9 @@ WEB_TEXTS = {
         "No se pudieron leer los detalles del vídeo. ¿Usar solo el nombre y el tamaño?",
         "Détails vidéo indisponibles. Utiliser uniquement le nom et la taille du fichier ?",
     ),
+    "Display": ("Mostrar", "Affichage"),
+    "Groups formatting": ("Formato de grupos", "Format des groupes"),
+    "Kind of rounding": ("Tipo de redondeo", "Type d’arrondi"),
     "Get information": ("Obtener información", "Obtenir des informations"),
     "Select movies": ("Seleccionar películas", "Sélectionner des films"),
     "Narrow the results before selecting this set. Limit: {count} movies.": (

@@ -7,6 +7,7 @@ import json
 import sys
 import tkinter as tk
 import webbrowser
+from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -425,9 +426,11 @@ def print_preview(self: CatalogWindow) -> None:
             program if original.get() else None,
         )
 
-    def preview() -> None:
+    def preview(
+        parent: tk.Toplevel = dialog, refresh_pages: Callable[[], None] | None = None
+    ) -> None:
         if original.get() and sys.platform == "win32":
-            native(dialog)
+            native(parent)
             return
         draft_columns = columns.copy()
         draft_styles = styles.copy()
@@ -460,9 +463,11 @@ def print_preview(self: CatalogWindow) -> None:
             styles.clear()
             styles.update(draft_styles)
             refresh()
+            if refresh_pages:
+                refresh_pages()
 
         layouts.designer(
-            dialog,
+            parent,
             layout,
             lambda mode, accent: content(
                 mode,
@@ -482,7 +487,7 @@ def print_preview(self: CatalogWindow) -> None:
             native if sys.platform == "win32" else None,
         )
 
-    def transfer(save: bool, source: Path | None = None) -> None:
+    def transfer(save: bool, source: Path | None = None, parent: tk.Toplevel = dialog) -> None:
         title = local(dialog, "Save layout" if save else "Load layout")
         target = source or pick(
             self,
@@ -493,7 +498,7 @@ def print_preview(self: CatalogWindow) -> None:
             filetypes=(("JSON", "*.json"),)
             if save
             else (("JSON", "*.json"), (local(dialog, "FreeReport file"), "*.frf *.txt")),
-            parent=dialog,
+            parent=parent,
         )
         if not target:
             return
@@ -551,7 +556,7 @@ def print_preview(self: CatalogWindow) -> None:
                 if messagebox.askyesno(
                     local(dialog, "Recover AMC report fields"),
                     "\n".join(lines) + "\n\n" + local(dialog, "Replace report columns?"),
-                    parent=dialog,
+                    parent=parent,
                 ):
                     if available.current and available.current != path:
                         # Keep a previous report's private header or artwork out
@@ -668,7 +673,7 @@ def print_preview(self: CatalogWindow) -> None:
             preset_box.set("")
             available.select(path)
         except (*_SERVICE_ERRORS, RuntimeError) as error:
-            messagebox.showerror(title, local_error(dialog, error), parent=dialog)
+            messagebox.showerror(title, local_error(dialog, error), parent=parent)
 
     configured = start_folder(self._preferences.folders, "templates")
     folder = Path(configured) if configured else self.path.parent / "Templates"
@@ -845,6 +850,9 @@ def print_preview(self: CatalogWindow) -> None:
             pages,
             lambda panel: render(True, panel),
             lambda panel, sheets: render(False, panel, sheets),
+            classic=layouts.PreviewTools(available, partial(transfer, False), preview)
+            if self.classic
+            else None,
         )
 
     ttk.Button(

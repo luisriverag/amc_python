@@ -144,6 +144,8 @@ class CatalogWindow(ttk.Frame):
     recent_catalog_menu: tk.Menu
     view_menu: tk.Menu
     classic = False
+    classic_menus: gui_menus.ClassicMenus | None = None
+    _extra_tool_needs: list[tuple[ttk.Button | ttk.Menubutton, str]]
     overview: gui_detail_docks.Overview | None = None
     floating_picture: tk.Toplevel | None = None
     picture_menu: tk.Menu
@@ -560,7 +562,7 @@ class CatalogWindow(ttk.Frame):
             search_options, text="Clear filters", command=self.clear_filters
         )
         advanced_search_button = ttk.Button(
-            search_options, text="Advanced Search…", command=self.open_advanced_search
+            search_options, text="Advanced Search...", command=self.open_advanced_search
         )
         grouping_controls = ttk.Frame(extra_filters)
         ttk.Label(grouping_controls, text="Group by:").pack(side="left", padx=(0, 4))

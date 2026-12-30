@@ -25,20 +25,36 @@ _COLUMNS = (("label", "Media label", 120), ("number", "#", 60), ("title", "Movie
 
 
 def group_options(
-    window: CatalogWindow, parent: tk.Misc, changed: Callable[[], None] | None = None
+    window: CatalogWindow,
+    parent: tk.Misc,
+    changed: Callable[[], None] | None = None,
+    *,
+    dropdown: bool = False,
 ) -> tuple[ttk.Frame, Callable[[], dict[str, bool]]]:
     """Return the two check boxes for grouped loans, and a function that reads them."""
     preferences = window._preferences
     frame = ttk.Frame(parent)
     label = tk.BooleanVar(frame, value=preferences.loan_same_label)
     number = tk.BooleanVar(frame, value=preferences.loan_same_number)
-    for text, variable in (
+    choices = (
         ("Include movies with the same media label", label),
         ("Include movies with the same original number", number),
-    ):
-        ttk.Checkbutton(
-            frame, text=local(window, text), variable=variable, command=changed or (lambda: None)
-        ).pack(anchor="w")
+    )
+    if dropdown:
+        button = ttk.Menubutton(frame, text=local(window, "Options"), width=-3)
+        menu = tk.Menu(button, tearoff=False)
+        for text, variable in reversed(choices):
+            menu.add_checkbutton(label=local(window, text), variable=variable)
+        button.configure(menu=menu)
+        button.pack()
+    else:
+        for text, variable in choices:
+            ttk.Checkbutton(
+                frame,
+                text=local(window, text),
+                variable=variable,
+                command=changed or (lambda: None),
+            ).pack(anchor="w")
 
     def read() -> dict[str, bool]:
         return {"include_media_label": label.get(), "include_native_number": number.get()}
@@ -71,6 +87,10 @@ class LoanManager:
         self.dialog.minsize(640, 480)
         self.find = tk.StringVar(self.dialog)
         self._sorting: dict[ttk.Treeview, tuple[str, bool]] = {}
+        self.toolbar = ttk.Frame(self.dialog)
+        if window.classic:
+            self.toolbar.pack(fill="x", padx=4, pady=2)
+            self._classic_tools()
         self._build_footer()
         panes = ttk.Panedwindow(self.dialog, orient="vertical")
         panes.pack(fill="both", expand=True, padx=8, pady=8)
@@ -206,11 +226,48 @@ class LoanManager:
             self.dialog.bell()
         return "break"
 
+    def _classic_tools(self) -> None:
+        from .gui_layout import _wrap_toolbar
+
+        bar = self.toolbar
+        self.add_button = self._button(bar, "Add...", self.add_borrower)
+        self.delete_button = self._button(bar, "Delete", self.delete_borrower)
+        self.in_button = self._button(bar, "Check In", self.check_in)
+        self.out_button = self._button(bar, "Check Out", self.check_out)
+        options, self.options = group_options(self.window, bar, dropdown=True)
+        self.find_entry = ttk.Entry(bar, textvariable=self.find, width=16)
+        find = self._button(bar, "Find Next", lambda: self.find_next())
+        self.holder_button = self._button(bar, "Show Borrower", self.show_borrower)
+        _wrap_toolbar(
+            bar,
+            [
+                self.add_button,
+                self.delete_button,
+                ttk.Separator(bar, orient="vertical"),
+                self.in_button,
+                self.out_button,
+                options,
+                ttk.Separator(bar, orient="vertical"),
+                self.find_entry,
+                find,
+                self.holder_button,
+            ],
+        )
+        for key, command in (
+            ("Alt-Insert", self.add_button),
+            ("Alt-Delete", self.delete_button),
+            ("Control-i", self.in_button),
+            ("Control-o", self.out_button),
+            ("Control-g", self.holder_button),
+        ):
+            self.dialog.bind(f"<{key}>", lambda event, button=command: button.invoke())  # type: ignore[misc]
+
     def _build_footer(self) -> None:
         footer = ttk.Frame(self.dialog, padding=(8, 0, 8, 8))
         footer.pack(side="bottom", fill="x")
-        options, self.options = group_options(self.window, footer)
-        options.pack(side="left")
+        if not self.window.classic:
+            options, self.options = group_options(self.window, footer)
+            options.pack(side="left")
         ttk.Button(footer, text=local(self.window, "Close"), command=self.dialog.destroy).pack(
             side="right", anchor="s"
         )
@@ -244,7 +301,10 @@ class LoanManager:
 
     def _button(self, parent: tk.Misc, text: str, command: Callable[[], object]) -> ttk.Button:
         button = ttk.Button(parent, text=local(self.window, text), command=command)
-        button.pack(side="left", padx=(0, 4))
+        if parent is self.toolbar:
+            button.configure(width=-3)
+        else:
+            button.pack(side="left", padx=(0, 4))
         return button
 
     def _build_movies(self, panes: ttk.Panedwindow) -> None:
@@ -252,16 +312,18 @@ class LoanManager:
         panes.add(frame, weight=1)
         bar = ttk.Frame(frame)
         bar.pack(side="bottom", fill="x", pady=(6, 0))
-        self.out_button = self._button(bar, "Check Out", self.check_out)
-        self.holder_button = self._button(bar, "Show Borrower", self.show_borrower)
+        if not self.window.classic:
+            self.out_button = self._button(bar, "Check Out", self.check_out)
+            self.holder_button = self._button(bar, "Show Borrower", self.show_borrower)
         self.shown = ttk.Label(bar)
         self.shown.pack(side="right")
-        search = ttk.Frame(frame)
-        search.pack(side="top", fill="x", pady=(0, 6))
-        ttk.Label(search, text=local(self.window, "Find")).pack(side="left", padx=(0, 6))
-        self.find_entry = ttk.Entry(search, textvariable=self.find)
-        self.find_entry.pack(side="left", fill="x", expand=True)
-        self._button(search, "Find Next", lambda: self.find_next())
+        if not self.window.classic:
+            search = ttk.Frame(frame)
+            search.pack(side="top", fill="x", pady=(0, 6))
+            ttk.Label(search, text=local(self.window, "Find")).pack(side="left", padx=(0, 6))
+            self.find_entry = ttk.Entry(search, textvariable=self.find)
+            self.find_entry.pack(side="left", fill="x", expand=True)
+            self._button(search, "Find Next", lambda: self.find_next())
         self.movies = self._table(
             frame, (*_COLUMNS, ("borrower", "Borrower", 160)), selectmode="extended", height=8
         )
@@ -270,10 +332,11 @@ class LoanManager:
     def _build_borrowers(self, panes: ttk.Panedwindow) -> None:
         frame = ttk.LabelFrame(panes, text=local(self.window, "Borrowers"), padding=6)
         panes.add(frame, weight=1)
-        bar = ttk.Frame(frame)
-        bar.pack(side="bottom", fill="x", pady=(6, 0))
-        self.add_button = self._button(bar, "Add...", self.add_borrower)
-        self.delete_button = self._button(bar, "Delete", self.delete_borrower)
+        if not self.window.classic:
+            bar = ttk.Frame(frame)
+            bar.pack(side="bottom", fill="x", pady=(6, 0))
+            self.add_button = self._button(bar, "Add...", self.add_borrower)
+            self.delete_button = self._button(bar, "Delete", self.delete_borrower)
         self.names = self._table(
             frame,
             (("name", "Name", 150), ("count", "Movies", 60)),
@@ -287,7 +350,8 @@ class LoanManager:
         panes.add(self.lent_frame, weight=2)
         bar = ttk.Frame(self.lent_frame)
         bar.pack(side="bottom", fill="x", pady=(6, 0))
-        self.in_button = self._button(bar, "Check In", self.check_in)
+        if not self.window.classic:
+            self.in_button = self._button(bar, "Check In", self.check_in)
         self.history_button = self._button(bar, "Loan history", self.toggle_history)
         self.lent = self._table(self.lent_frame, _COLUMNS, selectmode="extended", height=6)
         self.lent.bind("<<TreeviewSelect>>", lambda _event: self.update_buttons())
@@ -388,6 +452,7 @@ class LoanManager:
             return
         name = self.borrower()
         writable = self.service.is_writable
+        self.add_button.configure(state="normal" if writable else "disabled")
         chosen = self.movies.selection()
         lent = len(chosen) == 1 and bool(self.movies.set(chosen[0], "borrower"))
         for button, enabled in (
@@ -436,6 +501,14 @@ class LoanManager:
         )
         if returned is not None:
             self._say("{count} movies checked in.", count=len(returned))
+            if self.window.classic:
+                remaining = self.lent.get_children()
+                if remaining:
+                    self.lent.selection_set(remaining[0])
+                    self.lent.focus(remaining[0])
+                    self.lent.focus_set()
+                else:
+                    self.movies.focus_set()
 
     def show_borrower(self) -> None:
         """Select the person who has the selected movie."""

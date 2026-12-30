@@ -264,14 +264,15 @@ class ExtraTiles:
             value.set(getattr(view, key))
         shown, hidden = (self.frame, holder) if view.thumbnails else (holder, self.frame)
         hidden.grid_remove()
-        shown.grid(row=0, column=0, sticky="nsew")
+        first = int(self.window.classic)
+        shown.grid(row=first, column=0, sticky="nsew")
         # Thumbnails need the room of the text pane, which can repeat their information.
         if hasattr(self.window, "extra_details"):
             if view.thumbnails:
                 self.window.extra_details.grid_remove()
             else:
                 self.window.extra_details.grid()
-        self.frame.master.rowconfigure(1, weight=0 if view.thumbnails else 1)
+        self.frame.master.rowconfigure(first + 1, weight=0 if view.thumbnails else 1)
         self.photos.clear()
 
     def _resized(self, value: str) -> None:

@@ -17,6 +17,9 @@ For the latest web workspace, run from source or rebuild the Docker service afte
 enable the preset, save and restart. In the browser, choose **Workspace →
 Classic AMC**. Both versions put a compact list beside the current record
 and let you [restore your previous workspace](docs/amc-look-and-feel.md).
+Classic uses the original File, Movie, Display, Tools and Help menus.
+See [Classic desktop shortcuts](docs/desktop-workspace.md#classic-amc-commands)
+and the [before and after measurements](docs/amc-visual-audit.md#measured-changes).
 
 > [!CAUTION]
 > Back up the catalog and its picture folders before testing the port.

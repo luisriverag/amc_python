@@ -332,3 +332,61 @@ def test_classic_workspace_round_trip(workspace):
     assert page.locator("[name=widths]").input_value() == "title:450"
     assert page.locator("[name=q]").input_value() == "Film"
     assert not page.locator(".catalog-workspace.grid-lines").count()
+
+
+def test_classic_menu_depth_and_density(workspace):
+    page, _ = workspace
+    page.get_by_role("button", name="Workspace", exact=True).click()
+    page.locator(".workspace-options").get_by_role("button", name="Classic AMC").click()
+    page.wait_for_selector(".classic-amc .catalog-split")
+    menus = page.locator(".command-bar > details > summary")
+    assert menus.all_text_contents() == ["File", "Movie", "Display", "Tools", "Help"]
+    page.set_viewport_size({"width": 1024, "height": 780})
+    first = page.locator("tbody tr").first.bounding_box()
+    assert first["y"] < 360
+    assert first["height"] < 65
+    assert page.locator(".command-bar").bounding_box()["height"] < 60
+    strip = page.locator(".movie-strip")
+    strip.locator("[data-tool=remove]").click()
+    assert page.locator(".movie-operation [name=confirm]").is_visible()
+    page.keyboard.press("Escape")
+    page.locator("#movie-1").press("Shift+F10")
+    assert page.locator(".movie-popup button").all_text_contents()[:2] == [
+        "Add movie",
+        "Remove movie",
+    ]
+    page.keyboard.press("Escape")
+    strip.locator("[data-tool=find]").click()
+    assert page.locator(".catalog-search [name=q]:focus").count()
+    page.keyboard.press("F10")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowDown")
+    assert page.locator(".command-bar summary:focus").text_content() == "Sort by"
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowDown")
+    assert page.locator(".command-bar summary:focus").text_content() == "Groups formatting"
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("End")
+    rounding = page.locator(".command-bar summary", has_text="Kind of rounding")
+    rounding.press("ArrowRight")
+    assert page.locator(".command-bar button:focus").text_content() == "Round down"
+    assert (
+        page.locator(
+            ".command-bar details details details button[aria-pressed=true]"
+        ).text_content()
+        == "Round to nearest"
+    )
+    page.keyboard.press("Escape")
+    assert page.locator(".command-bar summary:focus").text_content() == "Kind of rounding"
+    rounding.press("ArrowRight")
+    page.keyboard.press("Enter")
+    page.wait_for_url("**/*group_round=down*")
+    assert page.locator("[name=group_round]").input_value() == "down"
+    page.set_viewport_size({"width": 390, "height": 780})
+    assert page.locator(".selection-panel").bounding_box()["height"] < 80
+    assert not page.locator("#selection-tools").is_visible()
+    page.locator(".selection-toggle").click()
+    page.locator("#select-page").check()
+    page.locator(".selection-toggle").click()
+    assert page.locator("#batch-count").is_visible()

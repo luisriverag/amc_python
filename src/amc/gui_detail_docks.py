@@ -72,6 +72,8 @@ class ExtrasDock:
     """Move one set of controls between the notebook and side dock."""
 
     def __init__(self, window: CatalogWindow, content: ttk.Frame) -> None:
+        self.window = window
+        self.visible = tk.BooleanVar(window, window._preferences.options.classic_extras)
         self.content = content
         self.tabs = window.details_tabs
         self.caption = local(window, "Extras")
@@ -79,7 +81,22 @@ class ExtrasDock:
         self.frame.pack_propagate(False)
         window.details_frame.bind("<Configure>", self.arrange, add="+")
 
+    def toggle(self) -> None:
+        self.window._set_options(classic_extras=self.visible.get())
+        self.arrange()
+        if self.visible.get() and not self.frame.winfo_manager():
+            self.tabs.select(self.content)
+
     def arrange(self, event: tk.Event | None = None) -> None:
+        if not self.visible.get():
+            if self.frame.winfo_manager():
+                self.content.pack_forget()
+                self.frame.pack_forget()
+            if str(self.content) in self.tabs.tabs():
+                self.tabs.forget(self.content)
+            return
+        if not self.frame.winfo_manager() and str(self.content) not in self.tabs.tabs():
+            self.tabs.add(self.content, text=self.caption)
         width = self.frame.master.winfo_width()
         # Leave at least 440 pixels for the editor even on a 1024-wide desktop.
         roomy = width >= 690 and self.frame.master.winfo_height() >= 300

@@ -349,7 +349,7 @@ share the same grayed-out-together tracking as the menu bar and toolbar —
 selecting a movie enables **Remove Movie** in the context menu, the **Edit**
 menu, and the toolbar button all at once.
 
-Keyboard shortcuts include Ctrl+O for Open, Ctrl+S for Save, Ctrl+Shift+S for Save As, Ctrl+F for
+The standard workspace shortcuts include Ctrl+O for Open, Ctrl+S for Save, Ctrl+Shift+S for Save As, Ctrl+F for
 search, Escape to clear search, Ctrl+N for a new movie, Ctrl+M for Import Media,
 Ctrl+Z/Ctrl+Y for undo/redo, Ctrl+U for the movie URL, Space for checked state,
 Delete for removal, F5 for reload, and Ctrl+PageUp/Ctrl+PageDown for
@@ -480,6 +480,36 @@ move values, or add those from the catalog. Changing a list never changes a movi
 
 A list can also grow when you save a movie, and can finish a value while you type.
 **Use These Options for All Lists** copies the options, not the values.
+
+### Classic AMC menus and keys
+
+Choose **View → Classic AMC** and restart to switch to **File**, **Movie**,
+**Display**, **Tools** and **Help**. To switch back, open **Display → Classic AMC**.
+Custom shortcuts and assigned quick commands take precedence over the preset.
+
+| Classic defaults on Windows and Linux | Action |
+| --- | --- |
+| Ctrl+N, Ctrl+I, Ctrl+E, Alt+Enter | New catalog, Import wizard, Export, Catalog Properties |
+| Alt+Insert, Alt+Delete, F2, F8 | Add, Delete, Change number, Random |
+| F6, F7, Shift+F6 | Look up a movie using a script, fill empty fields from a media file, open the Script Manager |
+| Ctrl+U, Ctrl+M | Open the movie URL or play its file. Add Shift to open the corresponding folder for a local path. |
+| Shift+F7, Ctrl+Shift+F12 | Select a picture, toggle Extras |
+| Shift+F4, F4, F12 | Grid, thumbnails, HTML |
+| F11, Ctrl+F11 | Stretch the list, toggle full screen |
+| F9, F10 | Loans, Preferences |
+| F1, Shift+F1, Alt+F6 | Help index, describe the focused control, move between search and results |
+
+Use the movie list for editing keys. Right-click a movie or press **Shift+F10**
+for the popup. **Selected movies** changes check marks and **Select** changes
+the selection. Both the popup and **Display** offer **Sort by**, **Group by**
+and **Groups formatting → Kind of rounding**. These share the settings in
+Group Options. **Display → Select HTML** lists HTML files in the catalog's
+`Template` folder. **Movie → Display extras** remembers visibility even when
+the window is too narrow to dock Extras.
+
+Python-specific commands remain under **File → More**, **Movie → Edit**,
+**Movie → More**, **Display → Workspace** and **Tools → More**. Use
+**Help → Find a Command** to search the current paths.
 
 ### Change shortcuts
 
@@ -1095,7 +1125,7 @@ that may discard this extension. Review copies before sharing.
 
 Use Help → Find a Command or Ctrl+Shift+P (Command+Shift+P on a Mac).
 Type words from the menu path, move with arrow keys and press Enter.
-Escape dismisses the command list. F6 moves between results and search,
+Escape dismisses the command list. In the standard workspace, F6 moves between results and search,
 including the poster grid. Enter edits a selected row. F11 toggles full screen.
 Ctrl+F11 stretches the list. Shift+F12 toggles artwork and Shift+F11 undocks
 or docks it. Clear **Edit → Show results only** to keep the catalog visible

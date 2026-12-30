@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from .gui import CatalogWindow
 
 
-def component_versions(parent: tk.Toplevel) -> None:
+def component_versions(parent: tk.Tk | tk.Toplevel) -> None:
     components = [
         ("Python", sys.version.split()[0]),
         ("Tk", parent.tk.call("package", "provide", "Tk")),
@@ -42,7 +42,7 @@ def component_versions(parent: tk.Toplevel) -> None:
     )
 
 
-def link_action(window: CatalogWindow, *, browse: bool) -> None:
+def link_action(window: CatalogWindow, *, browse: bool, file_path: bool = False) -> None:
     try:
         movie = window._single_movie()
         if not browse:
@@ -50,18 +50,28 @@ def link_action(window: CatalogWindow, *, browse: bool) -> None:
             return
         if not window.service.is_writable:
             return
-        link = _ask_linked_file(window, movie.url, window)
-        if not link or link == movie.url:
+        old = movie.file_path if file_path else movie.url
+        link = _ask_linked_file(window, old, window)
+        if not link or link == old:
             return
-        if movie.url and not messagebox.askyesno(
+        if old and not messagebox.askyesno(
             local(window, "Choose Linked File…"),
-            local(window, "Replace the existing URL?") + "\n\n" + movie.url + "\n→ " + link,
+            local(
+                window,
+                "Replace the existing file path?" if file_path else "Replace the existing URL?",
+            )
+            + "\n\n"
+            + old
+            + "\n→ "
+            + link,
             parent=window,
         ):
             return
         if window.service.catalog.get(movie.number) != movie:
             raise ValueError("The movie changed. Review the files again.")
-        window.service.replace(movie.number, replace(movie, url=link))
+        window.service.replace(
+            movie.number, replace(movie, file_path=link) if file_path else replace(movie, url=link)
+        )
         window.refresh(reveal=movie.number)
         window._report_catalog_action("Movie saved. Undo reverses this change.")
     except _SERVICE_ERRORS as error:

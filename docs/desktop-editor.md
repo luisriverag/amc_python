@@ -48,8 +48,10 @@ Text only hides all icons.
 - In the inline editor, short fields such as Year, Rating and User Rating
   share a row when they fit. Make the window narrower to stack them
   without losing the draft. Description and Comments grow taller with
-  the window. Classic AMC puts cast and credits ahead of picture and
-  media settings.
+  the window in the standard layout. Classic AMC puts Media first and
+  pairs Original Title with User Rating and Translated Title with Rating.
+  Director follows the title pair. Description and Comments expand when
+  focused and shrink again when you leave them.
 - Open **Movie list** to choose a toolbar icon theme. Turn on **List and
   details side by side at startup** and reopen the app to place the list
   to the left of the details. Drag the divider to adjust the split.

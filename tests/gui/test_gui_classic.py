@@ -3,6 +3,7 @@
 from tkinter import ttk
 from unittest.mock import patch
 
+import pytest
 from test_gui_display import _buttons, _descendants, _open_window, _press_key, _toplevels, real_root
 
 from amc.desktop_options import DesktopOptions
@@ -101,3 +102,82 @@ def test_classic_overflow(real_root, tmp_path):
     assert w.status.cget("text") == "Add"
     add.event_generate("<Leave>")
     assert "Movies" in w.status.cget("text")
+
+
+@pytest.mark.parametrize("scale", [1, 1.25, 1.5])
+def test_classic_toolbar_scaling(real_root, tmp_path, scale):
+    real_root.tk.call("tk", "scaling", scale * 96 / 72)
+    save_preferences(
+        GuiPreferences(options=DesktopOptions(classic_amc=True), show_picture_toolbar=True),
+        tmp_path / "prefs.json",
+    )
+    w = _open_window(real_root, tmp_path)
+    real_root.maxsize(2000, 1200)
+    bar = w.classic_bar
+    names = [[button.cget("text") for button in group] for group in bar.groups()]
+    assert names[0] == ["New Catalog", "Open", "Save", "Print Preview", "Export"]
+    assert sum(map(len, names[:-1])) == 25
+    assert names[-1] == [
+        "Set Pictures",
+        "Export Artwork",
+        "Copy Picture",
+        "Paste Picture",
+        "Clear Pictures",
+        "Undock Picture",
+    ]
+    assert bar.buttons["Export Artwork"].instate(["disabled"])
+    for width in (1600, 760, 1024):
+        real_root.geometry(f"{width}x768")
+        real_root.update()
+        visible = sorted(
+            (button.winfo_x(), button.winfo_width())
+            for button in (*bar.buttons.values(), *bar.arrows.values(), bar.more)
+            if button.winfo_ismapped()
+        )
+        assert visible
+        assert all(x + size <= right for (x, size), (right, _) in zip(visible, visible[1:]))
+        assert visible[-1][0] + visible[-1][1] <= bar.frame.winfo_width()
+        assert bool(bar.hidden) == bool(bar.more.winfo_ismapped())
+        assert w.find_bar.winfo_ismapped() and w.status_row.winfo_ismapped()
+        assert (
+            w.status_row.winfo_rooty() + w.status_row.winfo_height()
+            <= real_root.winfo_rooty() + real_root.winfo_height()
+        )
+    for label, menu in (
+        ("Open", w.recent_catalog_menu),
+        ("Get Information", w.classic_menus.lookup_menu),
+    ):
+        with patch.object(menu, "tk_popup") as popup:
+            bar.arrows[label].invoke()
+            popup.assert_called_once()
+    bar.buttons["Grid"].invoke()
+    assert w.layout.get() == "Table"
+    bar.buttons["Thumbnails"].invoke()
+    assert w.layout.get() == "Thumbnails"
+
+
+def test_translated_split_buttons(real_root, tmp_path):
+    save_preferences(
+        GuiPreferences(options=DesktopOptions(classic_amc=True), language="es"),
+        tmp_path / "prefs.json",
+    )
+    w = _open_window(real_root, tmp_path)
+    bar = w.classic_bar
+    assert bar.buttons["Open"].cget("text") != "Open"
+    assert bar.arrows["Open"].winfo_ismapped()
+    assert (
+        bar.arrows["Open"].winfo_x()
+        == bar.buttons["Open"].winfo_x() + bar.buttons["Open"].winfo_width()
+    )
+    initial = w.extras_dock.visible.get()
+    bar.buttons["Display extras"].invoke()
+    assert w.extras_dock.visible.get() != initial
+
+
+def test_classic_editor_field_coverage():
+    from amc.gui_editor import _CLASSIC_FIELD_GROUPS, _EDIT_FIELD_GROUPS
+
+    def keys(groups):
+        return sorted(key for _, rows in groups for row in rows for key in row)
+
+    assert keys(_CLASSIC_FIELD_GROUPS) == keys(_EDIT_FIELD_GROUPS)

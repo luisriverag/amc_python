@@ -17,6 +17,10 @@ the same browser, choose **Restore previous workspace** before resetting
 or loading another workspace. See [browser storage and saved views](web.md#catalog-workspace).
 There is no need to change the catalog file or server settings.
 
+See [the follow-up measurements](amc-visual-audit.md#follow-up-on-the-15-inspection-areas)
+and [Classic commands](desktop-workspace.md#classic-amc-commands) for the
+latest menu paths, key assignments and toolbar order.
+
 ## What changed in the sixteen areas
 
 | Review items | Current behavior | Remaining comparison |

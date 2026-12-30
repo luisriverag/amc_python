@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from .dialog_keys import keep_tab
 from .gui_common import _SERVICE_ERRORS, make_modal, suggestion_box
 from .gui_layout import _wrap_toolbar
-from .gui_script_debug import watch_name
+from .gui_script_debug import classic_debug_buttons, watch_name
 from .gui_script_tools import ask_script_name, bind_original_help, original_help
 from .script_choices import script_choices
 from .script_properties import (
@@ -863,8 +863,36 @@ class ScriptEditor:
         return "break"
 
     def _build_search(self) -> None:
-        bar = ttk.Frame(self.page, padding=(8, 6))
-        bar.grid(row=0, column=0, columnspan=2, sticky="ew")
+        header = ttk.Frame(self.page)
+        header.grid(row=0, column=0, columnspan=2, sticky="ew")
+        if self.window.classic:
+            self.toolbar = ttk.Frame(header)
+            self.toolbar.pack(fill="x", padx=4, pady=2)
+            commands = classic_debug_buttons(
+                self.toolbar,
+                self.manager.say,
+                self.run,
+                self.toggle_stop,
+                self.clear_stops,
+                partial(self.run, step=True),
+                partial(self.run, cursor=True),
+                self.watch,
+            )
+            for label, callback in (
+                ("Open...", self.browse),
+                ("Save Script", partial(self.save, close=False)),
+                ("Save As…", self.save_as),
+                ("Find", self.start_search),
+                ("Find Next", partial(self.find, False)),
+            ):
+                commands.append(
+                    ttk.Button(
+                        self.toolbar, text=self.manager.say(label), command=callback, width=-3
+                    )
+                )
+            _wrap_toolbar(self.toolbar, commands)
+        bar = ttk.Frame(header, padding=(8, 6))
+        bar.pack(fill="x")
         self.wanted = tk.StringVar(self.dialog)
         self.match_case = tk.BooleanVar(self.dialog, value=False)
         self.found = tk.StringVar(self.dialog)

@@ -37,6 +37,12 @@ stacks below the list. The preset folds the tools sidebar and filters,
 uses a compact grid and color icons, and lets editors double-click to dock
 the movie editor. The current filters, sort order and page carry over.
 
+Classic groups commands under **File**, **Movie**, **Display**, **Tools**
+and **Help**. Use **Display → Sort by** or **Display → Group by** to
+choose a field. **Display → Groups formatting → Kind of rounding** changes
+the rounding choice. Available actions depend on catalog permissions.
+On phones, tap **Select movies** to expand selection tools.
+
 Choose **Workspace → Restore previous workspace** to recover the prior layout,
 columns, widths and affected switches. This one-step restore uses local
 browser storage. Loading a named workspace or resetting the layout replaces

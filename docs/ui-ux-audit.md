@@ -4,6 +4,12 @@ See the [AMC look and feel review](amc-look-and-feel.md) for the prioritized des
 
 ## Classic AMC verification
 
+The [menu tests](../tests/gui/test_gui_classic_menus.py) exercise nested
+commands and saved shortcuts. [Secondary window checks](../tests/gui/test_gui_classic_secondary.py)
+cover Preferences, Extras, Loans, Statistics, script tools and preview.
+See the [measured changes](amc-visual-audit.md#measured-changes) for browser
+widths and the native Windows comparison still needed.
+
 The [desktop preset tests](../tests/gui/test_gui_classic.py) cover opting in
 and out, Find, keyboard menus, divider restoration, command overflow and
 the stretched list. The [dock tests](../tests/gui/test_gui_detail_docks.py)

@@ -114,6 +114,14 @@ COMMAND_TEXTS = (
     "Previous page",
     "Next page",
     "Run a script",
+    "Display",
+    "Groups formatting",
+    "Kind of rounding",
+    "Sort by",
+    "Group by",
+    "Ascending",
+    "Descending",
+    "Extras",
     "Get information",
     "Picture",
     "Download picture",
@@ -212,12 +220,13 @@ COMMAND_CSS = """
 # an editor command, and links keep the catalog's actual filter and sort context.
 COMMAND_SCRIPT = """
 function setupCommands(bar) {
-  const groups = ["File", "Edit", "Movie", "Get information", "Picture", "Tools", "View", "Help"];
   const commands = [];
   function add(group, title, run, id = group + ":" + title) {
     commands.push({group, title, run, id:stableCommand(id)});
   }
   const configureToolbar = setupWorkspace(bar, add);
+  const classic = document.body.classList.contains("classic-amc");
+  const groups = classic ? ["File","Movie","Display","Tools","Help"] : ["File", "Edit", "Movie", "Get information", "Picture", "Tools", "View", "Help"];
   setupNavigation(bar, add);
   const movieTable = document.querySelector("#catalog-keyboard .table-scroll table");
   if (movieTable) add("View", say("Fit Columns to Contents"), () => {
@@ -569,6 +578,7 @@ function setupCommands(bar) {
       const control = button(link.textContent, () => link.click());
       control.className = "file-tool";
       control.dataset.tool = link.pathname.split("/").pop();
+      if (classic && control.dataset.tool!=="export") control.dataset.optional="1";
       control.title = link.textContent;
       const icon = link.querySelector("svg");
       if (icon) control.prepend(icon.cloneNode(true));
@@ -592,6 +602,42 @@ function setupCommands(bar) {
       strip.append(control);
     }
     if (selection) setupMovieClipboard(add, button, selection, movieId, strip, titles);
+    if (classic) {
+      if (selection && active.dataset.dropRevision) {
+        add("Movie",say("Remove movie"),()=>editAction("remove",say("Remove movie")),"movie:remove");
+      }
+      // Only offer actions available to this session. Keep custom toolbar orders.
+      for (const [key,id,path] of [
+        ["print","path:/reports","M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z"],
+        ["add","path:/edit/new","M12 4v16M4 12h16"],
+        ["remove","movie:remove","M5 5l14 14M19 5L5 19"],
+        ["find","Edit:Find","M16 16l5 5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0"],
+        ["random","View:Random movie","M3 6h4l10 12h4m-3-3 3 3-3 3M3 18h4L17 6h4m-3-3 3 3-3 3"],
+        ["movie-copy","movie:copy","M9 9h12v12H9z M15 6V3H3v12h3"],
+        ["movie-paste","movie:paste","M8 5H4v16h16V5h-4 M8 3h8v5H8z M8 13h8m-8 4h6"],
+        ["scripts","script:active","M9 6l-6 6 6 6M15 6l6 6-6 6"],
+        ["loans","path:/loans","M3 5h18v14H3z M7 9h10M7 14h5"],
+        ["statistics","path:/statistics","M3 3v18h18M8 18V9M13 18V5M18 18v-6"],
+        ["preferences","path:/preferences","M3 6h18M3 12h18M3 18h18M7 4v4M16 10v4M10 16v4"],
+        ["help","path:/help","M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0M9 9a3 3 0 1 1 4 3l-1 2M12 17v.2"]
+      ]) {
+        const action=commands.find(item=>item.id===id);
+        if (!action) continue;
+        const control=button(action.title,action.run);
+        control.dataset.tool=key;
+        control.className="movie-tool";
+        control.title=action.title;
+        control.setAttribute("aria-label",action.title);
+        prependIcon(control,path);
+        strip.append(control);
+      }
+      for (const key of ["print","export","add","remove","find","random","picture","movie-copy",
+          "movie-paste","scripts","loans","statistics","preferences","help","previous",
+          "next","open","links","select","edit","dock"]) {
+        const control=strip.querySelector('[data-tool="'+key+'"]');
+        if (control) strip.append(control);
+      }
+    }
     configureToolbar(strip);
     main.addEventListener("dblclick",event=>{
       const target = event.target.closest("tbody tr,article.card");
@@ -658,6 +704,46 @@ function setupCommands(bar) {
     node.onclick = run;
     return node;
   }
+  function editAction(action, title) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "movie-operation";
+    const heading = document.createElement("h2");
+    heading.textContent = title + " · " + active.dataset.dropTitle;
+    dialog.setAttribute("aria-label",heading.textContent);
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = "/edit/" + active.dataset.dropNumber + "/" + action;
+    const selection = document.getElementById("batch-selection");
+    for (const key of ["csrf","catalog_query"]) form.append(selection.elements[key].cloneNode());
+    const revision = document.createElement("input");
+    revision.type = "hidden";
+    revision.name = "revision";
+    revision.value = active.dataset.dropRevision;
+    form.append(revision);
+    if (action === "out" || action === "remove") {
+      const label = document.createElement("label");
+      const field = document.createElement("input");
+      field.required = true;
+      if (action === "out") {
+        field.name = "borrower";
+        field.setAttribute("list","catalog-borrowers");
+        label.append(say("Borrower"), " ", field);
+      } else {
+        field.type = "checkbox";
+        field.name = "confirm";
+        field.value = "yes";
+        label.append(field, " ", say("Confirm removal"));
+      }
+      form.append(label);
+    }
+    const apply = document.createElement("button");
+    apply.textContent = title;
+    form.append(apply,button(say("Cancel"),()=>dialog.close()));
+    dialog.append(heading,form);
+    document.body.append(dialog);
+    dialog.onclose = () => dialog.remove();
+    dialog.showModal();
+  }
   if (active && "showPopover" in HTMLElement.prototype) {
     const popup = document.createElement("div");
     popup.popover = "auto";
@@ -673,49 +759,17 @@ function setupCommands(bar) {
       item.className = style;
       popup.append(item);
     }
-    function editAction(action, title) {
-      const dialog = document.createElement("dialog");
-      dialog.className = "movie-operation";
-      const heading = document.createElement("h2");
-      heading.textContent = title + " · " + active.dataset.dropTitle;
-      dialog.setAttribute("aria-label",heading.textContent);
-      const form = document.createElement("form");
-      form.method = "post";
-      form.action = "/edit/" + active.dataset.dropNumber + "/" + action;
-      const selection = document.getElementById("batch-selection");
-      for (const key of ["csrf","catalog_query"]) form.append(selection.elements[key].cloneNode());
-      const revision = document.createElement("input");
-      revision.type = "hidden";
-      revision.name = "revision";
-      revision.value = active.dataset.dropRevision;
-      form.append(revision);
-      if (action === "out" || action === "remove") {
-        const label = document.createElement("label");
-        const field = document.createElement("input");
-        field.required = true;
-        if (action === "out") {
-          field.name = "borrower";
-          field.setAttribute("list","catalog-borrowers");
-          label.append(say("Borrower"), " ", field);
-        } else {
-          field.type = "checkbox";
-          field.name = "confirm";
-          field.value = "yes";
-          label.append(field, " ", say("Confirm removal"));
-        }
-        form.append(label);
-      }
-      const apply = document.createElement("button");
-      apply.textContent = title;
-      form.append(apply,button(say("Cancel"),()=>dialog.close()));
-      dialog.append(heading,form);
-      document.body.append(dialog);
-      dialog.onclose = () => dialog.remove();
-      dialog.showModal();
-    }
     document.body.append(popup);
     function showPopup(x,y) {
       popup.replaceChildren();
+      if (classic) {
+        for (const id of ["path:/edit/new","movie:remove","Movie:Movie number","script:active",
+            "movie:copy","movie:paste","Edit:Batch actions","select:checked","select:unchecked"]) {
+          const action=commands.find(c=>c.id===id);
+          if (action) option(action.title,action.run,id==="movie:remove" ? "context-remove" :
+            ["movie:copy","Edit:Batch actions"].includes(id) ? "context-section" : "");
+        }
+      }
       for (const {title, run} of movieCommands) {
         option(title,run,title === say("View Picture") ? "context-section" : "");
         if (title === say("Movie URL and files") && !main.hasAttribute("data-no-sites")) {
@@ -728,12 +782,18 @@ function setupCommands(bar) {
           });
         }
         if (title === say("Edit") && active.dataset.dropRevision) {
-          option(say("Add movie"),()=>location.assign("/edit/new"));
+          if (!classic) option(say("Add movie"),()=>location.assign("/edit/new"));
           for (const [action,label] of [
             ["checked",active.hasAttribute("data-checked") ? "Uncheck" : "Check"],
             active.hasAttribute("data-on-loan") ? ["in","Check in"] : ["out","Check out"],
-            ["remove","Remove movie"]
+            ...classic ? [] : [["remove","Remove movie"]]
           ]) option(say(label),()=>editAction(action,say(label)),action === "remove" ? "context-remove" : "");
+        }
+      }
+      if (classic) {
+        for (const [field,label] of [["sort","Sort by"],["group","Group by"],["group_format","Groups formatting"]]) {
+          const control=main.querySelector(".catalog-filters select[name="+field+"]");
+          if (control) option(say(label),()=>reveal(control),field==="sort" ? "context-section" : "");
         }
       }
       popup.showPopover();
@@ -792,14 +852,94 @@ function setupCommands(bar) {
     [say("Open movie"),"Enter"],[say("Toggle selection"),"␣"],
     [say("Edit"),"F2"],[say("Edit cell"),"Shift+F2"]
   ]);
+  // Build the Classic hierarchy separately from the stable shortcut/pin IDs.
+  // Entries inherited from the active session retain their original callbacks.
+  function classicChoices() {
+    const paths = {
+      "path:/reports":["File"],"path:/manage/import":["File"],"path:/manage/export":["File"],
+      "path:/manage/properties":["File"],
+      "path:/edit/new":["Movie"],"movie:remove":["Movie"],"Edit:Find":["Movie"],"View:Random movie":["Movie"],
+      "Movie:Movie number":["Movie"],"Movie:Edit":["Movie"],"Movie:Open movie":["Movie"],
+      "Picture:View Picture":["Movie","Picture"],"Picture:Download picture":["Movie","Picture"],
+      "Picture:Copy picture":["Movie","Picture"],"Picture:Paste picture":["Movie","Picture"],
+      "Movie:Movie URL and files":["Movie"],"movie:copy":["Movie"],"movie:paste":["Movie"],
+      "movie:fields":["Movie"],"movie:cut":["Movie"],"movie:duplicate":["Movie"],
+      "script:active":["Movie","Get information"],
+      "View:Sort by Several Fields…":["Display","Sort by"],
+      "View:Table":["Display"],"Edit:Table columns":["Display"],"View:Details":["Display"],
+      "View:Posters":["Display"],"View:HTML":["Display"],"path:/manage/template":["Display"],
+      "path:/manage/custom-fields":["Tools"],"path:/loans":["Tools"],"path:/loan-history":["Tools"],
+      "path:/statistics":["Tools"],"path:/preferences":["Tools"],
+      "path:/help":["Help"],"path:/shortcuts":["Help"],"path:/bugs":["Help"],"path:/about":["Help"]
+    };
+    function route({id,group}) {
+      if (id.startsWith("file:")) return ["File"];
+      if (id.startsWith("extras:")) return ["Movie","Extras"];
+      if (id.startsWith("select:")) return ["Movie","Select movies"];
+      if (group==="Picture" || group==="Get information") return ["Movie",group];
+      if (group==="View") return ["Display","Workspace"];
+      if (group==="Edit") return id.startsWith("path:") ? ["Tools"] : ["Movie","Edit"];
+      return [group];
+    }
+    const result=[];
+    const filters=main.querySelector(".catalog-filters");
+    function option(path,title,field,value) {
+      const current=()=>field.type==="checkbox" ? field.checked : field.value;
+      result.push({path,title,checked:()=>current()===value,run:()=>{
+        if (field.type==="checkbox") field.checked=value;
+        else field.value=value;
+        if (field.name.startsWith("group") && filters.elements.group_value)
+          filters.elements.group_value.value="";
+        filters.requestSubmit();
+      }});
+    }
+    // Read choices from the real form, including custom fields and localized labels.
+    const sort=["Display","Sort by"];
+    const format=["Display","Groups formatting"];
+    if (filters?.elements.desc) {
+      option(sort,say("Ascending"),filters.elements.desc,false);
+      option(sort,say("Descending"),filters.elements.desc,true);
+    }
+    const advanced=commands.find(c=>c.id==="View:Sort by Several Fields…");
+    if (advanced) result.push({...advanced,path:sort});
+    for (const [name,path] of [["sort",sort],["group",["Display","Group by"]],
+        ["group_format",format],["group_round",[...format,"Kind of rounding"]]]) {
+      const field=filters?.elements.namedItem(name);
+      for (const choice of field?.options || []) option(path,choice.text,field,choice.value);
+    }
+    const ordered=new Map(commands.map(c=>[c.id,c]));
+    const all=[...new Set([...commands.filter(c=>c.id.startsWith("file:")),
+      ...Object.keys(paths).map(id=>ordered.get(id)).filter(Boolean),...commands])];
+    for (const command of all) if (command!==advanced) result.push({...command,path:paths[command.id] || route(command)});
+    return result;
+  }
+  const choicesByPath=classic ? classicChoices() : commands.map(c=>({...c,path:[c.group]}));
   for (const group of groups) {
-    const choices = commands.filter(command => command.group === group);
+    const choices = choicesByPath.filter(command => command.path[0] === group);
     if (!choices.length) continue;
     const menu = document.createElement("details");
     const summary = document.createElement("summary");
     summary.textContent = say(group);
     const panel = document.createElement("div");
-    for (const {title, run, id} of choices) {
+    const branches=new Map();
+    function destination(path) {
+      let parent=panel;
+      for (let n=1;n<path.length;n++) {
+        const key=path.slice(1,n+1).join("/");
+        if (!branches.has(key)) {
+          const branch=document.createElement("details");
+          const label=document.createElement("summary");
+          label.textContent=say(path[n]);
+          branch.append(label);
+          parent.append(branch);
+          branches.set(key,branch);
+        }
+        parent=branches.get(key);
+      }
+      return parent;
+    }
+    const checks=[];
+    for (const {title, run, id, path,checked} of choices) {
       function invoke() {
         if (picker.open) picker.close();
         else if (menuOrigin) leaveMenus();
@@ -811,16 +951,21 @@ function setupCommands(bar) {
       }
       const entry = button(title, invoke);
       if (keyHints.has(title)) entry.dataset.shortcut = keyHints.get(title);
-      entry.dataset.binding = id;
+      if (id) entry.dataset.binding = id;
+      if (checked) checks.push(()=>entry.setAttribute("aria-pressed",String(checked())));
       entry.dataset.original = entry.dataset.shortcut || "";
-      panel.append(entry);
-      const item = button(say(group) + " · " + title, invoke);
+      destination(path).append(entry);
+      const item = button([...path.map(label=>say(label)),title].join(" · "), invoke);
       items.push(item);
       list.append(item);
     }
     menu.append(summary, panel);
     menu.addEventListener("toggle", () => {
-      if (!menu.open) return;
+      if (!menu.open) {
+        for (const branch of branches.values()) branch.open=false;
+        return;
+      }
+      for (const update of checks) update();
       panel.style.left = "";
       const bounds = panel.getBoundingClientRect();
       if (bounds.right > innerWidth - 8) panel.style.left = (innerWidth - 8 - bounds.right) + "px";
@@ -831,7 +976,35 @@ function setupCommands(bar) {
     menu.addEventListener("keydown", event => {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey ||
           event.metaKey || event.shiftKey) return;
-      navigateMenuItems(event,menu);
+      if (branches.size) {
+        const branch=event.target.closest("details");
+        const label=event.target.tagName==="SUMMARY";
+        if (event.key==="ArrowRight" && label && branch!==menu) {
+          event.preventDefault();
+          branch.open=true;
+          branch.querySelector(":scope > button,:scope > details > summary")?.focus();
+          return;
+        }
+        const current=branch.open ? branch : branch.parentElement.closest("details");
+        if (current && current!==menu && ["ArrowLeft","Escape"].includes(event.key)) {
+          event.preventDefault();
+          current.open=false;
+          current.firstElementChild.focus();
+          return;
+        }
+        if (["ArrowDown","ArrowUp","Home","End"].includes(event.key)) {
+          event.preventDefault();
+          menu.open=true;
+          const rows=[...panel.querySelectorAll("summary,button:enabled")].filter(
+            node=>!(node.tagName==="SUMMARY" ? node.parentElement : node)
+              .parentElement.closest("details:not([open])"));
+          const at=rows.indexOf(event.target);
+          const index=event.key==="Home"?0:event.key==="End"?-1:
+            event.key==="ArrowDown"?at+1:at<0?-1:at-1;
+          rows[(index+rows.length)%rows.length]?.focus();
+          return;
+        }
+      } else navigateMenuItems(event,menu);
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         const step = event.key === "ArrowRight" ? 1 : -1;
@@ -839,7 +1012,7 @@ function setupCommands(bar) {
         const opened = menu.open;
         closeMenus();
         next.open = opened;
-        next.querySelector(opened ? "button" : "summary").focus();
+        next.querySelector(opened ? "div button,div summary" : "summary").focus();
       }
       if (event.key === "Escape") {
         event.preventDefault();

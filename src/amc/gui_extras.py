@@ -77,10 +77,11 @@ _LONG_FIELDS = {"description": 6, "comments": 3}
 def _build_extras_tab(self: CatalogWindow) -> ttk.Frame:
     extra_tab = ttk.Frame(self.details_frame if self.classic else self.details_tabs)
     extra_tab.columnconfigure(0, weight=1)
-    extra_tab.rowconfigure(0, weight=1)
-    extra_tab.rowconfigure(1, weight=1)
+    first = int(self.classic)
+    extra_tab.rowconfigure(first, weight=1)
+    extra_tab.rowconfigure(first + 1, weight=1)
     holder = ttk.Frame(extra_tab)
-    holder.grid(row=0, column=0, sticky="nsew")
+    holder.grid(row=first, column=0, sticky="nsew")
     columns = {"checked": ("☑", 32), "title": ("Title", 200), "category": ("Category", 100)}
     self.extra_list = ttk.Treeview(
         holder,
@@ -107,9 +108,9 @@ def _build_extras_tab(self: CatalogWindow) -> ttk.Frame:
     scroll.pack(side="right", fill="y")
     self.extra_list.pack(side="left", fill="both", expand=True)
     self.extra_details = tk.Text(extra_tab, height=3, wrap="word", state="disabled")
-    self.extra_details.grid(row=1, column=0, sticky="nsew")
+    self.extra_details.grid(row=first + 1, column=0, sticky="nsew")
     self.extras_toolbar = ttk.Frame(extra_tab)
-    self.extras_toolbar.grid(row=2, column=0, sticky="ew")
+    self.extras_toolbar.grid(row=0 if self.classic else 2, column=0, sticky="ew")
     self._extra_movie_number = None
     self._extra_clipboard = []
     self._extra_clipboard_dir = self.path.resolve().parent
@@ -133,17 +134,21 @@ def _build_extras_tab(self: CatalogWindow) -> ttk.Frame:
     )
     from .gui_layout import _wrap_toolbar
 
-    _wrap_toolbar(
-        self.extras_toolbar,
-        [
-            self.add_extra_button,
-            self.edit_extra_button,
-            self.remove_extra_button,
-            self.move_extra_up,
-            self.move_extra_down,
-            more,
-        ],
-    )
+    self._extra_tool_needs = []
+    if self.classic:
+        _classic_extras_toolbar(self, more)
+    else:
+        _wrap_toolbar(
+            self.extras_toolbar,
+            [
+                self.add_extra_button,
+                self.edit_extra_button,
+                self.remove_extra_button,
+                self.move_extra_up,
+                self.move_extra_down,
+                more,
+            ],
+        )
     self.extra_list.bind("<<TreeviewSelect>>", lambda _event: self._extra_selection_changed())
     self.extra_list.bind("<Double-1>", functools.partial(_open_clicked_extra, self))
     self.extra_list.bind("<Button-1>", functools.partial(_check_clicked_extra, self))
@@ -161,6 +166,81 @@ def _build_extras_tab(self: CatalogWindow) -> ttk.Frame:
     return extra_tab
 
 
+def _classic_extras_toolbar(self: CatalogWindow, more: ttk.Menubutton) -> None:
+    """Keep the original order in the narrow dock. More always has all actions."""
+    bar = self.extras_toolbar
+    more.configure(width=-3)
+    url = ttk.Menubutton(bar, text=local(self, "URL"), width=-3)
+    menu = tk.Menu(url, tearoff=False, postcommand=functools.partial(_update_extra_menu, self))
+    url.configure(menu=menu)
+    for label, command, need in (
+        ("Open Link", self.open_extra_link, "link"),
+        ("Open Folder", self.open_extra_folder, "file"),
+        ("Copy Link", self.copy_extra_link, "link"),
+        ("Choose Linked File…", self.choose_extra_file, "write one"),
+    ):
+        menu.add_command(label=local(self, label), command=command)
+        self._extra_menu_needs.append((menu, menu.index("end") or 0, need))
+
+    def tool(label: str, action: Callable[[], object], icon: str, need: str) -> ttk.Button:
+        button = self._toolbar_button(bar, local(self, label), action, icon)
+        self._extra_tool_needs.append((button, need))
+        return button
+
+    self._extra_tool_needs.append((url, "one"))
+    import_button = tool("Import Files…", self.import_extra_files, "Import", "write")
+    controls: list[ttk.Button | ttk.Menubutton] = [
+        import_button,
+        self.add_extra_button,
+        self.edit_extra_button,
+        self.remove_extra_button,
+        tool("View Picture...", self.view_extra_picture, "Show Picture", "picture"),
+        url,
+        tool("Copy Extras", self.copy_extra, "Copy Movies", "some"),
+        tool("Paste Extras", self.paste_extra, "Paste Movies", "write clipboard"),
+        tool("Renumber", functools.partial(sort_extras_dialog, self), "Renumber", "movie"),
+        self.move_extra_up,
+        self.move_extra_down,
+    ]
+    for control in controls:
+        control.configure(width=-2)
+        for key in ("<Enter>", "<FocusIn>"):
+            control.bind(
+                key, lambda event: self.status.configure(text=event.widget.cget("text")), add="+"
+            )
+        for key in ("<Leave>", "<FocusOut>"):
+            control.bind(key, lambda event: self._update_counts(), add="+")
+
+    for pane in (self.extra_list, self.extra_tiles.canvas):
+        pane.bind("<Control-Shift-F7>", lambda event: import_button.invoke())
+
+    separators = {index: ttk.Separator(bar, orient="vertical") for index in (4, 6, 8)}
+
+    def arrange(event: tk.Event) -> None:
+        room = event.width - more.winfo_reqwidth() - 2
+        x = 0
+        height = more.winfo_reqheight()
+        for index, control in enumerate(controls):
+            width = control.winfo_reqwidth()
+            separator = separators.get(index)
+            if separator:
+                separator.place_forget()
+                x += 8
+            if x + width <= room:
+                if separator:
+                    separator.place(x=x - 5, y=2, height=height - 4)
+                control.place(x=x, y=0)
+                height = max(height, control.winfo_reqheight())
+                x += width + 2
+            else:
+                control.place_forget()
+                x = room + 1
+        more.place(relx=1, anchor="ne")
+        bar.configure(height=height)
+
+    bar.bind("<Configure>", arrange)
+
+
 def _build_extra_menu(self: CatalogWindow) -> tk.Menu:
     """List every Extras command. The entries' states are set when the menu opens."""
     menu = tk.Menu(self, tearoff=False)
@@ -170,9 +250,20 @@ def _build_extra_menu(self: CatalogWindow) -> tk.Menu:
         self._extra_menu_needs.append((parent, parent.index("end") or 0, needs))
 
     self._extra_menu_needs = []
+    if self.classic:
+        add("Import Files…", self.import_extra_files, "write")
+        add("Add extra…", self.add_extra, "write")
+        add("Edit extra…", self.edit_extra, "write some")
+        add("Remove…", self.remove_extra, "write some")
+        menu.add_separator()
+        add("Move up", lambda: self.move_extra_up.invoke(), "up")
+        add("Move down", lambda: self.move_extra_down.invoke(), "down")
+        add("Renumber", functools.partial(sort_extras_dialog, self), "movie")
+        menu.add_separator()
     add_view_menus(self, menu)
     menu.add_separator()
-    add("Edit extra…", self.edit_extra, "write some")
+    if not self.classic:
+        add("Edit extra…", self.edit_extra, "write some")
     add("Check", lambda: self.toggle_extras(True), "write some")
     add("Uncheck", lambda: self.toggle_extras(False), "write some")
     menu.add_separator()
@@ -183,7 +274,8 @@ def _build_extra_menu(self: CatalogWindow) -> tk.Menu:
     menu.add_separator()
     add("Copy Extras", self.copy_extra, "some")
     add("Paste Extras", self.paste_extra, "write clipboard")
-    add("Import Files…", self.import_extra_files, "write")
+    if not self.classic:
+        add("Import Files…", self.import_extra_files, "write")
     for label, reverse in (("Sort Extras", False), ("Sort Extras Descending", True)):
         sort_menu = tk.Menu(menu, tearoff=False)
         for field, caption in EXTRA_SORT_FIELDS.items():
@@ -218,6 +310,8 @@ def _update_extra_menu(self: CatalogWindow) -> None:
     rows = supplementary_rows(movie) if movie is not None else []
     only = rows[chosen[0]] if len(chosen) == 1 else None
     ready = {
+        "up": not self.move_extra_up.instate(["disabled"]),
+        "down": not self.move_extra_down.instate(["disabled"]),
         "movie": movie is not None,
         "write": movie is not None and self.service.is_writable,
         "any": bool(rows),
@@ -232,6 +326,10 @@ def _update_extra_menu(self: CatalogWindow) -> None:
         and movie is not None
         and (bool(only.picture) or "native_picture_base64" in extra_picture(movie, only).extras),
     }
+    for button, needs in self._extra_tool_needs:
+        button.configure(
+            state="normal" if all(ready[need] for need in needs.split()) else "disabled"
+        )
     for menu, index, needs in self._extra_menu_needs:
         state = "normal" if all(ready[need] for need in needs.split()) else "disabled"
         menu.entryconfigure(index, state=state)
@@ -364,6 +462,8 @@ def _update_extra_actions(self: CatalogWindow) -> None:
         (self.move_extra_down, movable and _moved_order(rows, chosen, 1) is not None),
     ):
         button.configure(state="normal" if enabled else "disabled")
+    if self.classic:
+        _update_extra_menu(self)
 
 
 def _moved_order(
@@ -478,6 +578,8 @@ def copy_extra(self: CatalogWindow) -> str:
     movie, chosen = self.selected(), self.selected_extras()
     if movie is not None and chosen:
         self._extra_clipboard = copy_extras(movie, chosen)
+        if self.classic:
+            _update_extra_menu(self)
         self._extra_clipboard_dir = self.path.resolve().parent
         self.status.configure(
             text=local(self, "{count} Extras copied to AMC clipboard").format(count=len(chosen))

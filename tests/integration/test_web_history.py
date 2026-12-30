@@ -127,7 +127,10 @@ def test_switch_copy_fields_clipboard_and_reopen(tmp_path, monkeypatch):
         switch("main.json", "open")
         switch("new.json", "fields")
         page = request("/", cookie=one)[2]
-        assert b"<title>new.json" in page and b"Open catalog" in page
+        assert (
+            "<title>AMC Python - Catalog · new.json</title>".encode() in page
+            and b"Open catalog" in page
+        )
         review = json.loads(post("clipboard", operation="preview")[2])
         assert review["transfer"]["linked"] == 1 and not review["transfer"]["missing"]
         (tmp_path / "Cover.png").rename(tmp_path / "Hidden.png")
@@ -148,7 +151,10 @@ def test_switch_copy_fields_clipboard_and_reopen(tmp_path, monkeypatch):
         assert "new.json" not in pref
         code, headers, _ = request("/login", cookie=pref, form={"secret": "test-editor-secret"})
         second = headers["Set-Cookie"].split(";")[0]
-        assert b"<title>new.json" in request("/", cookie=second)[2]
+        assert (
+            "<title>AMC Python - Catalog · new.json</title>".encode()
+            in request("/", cookie=second)[2]
+        )
         csrf = field(request("/edit/new", cookie=second)[2], "csrf")
         assert (
             request(

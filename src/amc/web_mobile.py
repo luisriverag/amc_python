@@ -24,7 +24,7 @@ def offline_copy(catalog: Catalog, title: str) -> bytes:
         "<meta name=viewport content='width=device-width, initial-scale=1'>"
         "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; "
         "style-src 'unsafe-inline'\">"
-        f"<title>{heading}</title><style>body{{font:1rem/1.5 system-ui;max-width:48rem;"
+        f"<title>AMC Python - {heading}</title><style>body{{font:1rem/1.5 system-ui;max-width:48rem;"
         "margin:auto;padding:1rem;overflow-wrap:anywhere;color-scheme:light dark}"
         "article{border-top:1px solid #888;padding:1rem 0}div{opacity:.8}</style>"
         f"<h1>{heading}</h1>" + "".join(rows)

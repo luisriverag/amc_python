@@ -1123,7 +1123,10 @@ def test_web_report_with_checked_scope(tmp_path):
     service.add_many([Movie(title="First", checked=True), Movie(title="Second")])
     with editor_server(service) as request:
         assert request("/reports")[0] == 200
+        assert b"<title>AMC Python - Catalog</title>" in request("/")[2]
+        assert b"<title>AMC Python - Print reports</title>" in request("/reports")[2]
         status, headers, html = request("/print?checked=1&lang=es")
+        assert b"<title>AMC Python - " in html
         assert status == 200 and b"First" in html and b"Second" not in html
         assert b"print-report" in html and headers["Cache-Control"] == "no-store"
 

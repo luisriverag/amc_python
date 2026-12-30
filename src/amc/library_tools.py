@@ -301,7 +301,7 @@ def render_report(
     orientation = "landscape" if landscape else "portrait"
     orientation = (paper + " " + orientation).strip()
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>{heading} · AMC Python</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>AMC Python - {heading}</title>
 <style>@page{{size:{orientation};margin:{margin}mm}}body{{font:11pt/1.45 system-ui;color:#162739;margin:4%}}
 h1{{font:700 24pt Georgia}}
 .page-band{{display:flex;justify-content:space-between;font-size:9pt;gap:1em;overflow-wrap:anywhere;line-height:1.35}}

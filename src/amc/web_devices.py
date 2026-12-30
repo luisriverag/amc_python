@@ -186,7 +186,7 @@ function showJobAlert() {
   document.querySelector("main")?.prepend(banner);
   const title=document.title;
   if (document.hidden) {
-    document.title="● "+say("Job update available")+" · AMC Python";
+    document.title="AMC Python - ● "+say("Job update available");
     document.addEventListener("visibilitychange",()=>{document.title=title;},{once:true});
   }
 }

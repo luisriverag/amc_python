@@ -26,6 +26,10 @@ For container hosting, follow the [Docker deployment guide](deployment.md).
 
 ## Catalog workspace
 
+Browser tabs use **AMC Python - Page**. When multiple catalogs are configured,
+signed-in users also see the active filename at the end of the title, for
+example **AMC Python - Catalog · Movies.amc**.
+
 Choose **Workspace → Classic AMC** to put a compact list of covers, numbers
 and titles on the left and the selected record on the right. When there is
 room, the cover sits beside the fields. On narrower screens the preview

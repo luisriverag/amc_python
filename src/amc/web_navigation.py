@@ -582,7 +582,7 @@ body>header.catalog-header+header {border-radius:0;border-inline:none}
 body>header.catalog-header {padding:.4rem 1rem;gap:.32rem .85rem}
 body>header.catalog-header p {flex:1 1 7rem;max-width:none;min-width:0;text-align:left}
 body>header.catalog-header #catalog-menu {gap:.22rem;flex-wrap:wrap;min-width:0}
-body header.catalog-header #catalog-menu>:is(a,details>summary),
+body header.catalog-header #catalog-menu>a,
 body header.catalog-header #catalog-menu>details>summary {
   display:flex;align-items:center;gap:.42rem;padding:.44rem .55rem;min-height:38px;line-height:1.25
 }

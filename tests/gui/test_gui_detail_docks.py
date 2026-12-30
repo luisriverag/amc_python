@@ -16,9 +16,13 @@ def _classic(root, tmp_path):
         GuiPreferences(options=DesktopOptions(classic_amc=True)), tmp_path / "prefs.json"
     )
     window = _open_window(root, tmp_path)
+    # Windows Tk otherwise caps client width at the hosted runner's work area.
+    root.maxsize(1600, 1000)
     root.geometry("1200x720")
     root.update()
     window.catalog_panes.sashpos(0, 300)
+    root.update()
+    assert window.details_frame.winfo_width() >= 760
     window._reveal_movie_row("1")
     root.update()
     return window

@@ -81,7 +81,8 @@ class ExtrasDock:
 
     def arrange(self, event: tk.Event | None = None) -> None:
         width = self.frame.master.winfo_width()
-        roomy = width >= 760 and self.frame.master.winfo_height() >= 300
+        # Leave at least 440 pixels for the editor even on a 1024-wide desktop.
+        roomy = width >= 690 and self.frame.master.winfo_height() >= 300
         if roomy and self.tabs.winfo_manager():
             self.frame.configure(width=min(360, width // 3))
             if not self.frame.winfo_manager():

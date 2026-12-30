@@ -197,6 +197,11 @@ def ask_number(
             number += step
         return number if 0 < number <= maximum else start
 
+    def free_after(number: int) -> int:
+        # Keep identifiers unique. At the end of the range wrap to the first gap.
+        following = next_gap(number, 1)
+        return following if following != number else next_gap(0, 1)
+
     def jump(step: int) -> str:
         target = destination if shift.get() == "move" and dialog.focus_get() is alternate else value
         try:
@@ -230,6 +235,7 @@ def ask_number(
     options = ttk.Frame(body)
     options.grid(row=3, columnspan=3, sticky="w")
     choices = [
+        ("free", "Keep the existing movie and use the next free number"),
         ("move", "Give the other movie a free number"),
         ("shift", "Shift numbers to the next free number"),
     ]
@@ -253,7 +259,9 @@ def ask_number(
         nonlocal result
         if ok.instate(["disabled"]):
             return
-        if shift.get() == "move":
+        if shift.get() == "free":
+            result = (free_after(int(value.get())), False)
+        elif shift.get() == "move":
             result = (int(value.get()), False, int(destination.get()))
         else:
             result = (int(value.get()), shift.get() == "shift")
@@ -338,7 +346,13 @@ def ask_number(
             rows.append(f"#{old} → #{new}  {title[:48]}")
 
         if number != current and allowed:
-            if current:
+            if shift.get() == "free":
+                replacement = free_after(number)
+                if current:
+                    move(current, replacement)
+                else:
+                    rows.append(f"{local(window, 'New number')}  #{replacement}")
+            elif current:
                 move(current, number)
             if current and shift.get() == "swap":
                 move(number, current)

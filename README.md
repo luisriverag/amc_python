@@ -103,10 +103,13 @@ the files that survive a round trip. Each answers a different question.
 After grouping repeated commands and excluding inapplicable entries and
 upstream stubs, **0 of 941 distinct controls are missing on the desktop and 0 on the web**
 according to the [checklist definitions](docs/ROADMAP.md#original-amc-42-interface-parity).
-The desktop column has **1,346 Available**, **19 Different**, **0 Partial**
+The desktop column has **1,353 Available**, **12 Different**, **0 Partial**
 and **395 N/A** entries. The [latest desktop review](docs/ROADMAP.md#original-amc-42-interface-parity)
-checked the previous 29 differences and found 10 more equivalent controls.
-The remaining 19 include repeated menu, toolbar and shortcut routes.
+checked the previous 19 differences and found seven more equivalent controls.
+The remaining 12 include repeated menu, toolbar and shortcut routes.
+Use [Run and Apply](docs/desktop-debugger.md) for a confirmed script batch,
+[choose Extra fields during paste](docs/desktop-workspace.md) or
+[remember the last database query](docs/desktop-wizards.md).
 The desktop recognizes [Access databases via MDB Tools](docs/desktop-import.md),
 supports [optional native report design on Windows](docs/desktop-reports.md)
 and lets you switch movies directly while editing a draft.

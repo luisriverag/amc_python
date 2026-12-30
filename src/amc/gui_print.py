@@ -67,6 +67,18 @@ def print_preview(self: CatalogWindow) -> None:
     dialog.title(local(dialog, "Print Preview"))
     body = scrollable_settings(dialog)
     scope, sort, row = self._build_export_scope_controls(body, 0)
+    scope.set(self._preferences.print_scope)
+    if self._preferences.print_order:
+        try:
+            sort.set_text(self._preferences.print_order)
+        except ValueError:
+            sort.set_text("")
+
+    def remember_order() -> None:
+        options = replace(self._preferences, print_order=sort.text(), print_scope=scope.get())
+        if options != self._preferences:
+            self._preferences = options
+            self._save_preferences()
 
     def picker(name: str, choices: tuple[str, ...], index: int) -> ttk.Combobox:
         ttk.Label(body, text=local(dialog, name)).grid(row=index, column=0, sticky="w", padx=8)
@@ -692,6 +704,7 @@ def print_preview(self: CatalogWindow) -> None:
                 )
             with _atomic_text(dest) as stream:
                 stream.write(document)
+            remember_order()
             if not rtf:
                 webbrowser.open(dest.resolve().as_uri())
             if viewer is None:
@@ -715,7 +728,9 @@ def print_preview(self: CatalogWindow) -> None:
                 / (int(size.get()) * (1.8 if layout["layout"] == "compact" else 2.4))
             ),
         )
-        return content(layout["layout"], layout["accent"]), width, height, capacity
+        document = content(layout["layout"], layout["accent"])
+        remember_order()
+        return document, width, height, capacity
 
     actions = ttk.Frame(dialog)
     actions.grid(row=2, column=0, columnspan=2, sticky="e", padx=8)

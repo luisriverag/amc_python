@@ -102,8 +102,10 @@ old and new paths, including resolved name collisions, before applying.
 The list is read-only and can be copied. Shared files appear once.
 **Update every movie and Extra using these copies** extends the rename to
 other records that reference the same managed paths, even outside the
-selected movies. Windows and POSIX separators in links to the same copy
-are treated alike. Unrelated pictures on those records stay unchanged. Leave
+selected movies. Links to the same copy can use different letter case and
+Windows or POSIX separators. On a case-sensitive disk, two different files
+such as `Cover.jpg` and `cover.jpg` remain separate. Unrelated pictures
+on those records stay unchanged. Leave
 the box clear to update only the requested scope. Apply
 rechecks the folder, so a file created in the meantime can affect the final
 name. The completion summary shows the first three pairs.

@@ -717,6 +717,16 @@ def page_viewer(
             value = 100
         magnify(max(25, value + step))
 
+    def zoom_wheel(event: tk.Event) -> str:
+        if event.num == 4 or event.delta > 0:
+            adjust(10)
+        elif event.num == 5 or event.delta < 0:
+            adjust(-10)
+        return "break"
+
+    for sequence in ("<Control-MouseWheel>", "<Control-Button-4>", "<Control-Button-5>"):
+        panel.bind(sequence, zoom_wheel)
+
     def fit(style: str) -> None:
         show(page, style)
 

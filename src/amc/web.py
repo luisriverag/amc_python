@@ -2342,17 +2342,14 @@ input[type=checkbox],input[type=radio] {{accent-color:var(--accent)}}
 .selection-panel {{margin-bottom:1rem;padding:.25rem .85rem}}
 .selection-panel summary,.catalog-more-filters summary {{min-height:44px;line-height:2;font-weight:600;padding:.4rem 0;color:var(--accent)}}
 .selection-panel form {{padding-bottom:.75rem;gap:.65rem}}
+.movie-script-links {{display:flex;flex-wrap:wrap;gap:.4rem 1rem}}
+.movie-script-links a {{display:flex;align-items:center;min-height:44px;overflow-wrap:anywhere}}
+.workflow-form details[data-sqlite] > fieldset {{margin-block:.65rem}}
 .row-actions summary {{position:relative;min-height:44px;padding:.65rem 0;white-space:nowrap;color:var(--accent)}}
 .row-actions[open] {{width:min(12rem,45vw)}}
 .row-actions :is(form,label,input,button) {{min-width:0;max-width:100%;overflow-wrap:anywhere}}
-/* Keep editing commands reachable while wide catalog columns scroll beneath them. */
-.table-scroll:has(.row-actions) :is(td,th):not(:last-child) :focus {{scroll-margin-right:8rem}}
-.table-scroll:has(.row-actions[open]) :is(td,th):not(:last-child) :focus {{scroll-margin-right:calc(min(12rem,45vw) + 2rem)}}
-.table-scroll:has(.row-actions) thead th:last-child,
-.table-scroll td:has(>.row-actions) {{
-  position:sticky;right:0;z-index:1;box-shadow:-1px 0 var(--line)
-}}
-.table-scroll td:has(>.row-actions) {{background:var(--paper)}}
+/* Scroll the action column with its row, keeping narrow columns unobstructed. */
+.table-scroll td:has(>.row-actions) {{border-inline-start:1px solid var(--line)}}
 .editor-form {{grid-template-columns:minmax(0,1fr)}}
 .editor-form legend {{font-weight:700;color:var(--accent);padding:0 .4rem}}
 .editor-form label {{min-width:0;overflow-wrap:anywhere;align-content:start}}
@@ -3840,7 +3837,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             if state.scripts_dir is not None:
                 actions += (
-                    f"<p><a href='/manage/scripts?numbers={movie.number}'>Run a script</a> · "
+                    f"<p class='movie-script-links'><a href='/manage/scripts?numbers={movie.number}'>Run a script</a> "
                     f"<a href='/manage/script-sources?numbers={movie.number}'>Script Sources</a></p>"
                 )
             actions += post_form(

@@ -365,3 +365,41 @@ def test_designer_paper_and_native_mode(real_root, tmp_path):
             _buttons(dialog)["Report designer"].invoke()
             assert native.call_args.args[-1] == program
             assert not _toplevels(dialog)
+
+
+def test_remember_scope_sort_and_wheel(real_root, tmp_path):
+    from amc.preferences import load_preferences
+
+    w = _open_window(real_root, tmp_path)
+    w.print_preview()
+    dialog = _toplevels(real_root)[0]
+    buttons = [c for c in _descendants(dialog) if isinstance(c, ttk.Radiobutton)]
+    next(c for c in buttons if c.cget("value") == "visible").invoke()
+    _labeled_widget(dialog, "Sort by").set("Year")
+    next(
+        c
+        for c in _descendants(dialog)
+        if isinstance(c, ttk.Checkbutton) and c.cget("text") == "Descending"
+    ).invoke()
+    _buttons(dialog)["Preview"].invoke()
+    viewer = _toplevels(dialog)[0]
+    real_root.update()
+    zoom = next(c for c in _descendants(viewer) if isinstance(c, ttk.Combobox))
+    zoom.set("100%")
+    viewer.event_generate("<Control-MouseWheel>", delta=120)
+    assert zoom.get() == "110%"
+    viewer.event_generate("<Control-MouseWheel>", delta=-120)
+    assert zoom.get() == "100%"
+    _buttons(viewer)["Close"].invoke()
+    dialog.destroy()
+    w._preferences = load_preferences(w.preferences_path)
+    assert w._preferences.print_scope == "visible"
+    assert w._preferences.print_order == "year:desc"
+    w.print_preview()
+    dialog = _toplevels(real_root)[0]
+    assert _labeled_widget(dialog, "Sort by").get() == "Year"
+    assert next(
+        c
+        for c in _descendants(dialog)
+        if isinstance(c, ttk.Radiobutton) and c.cget("value") == "visible"
+    ).instate(["selected"])

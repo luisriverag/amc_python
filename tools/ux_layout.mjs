@@ -9,12 +9,33 @@ const { chromium } = require("playwright");
 const job = JSON.parse(readFileSync(0, "utf8"));
 
 // Runs in the page. Returns one line of text for each problem.
-function problems(phone) {
+function problems({phone, panel}) {
+  const root = panel || document;
   const found = [];
   const page = document.documentElement;
   const name = (item) => {
     const text = item.getAttribute("name") || item.innerText || item.value || item.id || "";
     return `${item.tagName.toLowerCase()} "${text.trim().slice(0, 40)}"`;
+  };
+  // Text ranges and element boxes include the invisible parts of ellipsized
+  // titles and scrollable panes. Intersect them with the actual clipping area.
+  const clip = (box, parent) => {
+    let {left,right,top,bottom} = box;
+    for (let node = parent; node && node !== document.body; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.clipPath === "inset(50%)" || style.clip !== "auto" && node.classList.contains("sr-only")) return null;
+      if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+      const bounds = node.getBoundingClientRect();
+      if (style.overflowX !== "visible") {
+        left = Math.max(left, bounds.left);
+        right = Math.min(right, bounds.right);
+      }
+      if (style.overflowY !== "visible") {
+        top = Math.max(top, bounds.top);
+        bottom = Math.min(bottom, bounds.bottom);
+      }
+    }
+    return right > left && bottom > top ? {left,right,top,bottom} : null;
   };
   const seen = (item) => {
     const box = item.getBoundingClientRect();
@@ -30,11 +51,12 @@ function problems(phone) {
     found.push(`scrolls sideways by ${page.scrollWidth - window.innerWidth} px: ` +
       wide.slice(0, 3).map(name).join(", "));
   }
-  const controls = [...document.querySelectorAll(
+  const controls = [...root.querySelectorAll(
     "button, select, textarea, input:not([type=hidden]), summary, a[href]")].filter(seen);
-  const boxes = controls.map((item) => item.getBoundingClientRect());
+  const boxes = controls.map(item => clip(item.getBoundingClientRect(), item.parentElement));
   controls.forEach((item, index) => {
     const box = boxes[index];
+    if (!box) return;
     const link = item.tagName === "A" && getComputedStyle(item).display === "inline";
     const tick = ["checkbox", "radio"].includes(item.type);
     if (phone && !link) {
@@ -48,6 +70,7 @@ function problems(phone) {
     if (box.left < -1 && !item.closest("[class*=skip]")) found.push(`off the left: ${name(item)}`);
     for (let next = index + 1; next < controls.length; next++) {
       const other = boxes[next];
+      if (!other) continue;
       const across = Math.min(box.right, other.right) - Math.max(box.left, other.left);
       const down = Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top);
       if (across > 1 && down > 1 && !item.contains(controls[next]) &&
@@ -58,15 +81,17 @@ function problems(phone) {
   });
   // Text such as a hint must not touch the control below it.
   const fields = controls.map((item, index) => [item, boxes[index]])
-    .filter(([item]) => item.matches("select, textarea, button, input:not([type=checkbox])"));
-  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    .filter(([item,box]) => box && item.matches("select, textarea, button, input:not([type=checkbox])"));
+  const texts = document.createTreeWalker(panel || document.body, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
     const text = texts.currentNode;
     if (!text.data.trim() || !seen(text.parentElement) ||
         text.parentElement.closest("button, select, textarea, option, summary, a")) continue;
     const range = document.createRange();
     range.selectNodeContents(text);
-    for (const line of range.getClientRects()) {
+    for (const rect of range.getClientRects()) {
+      const line = clip(rect, text.parentElement);
+      if (!line) continue;
       for (const [item, box] of fields) {
         // A caption may sit on its own field, and a description may wrap below its button.
         const label = text.parentElement.closest("label");
@@ -80,6 +105,10 @@ function problems(phone) {
         }
       }
     }
+  }
+  if (panel) {
+    const bounds = panel.getBoundingClientRect();
+    if (bounds.left < -1 || bounds.right > innerWidth+1) found.push("menu outside viewport");
   }
   return [...new Set(found)];
 }
@@ -108,18 +137,34 @@ for (const width of [390, 1280]) {
     for (const step of steps.slice(1)) {
       await Promise.all([page.waitForNavigation(), page.click(step)]);
     }
-    const found = await page.evaluate(problems, width === 390);
+    const phone = width === 390;
+    const found = await page.evaluate(problems, {phone});
     for (let tab = 0; tab < 12; tab++) {
       await page.keyboard.press("Tab");
       const problem = await page.evaluate(focusShown);
       if (problem) found.push(problem);
     }
-    await page.evaluate(() => {
+    // A dropdown overlays its page by design. Check its contents separately
+    // and close it before opening the next mutually exclusive menu.
+    const menus = ".command-bar details, #catalog-menu > details";
+    for (const menu of await page.locator(menus).elementHandles()) {
+      if (!await menu.isVisible()) continue;
+      const panel = await menu.evaluateHandle(item => {
+        item.open = true;
+        return item.querySelector(":scope > div");
+      });
+      for (const item of await page.evaluate(problems, {phone,panel})) {
+        found.push(`menu: ${item}`);
+      }
+      await menu.evaluate(item => { item.open = false; });
+      await panel.dispose();
+    }
+    await page.evaluate(menus => {
       document.activeElement.blur();
-      document.querySelectorAll("details").forEach((item) => { item.open = true; });
+      document.querySelectorAll("details").forEach(item => { item.open = !item.matches(menus); });
       window.scrollTo(0, 0);
-    });
-    for (const item of await page.evaluate(problems, width === 390)) {
+    }, menus);
+    for (const item of await page.evaluate(problems, {phone})) {
       if (!found.includes(item)) found.push(`opened: ${item}`);
     }
     if (job.shots) {

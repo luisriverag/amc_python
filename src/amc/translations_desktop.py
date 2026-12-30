@@ -1,6 +1,51 @@
 """Spanish and French sentences of the desktop windows."""
 
 DESKTOP_TEXTS = {
+    "The clipboard links to a file. Choose a local picture to embed instead.": (
+        "El portapapeles enlaza a un archivo. Elige una imagen local para incrustarla.",
+        "Le presse-papiers contient un lien vers un fichier. Choisissez une image locale à intégrer.",
+    ),
+    "Remember query": ("Recordar consulta", "Mémoriser la requête"),
+    "Forget query": ("Olvidar consulta", "Oublier la requête"),
+    "Saved query no longer matches this database.": (
+        "La consulta guardada ya no coincide con esta base de datos.",
+        "La requête enregistrée ne correspond plus à cette base de données.",
+    ),
+    "Saved query restored. Review before running.": (
+        "Consulta restaurada. Revísala antes de ejecutarla.",
+        "Requête restaurée. Vérifiez-la avant de l’exécuter.",
+    ),
+    "Replace the last query? Filter values will be saved in plain text in your preferences.": (
+        "¿Reemplazar la última consulta? Los valores del filtro se guardarán en texto sin cifrar en tus preferencias.",
+        "Remplacer la dernière requête ? Les valeurs des filtres seront enregistrées en clair dans vos préférences.",
+    ),
+    "Query remembered.": ("Consulta guardada.", "Requête enregistrée."),
+    "Extra fields": ("Campos de extras", "Champs des suppléments"),
+    "Select at least one populated field for each copied Extra.": (
+        "Selecciona al menos un campo con datos para cada extra copiado.",
+        "Sélectionnez au moins un champ renseigné pour chaque supplément copié.",
+    ),
+    "Keep the existing movie and use the next free number": (
+        "Conservar la película existente y usar el siguiente número libre",
+        "Garder le film existant et utiliser le numéro libre suivant",
+    ),
+    "Run and Apply…": ("Ejecutar y aplicar…", "Exécuter et appliquer…"),
+    "With Show results off, Shift+F9 runs and asks once before saving field changes.": (
+        "Con Mostrar resultados desactivado, Mayús+F9 ejecuta y pide confirmación antes de guardar los campos.",
+        "Si Afficher les résultats est désactivé, Maj+F9 exécute le script et demande confirmation avant d’enregistrer les champs.",
+    ),
+    "Review this batch before applying changes.": (
+        "Revisa este lote antes de aplicar cambios.",
+        "Vérifiez ce lot avant d’appliquer les modifications.",
+    ),
+    "Apply these fields to {count} movies in one edit?": (
+        "¿Aplicar estos campos a {count} películas en una sola operación?",
+        "Appliquer ces champs à {count} films en une seule opération ?",
+    ),
+    "Ran once without a movie. The catalog has not changed.": (
+        "Se ejecutó una vez sin película. El catálogo no ha cambiado.",
+        "Une exécution sans film. Le catalogue n’a pas changé.",
+    ),
     "Shift+F1": ("Mayús+F1", "Maj+F1"),
     "Copy only missing pictures": (
         "Copiar solo las imágenes que faltan",

@@ -67,14 +67,23 @@ also reveals a row to clear the destination cover. Check the removal count
 before confirming. The option starts off, so **Select All** normally leaves
 existing Extras intact.
 
+When Extras are available, **Extra fields** controls which parts of each
+selected addition to paste. Choose title, description, picture, checked
+state, category, URL, comments, tag and creator independently. The counter
+shows how many of the nine fields are enabled. The mask applies to all
+selected additions. Leave at least one populated field per Extra. Each
+movie keeps its original number, checked state and borrower.
+
 Use **Remember selected fields for future pastes** to save field names in
 your desktop preferences when you apply the paste. A field must be selected
 wherever it differs in this batch. The next review highlights matching values
-for approval. It never preselects blanks, Extra positions or removals. Fields
+for approval. It remembers the Extra fields you excluded, but never
+preselects blanks, Extra positions or removals. Fields
 that did not differ keep their earlier setting. Turn off the option and apply
 a paste to clear the saved choices.
 
-For multiple targets choose **Review movies**. Pick the fields you want for
+For multiple targets choose **Review movies**. The focused movie comes
+first when it has changes. Pick the fields you want for
 the first movie and choose **Keep and continue** or **Skip and continue**.
 **Previous** lets you revise a choice. **Keep remaining movies** repeats the
 current fields for later movies but leaves removals unselected. Cancel
@@ -92,7 +101,10 @@ including borrower details and embedded pictures. To review a record copied
 from AMC, select the target movies and choose **Paste from AMC 4.2**.
 Use **Select whole movie** to mark all eligible changes. Protected fields stay
 unchanged. AMC Python validates embedded covers and Extra pictures before
-import and skips linked file paths. Each copy of a picture counts toward
+import and ignores external picture links. For a linked cover, **Choose poster**
+lets you select a local image to embed. Highlight the new picture row for
+each target. Changing the file clears those picture selections. The picker
+never opens a path supplied by another program. Each copy of a picture counts toward
 the 64 MiB paste limit, including copies sent to multiple targets.
 To reuse the toolbar and keyboard shortcuts, enable **Share single movie
 copies with AMC 4.2 this session** in Edit. Copying one movie with Ctrl+C
@@ -112,7 +124,11 @@ preference or the next number after the highest. Press Ctrl+Up or Ctrl+Down
 in either number box to jump to the next or previous unused number.
 With **Give the other movie a free number** selected, Ctrl+F or **Find free
 number** fills the second box and leaves your requested number intact. If another movie has the
-requested number, choose **Swap numbers**, give the other movie a free number of your choice, or **Shift numbers to the next
+requested number, choose **Keep the existing movie and use the next free
+number** to leave that movie alone. This assigns the first gap after the
+requested number, wrapping to the first gap if the range ends. AMC Python
+requires unique numbers for links, loans and Undo. You can also choose
+**Swap numbers**, give the other movie a free number of your choice, or **Shift numbers to the next
 free number**. Shifting moves consecutive occupied numbers up by one and
 stops at the first gap. For long shifts, the preview shows the number of
 affected movies and the moves at each end. Choose **Preview** to check

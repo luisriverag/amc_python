@@ -36,12 +36,25 @@ INLINE_TEXTS = (
 )
 
 INLINE_CSS = """
-#catalog-keyboard td[data-cell] {position:relative}
+#catalog-keyboard td[data-cell] {overflow-wrap:anywhere}
 #catalog-keyboard .edit-cell {width:1.75rem;height:1.75rem;line-height:1;padding:0;
+  vertical-align:middle;flex:none;margin-inline-start:.25rem;
   border-radius:.4rem;border:1px solid var(--line);background:var(--paper);color:var(--accent)}
-@media(hover:hover) {
-  #catalog-keyboard .edit-cell {position:absolute;inset:auto .15rem 0 auto;opacity:0}
+/* Reserve room even before hover. Fixed-width columns and touch layouts
+   let the pencil wrap with the cell content instead of covering the link. */
+@media(min-width:1050px) and (hover:hover) and (pointer:fine) {
+  #catalog-keyboard .table-scroll table:not(.sized-columns) td[data-cell]:has(>.edit-cell) {
+    position:relative;padding-inline-end:2.25rem
+  }
+  #catalog-keyboard .table-scroll table:not(.sized-columns) td[data-cell]>.edit-cell {
+    position:absolute;inset-inline-end:.25rem;top:50%;transform:translateY(-50%);margin:0
+  }
+  #catalog-keyboard .edit-cell {opacity:0}
+  #catalog-keyboard tr:is(:focus-within,:hover) .edit-cell:focus-visible {outline-offset:-2px}
   #catalog-keyboard tr:is(:focus-within,:hover) .edit-cell {opacity:1}
+}
+@media(pointer:coarse) {
+  #catalog-keyboard .table-scroll td>.edit-cell {min-height:44px;min-width:44px;margin:0}
 }
 #catalog-keyboard .cell-form {display:flex;align-items:center;gap:.2rem;max-width:100%;
   flex-wrap:wrap}

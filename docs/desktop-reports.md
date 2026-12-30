@@ -3,6 +3,10 @@
 ## Browse report pages
 
 In **File → Print Preview**, choose the scope, ordering and paper settings.
+After previewing or exporting a report, the next print window restores your
+movie scope and up to three sort fields with their directions. Scope means
+the current selection, checks or visible list, so check the counts again
+when switching catalogs. Sort fields missing from the new catalog are skipped.
 Use **Preview**, F5 or Ctrl+P to see the report in the application without
 saving a file. The page counter shows your position and the number of preview
 pages. Right-click the preview or press Shift+F10 for refresh, page fitting,
@@ -15,7 +19,7 @@ zoom and first or last page commands.
 | Previous or next page | Page Up or Page Down |
 | Go to a page | Ctrl+G, page number, Enter |
 | Open browser printing for the selected pages | Ctrl+P |
-| Zoom in or out | Ctrl+Page Up or Ctrl+Page Down |
+| Zoom in or out | Ctrl+Page Up or Ctrl+Page Down, or Ctrl+mouse wheel |
 | Return to report settings | Escape |
 
 Choose **Full page**, **Two pages** or **Page width** to fit the preview to

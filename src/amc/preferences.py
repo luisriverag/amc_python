@@ -375,6 +375,9 @@ class GuiPreferences:
     recent_templates: tuple[str, ...] = ()
     recent_scripts: tuple[str, ...] = ()
     print_presets: tuple[PrintPreset, ...] = ()
+    print_scope: str = "all"
+    print_order: str = ""
+    database_query: tuple[tuple[str, str], ...] = ()
     field_layouts: tuple[FieldLayout, ...] = ()
     # Last and named choices of the export dialogs, and CSV column maps.
     export_settings: tuple[ExportSetting, ...] = ()
@@ -496,6 +499,16 @@ def load_preferences(path: str | Path) -> GuiPreferences:
             else ()
         )
 
+    query = document.get("database_query")
+    if (
+        not isinstance(query, dict)
+        or len(query) > 20
+        or not all(
+            isinstance(value, str) and len(value) <= 65536 and "\0" not in value
+            for value in query.values()
+        )
+    ):
+        query = {}
     options = stored_options(document.get("options"))
     return GuiPreferences(
         options=options,
@@ -503,6 +516,11 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         proxy=stored_proxy(document.get("proxy")),
         keys=tuple(stored_keys(document.get("keys")).items()),
         print_presets=_print_presets(document.get("print_presets")),
+        database_query=tuple(sorted(query.items())),
+        print_scope=string("print_scope")
+        if string("print_scope") in ("checked", "visible", "selected")
+        else "all",
+        print_order=string("print_order")[:2048],
         field_layouts=_field_layouts(document.get("field_layouts")),
         group_options=stored_group_options(document.get("group_options")),
         search_sites=stored_sites(document.get("search_sites")),
@@ -663,6 +681,9 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "proxy": proxy_record(preferences.proxy),
         "keys": dict(preferences.keys),
         "print_presets": [asdict(preset) for preset in preferences.print_presets],
+        "print_order": preferences.print_order,
+        "print_scope": preferences.print_scope,
+        "database_query": dict(preferences.database_query),
         "field_layouts": [asdict(layout) for layout in preferences.field_layouts],
         "group_options": asdict(preferences.group_options),
         "search_sites": site_records(preferences.search_sites),

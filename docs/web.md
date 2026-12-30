@@ -765,7 +765,11 @@ On narrow screens, **Catalog menu** opens account and navigation links.
 **Filters and sorting** expands the group, sort and advanced search controls.
 Press Escape from a link to close it. **Batch actions** shows the selection
 count even when collapsed. Open **Actions** on a row for check and loan
-controls. These disclosures leave more space for movies.
+controls. In a wide table, scroll horizontally to reach **Actions**. It moves
+with the row so it cannot hide the year or director. On a phone, choose
+[Mobile list](web-mobile.md) to keep those controls with each movie.
+The desktop table reserves room for the pencil beside the title. In narrow
+columns it wraps below the value.
 
 The movie editor groups fields in tabs. Move between tabs with Left and Right.
 **Find a field** and **Go** open the tab containing that field. Ctrl+S or

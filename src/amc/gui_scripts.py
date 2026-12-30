@@ -374,6 +374,10 @@ class ScriptManager:
         self.preview_button.pack(side="left", padx=6)
         self.apply_button = ttk.Button(actions, text="Apply", command=self.apply, state="disabled")
         self.apply_button.pack(side="left")
+        self.quick_button = ttk.Button(
+            actions, text=self.say("Run and Apply…"), width=-1, command=self.quick_run
+        )
+        self.arrange_quick_run()
         self.save_files_button = ttk.Button(
             actions,
             text=local(self.window, "Save Files…"),
@@ -394,6 +398,7 @@ class ScriptManager:
         self.dialog.bind("<Escape>", lambda _event: self.cancel_or_close())
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel_or_close)
         self.dialog.bind("<F9>", lambda _: self.run_saved())
+        self.dialog.bind("<Shift-F9>", lambda _: self.quick_run())
         self.dialog.bind("<F5>", lambda _: self.reload_scripts())
         self.dialog.bind("<F1>", self.help)
         bind_original_help(self.dialog, technical=lambda: False)
@@ -427,7 +432,11 @@ class ScriptManager:
                 "Repeat checked fields selects matching nonempty fields on later movies. Review numbers, pictures, Extras and removals separately."
             )
             + "\n\n"
-            + self.say("Finish review to see the entire batch before applying changes."),
+            + self.say("Finish review to see the entire batch before applying changes.")
+            + "\n"
+            + self.say(
+                "With Show results off, Shift+F9 runs and asks once before saving field changes."
+            ),
             parent=parent,
         )
         return "break"
@@ -447,6 +456,10 @@ class ScriptManager:
             + self.say("F5 refreshes the list. Ctrl+Tab opens the editor. F9 previews changes.")
             + "\n"
             + self.say("Finish review to see the entire batch before applying changes.")
+            + "\n"
+            + self.say(
+                "With Show results off, Shift+F9 runs and asks once before saving field changes."
+            )
             + "\n\n"
             + self.help_keys(),
             parent=parent or self.dialog,
@@ -457,6 +470,62 @@ class ScriptManager:
         key = "lookup_show_results" if self.lookup else "script_show_results"
         self.window._set_options(**{key: self.show_results.get()})
         self.toggle_results()
+        self.arrange_quick_run()
+
+    def arrange_quick_run(self) -> None:
+        if self.show_results.get() or not self.window.service.is_writable:
+            self.quick_button.pack_forget()
+        else:
+            self.quick_button.pack(side="left", before=self.apply_button, padx=(0, 6))
+
+    def quick_run(self) -> str:
+        """A manual, one-shot shortcut. Never used by automatic lookup or the debugger."""
+        if (
+            self.show_results.get()
+            or self.preview_running
+            or not self.window.service.is_writable
+            or self.preview_button.instate(["disabled"])
+        ):
+            return "break"
+        self.preview_script()
+        choices = self.choices
+        if not choices:
+            return "break"
+        labels = ", ".join(
+            dict.fromkeys(label for names in choices.labels.values() for label in names)
+        )
+        if (
+            not self.quick_safe
+            or len(labels) > 400
+            or any(
+                checked != set(choices.repeatable[number])
+                for number, checked in choices.checked.items()
+            )
+        ):
+            self.show(
+                self.say("Review this batch before applying changes.")
+                + "\n\n"
+                + self.result_details
+            )
+            choices.table.focus_set()
+            return "break"
+        message = self.say(
+            "Apply these fields to {count} movies in one edit?", count=len(self.current_previews)
+        )
+        choices.frame.grid_remove()
+        try:
+            if messagebox.askyesno(
+                self.say("Run and Apply…"),
+                f"{message}\n\n{self.script_choice.get()}\n{self.scope_choice.get()}\n{labels}",
+                parent=self.dialog,
+                default="no",
+            ):
+                self.apply()
+        finally:
+            # Declining, or failing the write, leaves the entire selection available.
+            if self.dialog.winfo_exists() and self.choices is choices:
+                choices.frame.grid()
+        return "break"
 
     def change_clear(self) -> None:
         key = "lookup_allow_clear" if self.lookup else "script_allow_clear"
@@ -577,6 +646,7 @@ class ScriptManager:
         self.results.configure(state="disabled")
 
     def clear_preview(self) -> None:
+        self.quick_safe = False
         self.result_summary = self.result_details = ""
         self.current_previews.clear()
         self.script_exports = ()
@@ -1113,6 +1183,7 @@ class ScriptManager:
             *self.sources.winfo_children(),
             *self.recording.winfo_children(),
             self.preview_button,
+            self.quick_button,
             self.debug_button,
             self.list_button,
         ):
@@ -1130,13 +1201,16 @@ class ScriptManager:
         if path is None:
             return
         self.show_scope()
-        if not self.movies:
-            self.show(local(self.window, "There are no movies for this choice."))
-            return
         try:
             info = (
                 script_metadata(self.draft.payload, path) if self.draft else self.script_info(path)
             )
+            if not info.requires_movies:
+                # AMC gives these scripts a single temporary record, never a real movie.
+                self.movies = []
+            elif not self.movies:
+                self.show(local(self.window, "There are no movies for this choice."))
+                return
             if self.lookup and not info.get_info:
                 self.show(
                     self.say(
@@ -1213,9 +1287,9 @@ class ScriptManager:
         catalog_path = self.window.service.path
         return preview_catalog_script(
             path,
-            self.movies[index],
+            self.movies[index] if self.movies else Movie(),
             iteration=index,
-            iteration_count=len(self.movies),
+            iteration_count=len(self.movies) or 1,
             session=session,
             draft=self.draft,
             catalog_name=catalog_path.name if catalog_path else "",
@@ -1272,12 +1346,12 @@ class ScriptManager:
         except _SERVICE_ERRORS as error:
             self.show(self.say("Failed: {error}", error=local_error(self.window, error)))
             return
-        for index, movie in enumerate(self.movies, 1):
+        for index, movie in enumerate(self.movies or [Movie()], 1):
             if debugger:
                 debugger.number = movie.number
-            heading = f"#{movie.number} {shown_title(movie)}"
+            heading = f"#{movie.number} {shown_title(movie)}" if self.movies else path.name
             progress = self.say(
-                "Previewing {index} of {total}", index=index, total=len(self.movies)
+                "Previewing {index} of {total}", index=index, total=len(self.movies) or 1
             )
             self.show(f"{progress}\n{heading}")
             self.dialog.update_idletasks()
@@ -1285,6 +1359,11 @@ class ScriptManager:
                 preview: ScriptMergePreview | None = self.preview_movie(
                     path, index - 1, script_session, file_inputs, options, parameters
                 )
+                if not self.movies:
+                    outcomes.append(
+                        self.say("Ran once without a movie. The catalog has not changed.")
+                    )
+                    continue
                 if preview and not self.allow_clear.get():
                     preview = protect_fields(movie, preview, self.window.service.catalog.metadata)
             except ScriptCancelled:
@@ -1329,6 +1408,7 @@ class ScriptManager:
             self.show(local(self.window, "Preview cancelled. The catalog has not changed."))
             return
         self.script_exports = script_session.exports
+        self.quick_safe = not (failures or skipped or self.script_exports)
         if self.script_exports:
             self.save_files_button.configure(state="normal")
             outcomes.append(

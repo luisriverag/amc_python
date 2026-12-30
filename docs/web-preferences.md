@@ -6,7 +6,10 @@ and reload the page with JavaScript enabled.
 
 Open **Preferences** or visit `/preferences`. Search for a section or a control.
 Press Escape to clear the search. On a narrow screen, scroll the section links
-sideways. A reader can adjust their view. Sign in as an editor for picture
+sideways. With JavaScript enabled, screens at least 950 CSS pixels wide
+show Save, Reset and Cancel below the section links in the sidebar. Narrower
+screens put them after the last section. Resizing keeps unsaved values.
+A reader can adjust their view. Sign in as an editor for picture
 defaults, HTML template choices, after-add actions and shared settings.
 
 ## Choose where to save a change

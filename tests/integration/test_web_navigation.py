@@ -246,3 +246,26 @@ def test_keyboard_range_extends_and_shrinks_across_pages(workspace, layout, forw
         assert count.inner_text() == f"{total} selected"
     assert page.locator("[name=select_1]").is_checked()
     assert not page.locator("[name=select_25]").is_checked()
+
+
+def test_table_actions_do_not_cover_movie_links_or_editors(workspace):
+    page, base = workspace
+    page.set_extra_http_headers({"Accept-Language": "es"})
+    page.goto(base + "/?columns=title,year,director")
+    row = page.locator("tr[data-drop-number='1']")
+    for width in (1280, 1050, 820, 390, 320):
+        page.set_viewport_size({"width": width, "height": 820})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert row.evaluate("""row => {
+          const actions = row.querySelector(".row-actions").closest("td").getBoundingClientRect();
+          return [...row.querySelectorAll(".edit-cell")].every(button => {
+            const rect = button.getBoundingClientRect();
+            const link = button.parentElement.querySelector("a")?.getBoundingClientRect();
+            return rect.right <= actions.left + 1 && (!link || rect.left >= link.right - 1 ||
+              rect.top >= link.bottom - 1 || rect.bottom <= link.top + 1);
+          });
+        }"""), width
+    row.locator("[data-cell=director] .edit-cell").click()
+    row.locator(".cell-form input").press("Escape")
+    row.locator(".row-actions summary").click()
+    assert row.locator(".row-actions[open]").count() == 1

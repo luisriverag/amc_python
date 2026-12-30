@@ -225,3 +225,79 @@ def test_access_query(real_root, tmp_path):  # noqa:F811
             pass
         else:
             raise AssertionError(expression)
+
+
+def test_saved_query_source_and_range(real_root, tmp_path):  # noqa:F811
+    import pytest
+    from test_gui_display import _buttons, _labeled_widget, _toplevels
+
+    from amc import web_sqlite
+    from amc.gui_database import parse_conditions
+    from amc.preferences import load_preferences
+
+    window = _open_window(real_root, tmp_path)
+    path = tmp_path / "source.sqlite"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("CREATE TABLE movies(title TEXT)")
+        db.execute("CREATE TABLE [Film List] (title TEXT, [Release Year] INTEGER)")
+        db.executemany("INSERT INTO [Film List] VALUES(?, ?)", [("Alien", 1979), ("Aliens", 1986)])
+        db.commit()
+    query = DatabaseImport(window, path)
+    query.edit.invoke()
+    panel = _toplevels(query.dialog)[0]
+    _labeled_widget(panel, "FROM").set("main.[film list] AS films")
+    _labeled_widget(panel, "WHERE").insert(
+        0, "FILMS.[release year] BETWEEN 1970 AND 1980 AND [films].title LIKE '*Ali*'"
+    )
+    _buttons(panel)["Apply"].invoke()
+    assert query.table.get() == "Film List"
+    assert (
+        query.clauses["WHERE"].get()
+        == '"Release Year" >= ? AND "Release Year" <= ? AND instr("title", ?) > 0'
+    )
+    query.columns.selection_clear(1)
+    query.sort.set("title")
+    query.order.current(1)
+    query.limit.insert(0, "5")
+    options = query.options()
+    result = web_sqlite.table_csv(query.data, "Film List", options)
+    assert b"Alien" in result and b"Aliens" not in result
+    with patch("tkinter.messagebox.askyesno", return_value=False) as prompt:
+        query.save.invoke()
+        assert prompt.call_args.kwargs["default"] == "no"
+        assert not window._preferences.database_query
+        prompt.return_value = True
+        query.save.invoke()
+    query.dialog.destroy()
+    window._preferences = load_preferences(window.preferences_path)
+    assert str(path) not in str(window._preferences.database_query)
+    with patch.object(DatabaseImport, "execute") as run:
+        restored = DatabaseImport(window, path)
+        assert restored.options() == options
+        restored.dialog.destroy()
+        run.assert_not_called()
+    alternate = tmp_path / "other.sqlite"
+    alternate.write_bytes(path.read_bytes())
+    other = DatabaseImport(window, alternate)
+    assert other.table.get() == "movies" and not other.clauses["WHERE"].get()
+    other.dialog.destroy()
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("DROP TABLE [Film List]")
+    stale = DatabaseImport(window, path)
+    assert stale.table.get() == "movies" and "no longer" in stale.notice.cget("text")
+    with (
+        patch("amc.gui_database.save_preferences", side_effect=OSError("read only")),
+        patch("tkinter.messagebox.showerror") as warning,
+    ):
+        stale.forget.invoke()
+        warning.assert_called_once()
+        assert window._preferences.database_query
+    stale.forget.invoke()
+    assert not load_preferences(window.preferences_path).database_query
+    for where in (
+        "wrong.title='A'",
+        "title BETWEEN 1 AND 3 OR title=1",
+        "title=1 AND title=2 AND title BETWEEN 1 AND 3",
+    ):
+        with pytest.raises(ValueError):
+            parse_conditions(where, ["title"], "films")

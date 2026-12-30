@@ -1124,7 +1124,13 @@ def paste_fields_window(
     from .custom_fields import editable_custom_fields, with_custom_values
     from .maintenance import apply_differences
     from .movie_clipboard import expand_links
-    from .supplementary import copy_extras, paste_extras, remove_extras, supplementary_rows
+    from .supplementary import (
+        EXTRA_SORT_FIELDS,
+        copy_extras,
+        paste_extras,
+        remove_extras,
+        supplementary_rows,
+    )
 
     if external is not None:
         movie_copy = external
@@ -1151,7 +1157,13 @@ def paste_fields_window(
         if folder != parent.path.resolve().parent:
             movie_copy = expand_links(movie_copy, folder)
     source = movie_copy.to_dict()
-    targets = {movie.number: movie for movie in parent.selected_movies()}
+    # AMC starts review on the focused movie, then visits the remaining selection.
+    movies = parent.selected_movies()
+    focus = parent.table.focus()
+    targets = {
+        movie.number: movie
+        for movie in sorted(movies, key=lambda movie: str(movie.number) != focus)
+    }
     metadata = parent.service.catalog.metadata
     records = copy_extras(movie_copy, range(len(supplementary_rows(movie_copy))))
     linked_cover = bool(external and external.picture)
@@ -1219,6 +1231,39 @@ def paste_fields_window(
         ]
     )
     show_removals = tk.BooleanVar(dialog)
+    # AMC keeps a separate field mask for added Extras. Never use a remembered
+    # position to select a record in another movie.
+    extra_fields = {
+        key: tk.BooleanVar(dialog, value=f"extra-skip:{key}" not in remembered)
+        for key in EXTRA_SORT_FIELDS
+    }
+
+    def extra_values(record):
+        selected = dict(record)
+        for key, enabled in extra_fields.items():
+            if enabled.get():
+                continue
+            if key == "picture":
+                selected.pop("picture_base64", None)
+                selected.pop("picture_path", None)
+            else:
+                selected.pop(key, None)
+        return selected
+
+    def refresh_extras():
+        included = sum(int(flag.get()) for flag in extra_fields.values())
+        extra_button.configure(
+            text=f"{local(dialog, 'Extra fields')}  {included}/{len(extra_fields)}"
+        )
+        for i, (number, name, current, _) in enumerate(rows[:normal]):
+            if not name.startswith("Extra #"):
+                continue
+            record = extra_values(records[int(name[7:]) - 1])
+            description = next((str(record[k]) for k in EXTRA_SORT_FIELDS if record.get(k)), "")
+            if not description and (record.get("picture_path") or record.get("picture_base64")):
+                description = local(dialog, "Picture")
+            rows[i] = (number, name, current, description or "—")
+            tree.item(str(i), values=rows[i])
 
     def toggle_removals() -> None:
         if show_removals.get():
@@ -1232,6 +1277,70 @@ def paste_fields_window(
         dialog.title(
             local(parent, "Paste Selected Fields — {count} differences").format(count=len(rows))
         )
+
+    def choose_local_cover():
+        """Resolve a foreign clipboard link by explicit local selection only."""
+        import base64
+        from tkinter import filedialog
+
+        from .application import _MAX_PICTURE_BYTES
+        from .gui_common import _IMAGE_FILETYPES
+        from .picture_tools import picture_suffix
+
+        nonlocal movie_copy, normal
+        title = local(dialog, "Choose poster")
+        chosen = filedialog.askopenfilename(parent=dialog, title=title, filetypes=_IMAGE_FILETYPES)
+        if not chosen:
+            return
+        try:
+            with Path(chosen).open("rb") as stream:
+                data = stream.read(_MAX_PICTURE_BYTES + 1)
+            picture_suffix(data)
+        except (OSError, ValueError) as error:
+            messagebox.showerror(title, local_error(dialog, error), parent=dialog)
+            return
+        # Keep the reviewed bytes even if the source changes before confirmation.
+        movie_copy = replace(
+            movie_copy,
+            extras={
+                **movie_copy.extras,
+                "native_picture_base64": base64.b64encode(data).decode("ascii"),
+            },
+        )
+        removed = show_removals.get()
+        selected_removals = [int(i) - normal for i in tree.selection() if int(i) >= normal]
+        if removed:
+            show_removals.set(False)
+            toggle_removals()
+        # A previous choice can be replaced. Require selection of the new file.
+        previous = [str(i) for i, row in enumerate(rows) if row[1] == "picture"]
+        if previous:
+            tree.delete(*previous)
+            del rows[int(previous[0]) :]
+        start = len(rows)
+        for number, movie in targets.items():
+            current = movie.picture or (
+                local(dialog, "Stored picture") if movie.extras.get("native_picture_base64") else ""
+            )
+            row = (number, "picture", current, Path(chosen).name)
+            tree.insert(
+                "",
+                "end",
+                iid=str(len(rows)),
+                values=(number, field_title(dialog, "picture"), *row[2:]),
+            )
+            rows.append(row)
+        normal = len(rows)
+        if removed:
+            show_removals.set(True)
+            toggle_removals()
+            tree.selection_add([str(normal + i) for i in selected_removals])
+        else:
+            dialog.title(
+                local(parent, "Paste Selected Fields — {count} differences").format(count=normal)
+            )
+        if targets:
+            tree.see(str(start))
 
     def select_field() -> None:
         chosen = {rows[int(i)][1] for i in tree.selection()}
@@ -1326,7 +1435,11 @@ def paste_fields_window(
             for number, indexes in additions.items():
                 selected_records = []
                 for i in sorted(indexes):
-                    record = records[i]
+                    record = extra_values(records[i])
+                    if not any(record.values()):
+                        raise ValueError(
+                            "Select at least one populated field for each copied Extra."
+                        )
                     if external is not None and record.get("picture_base64"):
                         payload, path = artwork(str(record["picture_base64"]), "", extra=True)
                         record = {**record, "picture_base64": payload, "picture_path": path}
@@ -1348,7 +1461,15 @@ def paste_fields_window(
             picked = set(tree.selection())
             available = {row[1] for row in rows[:normal] if not row[1].startswith("Extra #")}
             omitted = {row[1] for i, row in enumerate(rows[:normal]) if str(i) not in picked}
-            saved = tuple(sorted((remembered | available) - omitted))
+            settings = (remembered | available) - omitted
+            if records:
+                for key, enabled in extra_fields.items():
+                    tag = "extra-skip:" + key
+                    if enabled.get():
+                        settings.discard(tag)
+                    else:
+                        settings.add(tag)
+            saved = tuple(sorted(settings))
         else:
             saved = ()
         if saved != parent._preferences.paste_fields:
@@ -1377,11 +1498,36 @@ def paste_fields_window(
             command=toggle_removals,
         ).pack(side="left")
 
+    if linked_cover and not movie_copy.extras.get("native_picture_base64"):
+        local_cover = ttk.Frame(dialog)
+        local_cover.pack(fill="x", padx=8, pady=2)
+        ttk.Button(
+            local_cover, text=local(dialog, "Choose poster"), command=choose_local_cover
+        ).pack(side="left")
+        ttk.Label(
+            local_cover,
+            text=local(
+                dialog, "The clipboard links to a file. Choose a local picture to embed instead."
+            ),
+            wraplength=510,
+        ).pack(side="left", padx=6)
+    choices = ttk.Frame(dialog)
+    choices.pack(fill="x", padx=8, pady=2)
+    if records:
+        extra_button = ttk.Menubutton(choices)
+        extra_menu = tk.Menu(extra_button, tearoff=False)
+        extra_button.configure(menu=extra_menu)
+        extra_button.pack(side="right")
+        for key, label in EXTRA_SORT_FIELDS.items():
+            extra_menu.add_checkbutton(
+                label=local(dialog, label), variable=extra_fields[key], command=refresh_extras
+            )
+        refresh_extras()
     ttk.Checkbutton(
-        dialog,
+        choices,
         text=local(dialog, "Remember selected fields for future pastes"),
         variable=remember,
-    ).pack(anchor="w", padx=8)
+    ).pack(side="left")
 
     def invert() -> None:
         selected = set(tree.selection())

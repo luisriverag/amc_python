@@ -418,7 +418,7 @@ def preferences_page(
         + _box(
             "hide_loan_history", "Hide Loan history", preferences.get("hide_loan_history") == "1"
         )
-        + "</fieldset><div><button name='save' value='1'>Save preferences</button> "
+        + "</fieldset><div class='preference-actions'><button name='save' value='1'>Save preferences</button> "
         "<button name='save' value='reset'>Use the standard settings</button> <a href='/'>Cancel</a></div></form>"
     )
 

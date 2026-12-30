@@ -438,3 +438,31 @@ def test_shared_rename_accepts_windows_and_posix_links(tmp_path):
     assert actual.renamed == planned.renamed
     assert changed[0].picture == changed[1].picture == actual.renamed[0][1]
     assert (folder / "shared.png").is_file()
+
+
+def test_shared_rename_matches_case_without_merging_distinct_files(tmp_path):
+    from amc.picture_tools import convert_pictures, shared_rename_scope
+
+    folder = tmp_path / "movies_pics"
+    folder.mkdir()
+    original = folder / "cover.png"
+    original.write_bytes(_image())
+    path = tmp_path / "movies.amc"
+    catalog = Catalog(
+        [
+            Movie(number=1, title="First", picture=r"movies_pics\cover.png"),
+            Movie(number=2, title="Second", picture="movies_pics/COVER.PNG"),
+        ]
+    )
+    numbers, job = shared_rename_scope(catalog, path, [1], PictureJob("rename"))
+    assert numbers == [1, 2]
+    changed = []
+    actual = convert_pictures(catalog, path, numbers, job, changed.extend)
+    assert actual.changed == 2 and len(actual.renamed) == 1
+    assert changed[0].picture == changed[1].picture
+    assert original.is_file()
+    alternate = folder / "COVER.PNG"
+    if not alternate.exists():
+        alternate.write_bytes(_image((70, 30)))
+        numbers, _ = shared_rename_scope(catalog, path, [1], PictureJob("rename"))
+        assert numbers == [1]

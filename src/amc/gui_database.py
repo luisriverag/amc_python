@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import tkinter as tk
 from collections.abc import Callable
 from concurrent.futures import Future
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,6 +20,7 @@ from .catalog import Catalog
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_folders import pick
 from .gui_import import ImportReview
+from .preferences import save_preferences
 from .storage import csv_headers, load_csv
 from .texts import local_error
 from .translations import local
@@ -35,15 +38,43 @@ _OPERATORS = {
 
 # Only this small grammar is accepted. The provider receives the same validated
 # column names and bound parameters as it does from the filter controls.
+_IDENTIFIER = r'(?:"(?:[^"]|"")+"|\[(?:[^\]]|\]\])+\]|\w+)'
+_LITERAL = r"(?:'(?:[^']|'')*'|[+-]?\d+(?:\.\d+)?)"
+_FROM = re.compile(rf"({_IDENTIFIER})(?:\s+AS\s+({_IDENTIFIER}))?", re.I)
 _TERM = re.compile(
-    r'(?P<field>"(?:[^"]|"")+"|\[(?:[^\]]|\]\])+\]|\w+)\s*'
+    rf"(?:(?P<table>{_IDENTIFIER})\s*\.\s*)?(?P<field>{_IDENTIFIER})\s*"
     r"(?:(?P<null>IS\s+(?:NOT\s+)?NULL)\b|"
-    r"(?P<op><>|<=|>=|=|<|>|LIKE\b|CONTAINS\b)\s*(?P<value>'(?:[^']|'')*'|[+-]?\d+(?:\.\d+)?))",
+    rf"BETWEEN\s+(?P<lower>{_LITERAL})\s+AND\s+(?P<upper>{_LITERAL})|"
+    rf"(?P<op><>|<=|>=|=|<|>|LIKE\b|CONTAINS\b)\s*(?P<value>{_LITERAL}))",
     re.I,
 )
 
 
-def parse_conditions(text: str, columns: list[str]) -> tuple[bool, list[tuple[str, str, str]]]:
+def _identifier(name: str) -> str:
+    if name.startswith('"'):
+        return name[1:-1].replace('""', '"')
+    if name.startswith("["):
+        return name[1:-1].replace("]]", "]")
+    return name
+
+
+def _listed(name: str, choices: list[str]) -> str:
+    if name in choices:
+        return name
+    matches = [item for item in choices if item.casefold() == name.casefold()]
+    return matches[0] if len(matches) == 1 else ""
+
+
+def _value(text: str) -> str:
+    value = text[1:-1].replace("''", "'") if text.startswith("'") else text
+    if len(value) > 1024:
+        raise ValueError("Use up to 1024 characters per SQLite filter.")
+    return value
+
+
+def parse_conditions(
+    text: str, columns: list[str], qualifier: str = ""
+) -> tuple[bool, list[tuple[str, str, str]]]:
     """Parse a flat WHERE expression without executing any of its text."""
     text = text.strip()
     join = ""
@@ -54,28 +85,28 @@ def parse_conditions(text: str, columns: list[str]) -> tuple[bool, list[tuple[st
         match = _TERM.match(text)
         if not match or len(terms) >= len(web_sqlite.FILTERS):
             raise ValueError("Choose a listed SQLite comparison or order.")
-        name = match["field"]
-        if name.startswith('"'):
-            name = name[1:-1].replace('""', '"')
-        elif name.startswith("["):
-            name = name[1:-1].replace("]]", "]")
-        if name not in columns:
+        if match["table"] and _identifier(match["table"]).casefold() != qualifier.casefold():
+            raise ValueError("Choose a listed SQLite table.")
+        name = _listed(_identifier(match["field"]), columns)
+        if not name:
             raise ValueError("Choose listed SQLite columns.")
         if match["null"]:
             op = "not_null" if len(match["null"].split()) == 3 else "null"
             value = ""
+        elif match["lower"]:
+            if join == "OR" or len(terms) + 2 > len(web_sqlite.FILTERS):
+                raise ValueError("Choose a listed SQLite comparison or order.")
+            join = "AND"
+            terms.append((name, "ge", _value(match["lower"])))
+            op, value = "le", _value(match["upper"])
         else:
             op = ops[match["op"].upper()]
-            value = match["value"]
-            if value.startswith("'"):
-                value = value[1:-1].replace("''", "'")
+            value = _value(match["value"])
             if op == "like":
                 # Only a literal substring fits the bound CONTAINS operator.
                 if not re.fullmatch(r"\*[^*?#\[\]]+\*", value):
                     raise ValueError("Choose a listed SQLite comparison or order.")
                 op, value = "contains", value[1:-1]
-        if len(value) > 1024:
-            raise ValueError("Use up to 1024 characters per SQLite filter.")
         terms.append((name, op, value))
         text = text[match.end() :]
         if text:
@@ -199,6 +230,21 @@ class DatabaseImport:
         )
         self.status = ttk.Label(body, text=say("SQLite, Access or PostgreSQL"))
         self.status.grid(row=3, column=0, sticky="w")
+        saved = ttk.Frame(body)
+        saved.grid(row=6, column=0, columnspan=3, sticky="w", pady=(5, 0))
+        self.save = ttk.Button(
+            saved, text=say("Remember query"), command=self.remember, state="disabled"
+        )
+        self.save.pack(side="left")
+        self.forget = ttk.Button(
+            saved,
+            text=say("Forget query"),
+            command=self.clear_saved,
+            state="normal" if window._preferences.database_query else "disabled",
+        )
+        self.forget.pack(side="left", padx=5)
+        self.notice = ttk.Label(saved, wraplength=340)
+        self.notice.pack(side="left")
         self._query_keys()
         self.inline = ttk.Button(
             body,
@@ -266,6 +312,9 @@ class DatabaseImport:
     def reload(self) -> None:
         self.alias = self.sources[self.source.current()]
         self.run.state(["disabled"])
+        self.save.state(["disabled"])
+        self.notice.configure(text="")
+        self.clear_filters()
         self.sql.state(["disabled"])
         self.edit.state(["disabled"])
         self.inline.state(["disabled"])
@@ -309,6 +358,16 @@ class DatabaseImport:
 
     def _list_tables(self, old: str) -> None:
         self.table.configure(values=tuple(self.tables))
+        saved = dict(self.window._preferences.database_query)
+        if saved and saved.get("source") == self._source_key():
+            try:
+                self._validate(saved)
+            except ValueError:
+                self.notice.configure(text=self.say("Saved query no longer matches this database."))
+            else:
+                self._apply_options(saved)
+                self.notice.configure(text=self.say("Saved query restored. Review before running."))
+                return
         self.table.set(
             old
             if old in self.tables
@@ -317,6 +376,84 @@ class DatabaseImport:
             )
         )
         self.set_table()
+
+    def _source_key(self) -> str:
+        # Remember one query without retaining the file path or a server URL.
+        identity = self.alias or str(self.path.absolute() if self.path else "")
+        return hashlib.sha256(identity.encode("utf-8", "surrogatepass")).hexdigest()
+
+    def _validate(self, options: dict[str, str]) -> str:
+        table = options.get("sqlite_table", "")
+        if table not in self.tables:
+            raise ValueError("Choose a listed SQLite table.")
+        if not options.get("sqlite_columns"):
+            raise ValueError("Choose at least one column.")
+        statement, *_ = web_sqlite.select_query(
+            table,
+            self.tables[table],
+            options,
+            postgres_schema="…" if self.alias.startswith(web_postgres.PREFIX) else "",
+        )
+        return statement
+
+    def remember(self) -> None:
+        try:
+            options = self.options()
+            self._validate(options)
+        except ValueError as exc:
+            self.error(exc)
+            return
+        if not messagebox.askyesno(
+            self.say("Remember query"),
+            self.say(
+                "Replace the last query? Filter values will be saved in plain text in your preferences."
+            ),
+            parent=self.dialog,
+            default="no",
+        ):
+            return
+        options["source"] = self._source_key()
+        self._write_saved(options)
+
+    def clear_saved(self) -> None:
+        self._write_saved({})
+
+    def _write_saved(self, options: dict[str, str]) -> None:
+        preferences = replace(
+            self.window._preferences, database_query=tuple(sorted(options.items()))
+        )
+        try:
+            save_preferences(preferences, self.window.preferences_path)
+        except OSError as exc:
+            messagebox.showerror(
+                self.say("Preferences"), local_error(self.dialog, exc), parent=self.dialog
+            )
+            return
+        self.window._preferences = preferences
+        self.notice.configure(text=self.say("Query remembered.") if options else "")
+        self.forget.state(["!disabled" if options else "disabled"])
+
+    def _apply_options(self, options: dict[str, str]) -> None:
+        """Only restore names and values which passed the provider's query builder."""
+        self.table.set(options["sqlite_table"])
+        self.set_table()
+        chosen = set(options["sqlite_columns"].splitlines())
+        self.columns.selection_clear(0, "end")
+        for index, name in enumerate(self.tables[self.table.get()]):
+            if name in chosen:
+                self.columns.selection_set(index)
+        self.sort.set(options.get("sqlite_sort", ""))
+        self.order.current(int(options.get("sqlite_direction") == "desc"))
+        self.limit.delete(0, "end")
+        self.limit.insert(0, options.get("sqlite_limit", ""))
+        self.match.current(int(options.get("sqlite_match") == "any"))
+        for i, (field, op, value) in enumerate(self.filters, 1):
+            name = options.get(f"sqlite_filter_{i}", "")
+            if name:
+                field.set(name)
+                op.current(tuple(_OPERATORS).index(options.get(f"sqlite_compare_{i}", "eq")))
+                value.insert(0, options.get(f"sqlite_value_{i}", ""))
+        self.refresh_clauses()
 
     def set_table(self) -> None:
         names = self.tables[self.table.get()]
@@ -331,6 +468,7 @@ class DatabaseImport:
         self.sort.configure(values=("", *names))
         self.sort.current(0)
         self.run.state(["!disabled"])
+        self.save.state(["!disabled"])
         self.sql.state(["!disabled"])
         self.edit.state(["!disabled"])
         self.inline.state(["!disabled"])
@@ -427,20 +565,35 @@ class DatabaseImport:
         preview = ttk.Label(panel, wraplength=500, font="TkFixedFont")
         preview.grid(row=6, columnspan=2, sticky="w", padx=8)
 
-        def table_name() -> str:
+        def source_fields() -> tuple[str, str]:
             name = source.get()
-            if name not in self.tables and name.startswith("[") and name.endswith("]"):
-                return name[1:-1].replace("]]", "]")
-            return name
+            if name in self.tables:
+                return name, name
+            name = name.strip()
+            if not self.alias.startswith(web_postgres.PREFIX) and name[:5].lower() == "main.":
+                name = name[5:]
+            match = _FROM.fullmatch(name)
+            if not match:
+                table = _listed(name, list(self.tables))
+                return table, table
+            table = _listed(_identifier(match[1]), list(self.tables))
+            return table, _identifier(match[2]) if match[2] else table
+
+        shown_table = ""
 
         def list_fields(*_args: object) -> None:
+            nonlocal shown_table
+            table, _ = source_fields()
+            if table == shown_table:
+                return
+            shown_table = table
             columns.delete(0, "end")
-            names = self.tables.get(table_name(), [])
+            names = self.tables.get(table, [])
             sort.configure(values=("", *names))
-            sort.set(self.sort.get() if table_name() == self.table.get() else "")
+            sort.set(self.sort.get() if table == self.table.get() else "")
             if names:
                 columns.insert("end", *names)
-                if table_name() == self.table.get():
+                if table == self.table.get():
                     for index in self.columns.curselection():
                         columns.selection_set(index)
                 else:
@@ -472,16 +625,16 @@ class DatabaseImport:
                 self.dialog.grab_set()
 
         def apply(*, preview_only: bool = False, run: bool = False) -> None:
-            table = table_name()
+            table, qualifier = source_fields()
             try:
                 if table not in self.tables:
                     raise ValueError("Choose a listed SQLite table.")
-                if tuple(columns.get(0, "end")) != tuple(self.tables[table]):
+                if shown_table != table:
                     list_fields()
                 selected = columns.curselection()
                 if not selected:
                     raise ValueError("Choose at least one column.")
-                any_match, rows = parse_conditions(where.get(), self.tables[table])
+                any_match, rows = parse_conditions(where.get(), self.tables[table], qualifier)
                 options = self._query_options(
                     table,
                     [columns.get(i) for i in selected],
@@ -491,36 +644,14 @@ class DatabaseImport:
                     any_match,
                     rows,
                 )
-                statement, *_ = web_sqlite.select_query(
-                    table,
-                    self.tables[table],
-                    options,
-                    postgres_schema="…" if self.alias.startswith(web_postgres.PREFIX) else "",
-                )
+                statement = self._validate(options)
                 if preview_only:
                     preview.configure(text=statement)
                     return
             except ValueError as exc:
                 messagebox.showerror(self.say("Edit query"), local_error(host, exc), parent=host)
                 return
-            if table != self.table.get():
-                self.table.set(table)
-                self.set_table()
-            self.columns.selection_clear(0, "end")
-            for index in selected:
-                self.columns.selection_set(index)
-            self.sort.set(sort.get())
-            self.order.current(direction.current())
-            self.limit.delete(0, "end")
-            self.limit.insert(0, limit.get().strip())
-            self.match.current(int(any_match))
-            for i, (field, op, value) in enumerate(self.filters):
-                name, key, raw = rows[i] if i < len(rows) else ("", "eq", "")
-                field.set(name)
-                op.current(tuple(_OPERATORS).index(key))
-                value.delete(0, "end")
-                value.insert(0, raw)
-            self.refresh_clauses()
+            self._apply_options(options)
             close()
             if run:
                 self.execute()
@@ -548,14 +679,8 @@ class DatabaseImport:
 
     def preview(self) -> None:
         """Show placeholders only. Resolve provider names on the server at execution."""
-        table = self.table.get()
         try:
-            statement, *_ = web_sqlite.select_query(
-                table,
-                self.tables[table],
-                self.options(),
-                postgres_schema="…" if self.alias.startswith(web_postgres.PREFIX) else "",
-            )
+            statement = self._validate(self.options())
         except _SERVICE_ERRORS as error:
             self.error(error)
             return

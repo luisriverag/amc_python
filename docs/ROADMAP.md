@@ -68,23 +68,25 @@ the remaining 49 distinct desktop controls to commands and regression tests.
 The review of 99 partial desktop rows brought the Different count to 243.
 The next pass checked all 243 against the forms, handlers and desktop
 workflows, leaving 103 differences. The following review reduced that to
-79, then 62, 53, 39 and 29. The latest review checked all 29 and moved 10 more to Available.
-The desktop now has **1,346 Available, 19 Different, 0 Partial and 395 N/A**.
+79, then 62, 53, 39, 29 and 19. The latest review checked all 19 and moved seven more to Available.
+The desktop now has **1,353 Available, 12 Different, 0 Partial and 395 N/A**.
 Counts include each menu, toolbar and action row.
 
 | Latest review by workflow | Reviewed | Moved to Available | Still different |
 | --- | ---: | ---: | ---: |
-| [Script Manager, lookup and related commands](desktop-debugger.md) | 12 | 3 | 9 |
-| [List layout, preferences, movie fields and pictures](desktop-editor.md) | 2 | 1 | 1 |
-| [Reports and charts](desktop-reports.md), [templates](desktop-templates.md), exports and catalog properties | 3 | 2 | 1 |
-| [Movie clipboard and numbering](desktop-workspace.md) | 9 | 4 | 5 |
-| [File, media and database import](desktop-wizards.md) | 3 | 0 | 3 |
+| [Script Manager, lookup and related commands](desktop-debugger.md) | 9 | 2 | 7 |
+| [List layout, preferences, movie fields and pictures](desktop-editor.md) | 1 | 0 | 1 |
+| [Reports and charts](desktop-reports.md), [templates](desktop-templates.md), exports and catalog properties | 1 | 0 | 1 |
+| [Movie clipboard and numbering](desktop-workspace.md) | 5 | 4 | 1 |
+| [File, media and database import](desktop-wizards.md) | 3 | 1 | 2 |
 
 The largest remaining group is scripting. Test the original scripts against
 the supported interpreter and compare stepping, result selection and Apply.
-Other differences include native FreeReport rendering, retaining picture files
-for Undo, protected paste fields, unique movie numbers and checked Access
-queries. Desktop navigation now supports direct row and thumbnail clicks
+The five differences outside scripting cover native FreeReport rendering,
+retaining picture files for Undo, unique movie numbers and two controls for
+checked Access queries. The four Paste routes support choosing individual
+Extra fields. Protected values and foreign paths remain excluded.
+Desktop navigation supports direct row and thumbnail clicks
 during a draft. The Windows designer, compiled help and clipboard workflows
 still need hands-on verification with the original installation.
 Verify movie and chart clipboard exchange with an installed Windows build.

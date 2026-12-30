@@ -68,8 +68,13 @@ Use **Insert field** to quote a column name in **WHERE**. Enter up to three comp
 using either AND or OR. For example, enter `year >= 1980 AND title CONTAINS 'Alien'`.
 Use double quotes or Access brackets around column names with spaces.
 Double a single quote inside text. **FROM** accepts a listed name with or
-without brackets. **WHERE** accepts a literal substring between asterisks,
-such as `[Movie Title] LIKE '*Alien*'`. Other LIKE patterns are unavailable. Choose a **Sort order** field and direction and optionally set
+without brackets. A table alias lets you paste a qualified condition. For
+example, enter `[Film List] AS films` in **FROM** and
+`films.[Release Year] BETWEEN 1970 AND 1980 AND films.title LIKE '*Ali*'` in
+**WHERE**. A range includes both endpoints and uses two of the three
+comparisons. Combine it with AND only. Table and field names match regardless
+of case when unambiguous. LIKE supports literal substrings between asterisks.
+Choose a **Sort order** field and direction and optionally set
 **Row limit** from 1 to 50,000. **Preview SQL** checks the draft without running it
 or changing the saved controls. In the inline editor F5 previews the draft,
 **Apply** updates the controls and **Run query** or Ctrl+Enter validates the
@@ -79,6 +84,16 @@ Joins, expressions and arbitrary SQL are unavailable. **Preview SQL** shows a re
 and limits. PostgreSQL uses a source alias and a placeholder schema in this
 preview. **Clear filters** resets the conditions, sort and limit while keeping
 your columns. Outside the editor Ctrl+Enter runs the query and F5 reloads the table definitions.
+Use **Remember query** on the main import panel to save one validated query.
+This replaces the previous one after confirmation. The table, selected columns,
+filters, ordering and limit are stored in desktop preferences. **Filter values
+are plain text**. Avoid saving confidential filters. The saved source identifier
+is a digest of the local path or configured alias. Reloading or opening that
+source restores the controls after checking the current schema. Nothing runs
+until you choose **Run query**. The restored controls show the underlying table
+and individual comparisons. **Forget query** removes the saved settings while
+leaving the current controls intact.
+
 The [database guide](desktop-import.md) explains how to approve sources.
 
 ## Review a media folder before importing

@@ -304,3 +304,99 @@ def test_original_script_help_topics(real_root, tmp_path, monkeypatch):
         original_help(real_root, technical=False)
         error.assert_called_once()
         assert launch.call_count == 2
+
+
+def test_run_once_without_movie(real_root, tmp_path, monkeypatch):
+    script = (
+        b"(*\n[Infos]\nRequiresMovies=0\n*)\nbegin\n"
+        b"ShowMessage(IntToStr(GetIterationCount) + ':' + GetField(fieldOriginalTitle)); "
+        b"SetField(fieldComments, 'Scratch only'); end."
+    )
+    window, dialog = _script_manager(
+        real_root, tmp_path, monkeypatch, {"once.ifs": script}, [Movie(title="Moon")]
+    )
+    dialog.destroy()
+    manager = ScriptManager(window)
+    before = window.path.read_bytes()
+    with patch.object(manager, "tell", return_value=True) as tell:
+        manager.run_saved()
+        assert tell.call_count == 1 and tell.call_args.args[1] == "1:"
+        assert not manager.current_previews
+        assert manager.apply_button.instate(["disabled"])
+        assert "Ran once" in manager.result_details
+        window.table.selection_remove(*window.table.selection())
+        manager.scope_choice.current(0)
+        manager.run_saved()
+        assert tell.call_count == 2 and not manager.current_previews
+    assert window.path.read_bytes() == before
+
+
+def test_confirm_compact_lookup_once(real_root, tmp_path, monkeypatch):
+    script = b"begin SetField(fieldComments, 'One edit'); end."
+    window, dialog = _script_manager(
+        real_root, tmp_path, monkeypatch, {"lookup.ifs": script}, [Movie(title="Moon")]
+    )
+    dialog.destroy()
+    path = tmp_path / "Scripts" / "lookup.ifs"
+    window._set_options(
+        run_last_script=True, last_script=str(path), lookup_show_results=False, lookup_close=False
+    )
+    with patch("tkinter.messagebox.askyesno", return_value=False) as confirm:
+        manager = ScriptManager(window, lookup=True)
+        real_root.update()
+        assert manager.quick_button.winfo_ismapped()
+        assert manager.choices
+        confirm.assert_not_called()
+        _press_key(real_root, manager.script_choice, "<Shift-F9>")
+        assert confirm.call_count == 1 and confirm.call_args.kwargs["default"] == "no"
+        assert "2 movies" in confirm.call_args.args[1]
+        assert manager.choices.frame.winfo_ismapped()
+        assert all(m.comments != "One edit" for m in window.service.catalog)
+        confirm.return_value = True
+        manager.quick_button.invoke()
+        assert all(m.comments == "One edit" for m in window.service.catalog)
+        window.service.undo()
+        assert all(m.comments != "One edit" for m in window.service.catalog)
+        manager.show_results.set(True)
+        manager.change_results()
+        manager.quick_run()
+        assert confirm.call_count == 2 and not manager.quick_button.winfo_manager()
+
+
+def test_compact_run_keeps_deletions_for_review(real_root, tmp_path, monkeypatch):
+    window, dialog = _script_manager(real_root, tmp_path, monkeypatch, {"sample.ifs": SCRIPT})
+    dialog.destroy()
+    manager = ScriptManager(window)
+    manager.show_results.set(False)
+    manager.change_results()
+    manager.allow_clear.set(True)
+    with patch("tkinter.messagebox.askyesno", return_value=True) as confirm:
+        manager.quick_run()
+        confirm.assert_not_called()
+    assert manager.choices and "Review this batch" in manager.results.get("1.0", "end")
+    assert window.service.catalog.get(1).director == "Scott"
+
+
+def test_save_preserves_windows_script_bytes(real_root, tmp_path, monkeypatch):
+    source = b"// Caf\xe9\r\nbegin end.\r\n"
+    window, dialog = _script_manager(
+        real_root, tmp_path, monkeypatch, {"win.ifs": source, "bom.ifs": b"\xef\xbb\xbfbegin end."}
+    )
+    dialog.destroy()
+    manager = ScriptManager(window)
+    path = tmp_path / "Scripts" / "win.ifs"
+    editor = ScriptEditor(manager, path)
+    editor.code.insert("1.0", "// Note\n")
+    _press_key(real_root, editor.code, "<Control-s>")
+    assert path.read_bytes() == b"// Note\r\n" + source
+    editor.file_menu.invoke("Save")
+    assert path.with_suffix(".ifs.bak").read_bytes() == source
+    editor.code.insert("1.0", "// 春\n")
+    editor.file_menu.invoke("Save")
+    assert path.read_bytes().decode("utf-8").startswith("// 春\r\n// Note\r\n// Café")
+    editor.close()
+    path = path.with_name("bom.ifs")
+    editor = ScriptEditor(manager, path)
+    editor.code.insert("1.0", "// Test\n")
+    editor.save(close=False)
+    assert path.read_bytes().startswith(b"\xef\xbb\xbf// Test\n")

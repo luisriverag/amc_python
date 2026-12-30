@@ -33,6 +33,11 @@ to the manager so you can use its file and summary controls.
 **File → Save** or Ctrl+S writes the current file and keeps the editor open.
 **Save As…** switches to the new copy with the same undo history and
 separate watches and breakpoints. Subsequent Ctrl+S writes the new file.
+Save retains an existing UTF-8 byte order mark and Windows CRLF line endings.
+A Windows-1252 script stays in that encoding when the edited text can be
+read back exactly. Otherwise AMC Python writes UTF-8. Saving again without
+editing leaves the last distinct `.ifs.bak` intact. The first save of a
+bundled file switches to an editable copy in your Scripts folder.
 
 **Movie → Get Information from Script** opens lookup mode with selected
 movies. Scripts marked `GetInfo=0` only appear in the regular manager.
@@ -57,6 +62,11 @@ preview as F9 and leaves the changes for review. Opening the regular manager
 always waits for a manual preview. Each mode remembers its own **Show
 results** and **Allow clearing fields** settings.
 
+A script with **Needs movies in the catalog** cleared (`RequiresMovies=0`)
+runs once, even when the scope is empty or contains several movies. It
+gets a blank temporary record with one iteration. Messages and staged file
+exports still work. Changes to the temporary record are discarded.
+
 ## Edit option values
 
 In **Properties → Options**, edit an option. Click the line to change.
@@ -76,6 +86,14 @@ between movies. Select multiple rows and right-click or press Shift+F10
 to check or uncheck the selection. The checkboxes and Apply remain available
 in both modes.
 Failures and file exports always show the complete results.
+
+With **Show results** off, choose **Run and Apply…** or press Shift+F9 in
+the manager or lookup window to run the saved script once. For ordinary
+field updates, confirm the movie count, scope and fields in one prompt.
+Choose No to inspect the proposed values or modify the selection instead.
+A single Undo reverses the batch. Deletions, number changes, artwork,
+Extras, large field lists, exports, skipped movies and failures still
+require full review. F9 and automatic lookup only preview changes.
 
 For several movies, choose **Review movies → One movie at a time**.
 Lookup starts this way automatically when **Show results** is enabled.

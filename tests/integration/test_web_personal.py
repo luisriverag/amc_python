@@ -274,3 +274,35 @@ def test_theme_and_refresh_preferences(catalog_browser):
     assert not page.get_by_label("Refresh the Bugs log").is_checked()
     assert page.get_by_label("Refresh background jobs automatically").is_checked()
     page.context.close()
+
+
+def test_preferences_actions_follow_the_available_width(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page(viewport={"width": 1280, "height": 720}, locale="fr")
+    page.goto(base + "/preferences")
+    actions = page.locator(".preference-actions")
+    save = actions.locator("[name=save][value='1']")
+    for width in (1280, 390, 950):
+        page.set_viewport_size({"width": width, "height": 720})
+        if width >= 950:
+            page.locator(".preference-index .preference-actions").wait_for()
+            page.evaluate("window.scrollTo(0,document.documentElement.scrollHeight/2)")
+            assert actions.bounding_box()["y"] + actions.bounding_box()["height"] <= 720
+            assert (
+                actions.bounding_box()["x"] + actions.bounding_box()["width"]
+                <= page.locator(
+                    "form[action='/preferences']>fieldset:visible"
+                ).first.bounding_box()["x"]
+            )
+        else:
+            page.locator("form>.preference-actions").wait_for()
+            assert (
+                actions.bounding_box()["y"]
+                >= page.locator("form[action='/preferences']>fieldset:visible").last.bounding_box()[
+                    "y"
+                ]
+            )
+        assert save.count() == 1 and page.evaluate(
+            "document.documentElement.scrollWidth <= innerWidth"
+        )
+    page.close()

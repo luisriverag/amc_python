@@ -450,3 +450,138 @@ def test_add_number_conflict(real_root, tmp_path, mode, expected):
     w.service.undo()
     assert [m.number for m in load(w.path)] == [1, 2]
     assert w.service.catalog.movie_id(1) == original
+
+
+def test_choose_extra_fields_and_focus_first(real_root, tmp_path):
+    from amc.supplementary import EXTRA_SORT_FIELDS
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="B"))
+    w.refresh()
+    w.table.selection_set("1", "2")
+    w.table.focus("2")
+    source = paste_extras(
+        Movie(3, title="C"),
+        [{"title": "Map", "comments": "Ignore", "category": "Maps", "picture_base64": "broken"}],
+        xml=False,
+    )
+
+    def review():
+        paste_fields_window(w, external=source)
+        dialog = _toplevels(w)[-1]
+        tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+        button = next(c for c in _descendants(dialog) if isinstance(c, ttk.Menubutton))
+        return dialog, tree, button
+
+    dialog, tree, button = review()
+    assert tree.item("0", "values")[0] == "2"
+    menu = button.winfo_children()[0]
+    for key in ("comments", "picture"):
+        menu.invoke(tuple(EXTRA_SORT_FIELDS).index(key))
+    next(
+        c
+        for c in _descendants(dialog)
+        if isinstance(c, ttk.Checkbutton) and "Remember" in str(c["text"])
+    ).invoke()
+    tree.selection_set([i for i in tree.get_children() if tree.item(i, "values")[1] == "Extra #1"])
+    with (
+        patch("tkinter.messagebox.askokcancel", return_value=True),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        _buttons(dialog)["Apply Selected"].invoke()
+        error.assert_not_called()
+    for movie in w.service.catalog:
+        [row] = supplementary_rows(movie)
+        assert row.title == "Map" and row.category == "Maps"
+        assert not row.comments and not row.picture
+        assert not movie.extras["native_supplementary_records"][0].get("picture_base64")
+    w.table.selection_set("1")
+    dialog, tree, button = review()
+    assert "7/9" in button.cget("text") and not tree.selection()
+    dialog.destroy()
+    w.service.undo()
+    assert all(not supplementary_rows(m) for m in w.service.catalog)
+
+
+def test_number_collision_keep_occupied(real_root, tmp_path):
+    from amc.gui_commands import ask_number
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="B"), number=2)
+    w.service.add(Movie(title="D"), number=4)
+    w.service.add(Movie(title="Last"), number=2147483647)
+    w.refresh()
+
+    def choose():
+        dialog = _toplevels(w)[0]
+        try:
+            next(
+                c
+                for c in _descendants(dialog)
+                if isinstance(c, ttk.Radiobutton) and str(c["value"]) == "free"
+            ).invoke()
+            _buttons(dialog)["OK"].invoke()
+        finally:
+            if dialog.winfo_exists():
+                dialog.destroy()
+
+    for number, expected in ((2, 3), (4, 5), (2147483647, 3)):
+        w.after(60, choose)
+        assert ask_number(w, initialvalue=number) == (expected, False)
+    w.table.selection_set("1")
+
+    def change():
+        dialog = _toplevels(w)[0]
+        next(c for c in _descendants(dialog) if isinstance(c, ttk.Spinbox)).set("4")
+        choose()
+
+    w.after(60, change)
+    w.change_number()
+    assert w.service.catalog.get(5).title == "Alien" and w.service.catalog.get(4).title == "D"
+    w.service.undo()
+    assert w.service.catalog.get(1).title == "Alien"
+
+
+def test_external_link_chooses_local_cover(real_root, tmp_path):
+    from PIL import Image
+
+    w = _open_window(real_root, tmp_path)
+    w.service.replace(1, paste_extras(w.service.catalog.get(1), [{"title": "Map"}], xml=False))
+    w.refresh()
+    w.table.selection_set("1")
+    paste_fields_window(w, external=Movie(2, title="Clip", picture=r"\\server\private\image.png"))
+    dialog = _toplevels(w)[-1]
+    tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+    next(
+        c
+        for c in _descendants(dialog)
+        if isinstance(c, ttk.Checkbutton) and "removals" in c.cget("text")
+    ).invoke()
+    tree.selection_set(tree.get_children()[-1])
+    path = tmp_path / "local.png"
+    Image.new("RGB", (5, 5), "red").save(path)
+    with patch("tkinter.filedialog.askopenfilename", return_value=str(path)) as choose:
+        _buttons(dialog)["Choose poster"].invoke()
+        assert "initialdir" not in choose.call_args.kwargs
+        assert "initialfile" not in choose.call_args.kwargs
+        assert tree.item(tree.selection()[0], "values")[1] == "− Extra #1"
+        tree.selection_set(
+            next(i for i in tree.get_children() if tree.item(i, "values")[1] == "picture")
+        )
+        _buttons(dialog)["Choose poster"].invoke()
+        assert not tree.selection()
+    path.unlink()
+    tree.selection_set(
+        next(i for i in tree.get_children() if tree.item(i, "values")[1] == "picture")
+    )
+    with (
+        patch("tkinter.messagebox.askokcancel", return_value=True),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        _buttons(dialog)["Apply Selected"].invoke()
+        error.assert_not_called()
+    target = w.service.catalog.get(1)
+    assert target.picture == "picture.png" and target.extras["native_picture_base64"]
+    assert supplementary_rows(target)[0].title == "Map"
+    w.service.undo()
+    assert not w.service.catalog.get(1).picture

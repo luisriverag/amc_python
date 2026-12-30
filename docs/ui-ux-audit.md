@@ -1,5 +1,25 @@
 # UI/UX audit
 
+## Catalog and editor overlap checks
+
+Run `python tools/ux_check.py --layout --language en` with Node Playwright and
+Chromium, then repeat with `es` and `fr`. The sweep covers 45 visitor and
+editor page states at 390 and 1280 CSS pixels. It measures visible portions
+of text and controls inside scrolling regions and opens floating menus one
+at a time. Opening all command menus together creates collisions the interface
+itself prevents. Regular disclosure sections are still expanded together.
+The December 30 pass found no remaining warnings in the 270 combinations
+of page state, language and width. A deliberate button overlap still triggered
+the detector. These checks cover the sample catalog and default text size.
+
+The [navigation tests](../tests/integration/test_web_navigation.py) check
+the Actions column, title links and inline edit buttons from 320 to 1280 pixels.
+The [Preferences checks](../tests/integration/test_web_personal.py) resize a
+French form across the sidebar breakpoint and verify the save controls remain
+reachable. Retest touch scrolling and keyboard navigation on physical devices.
+
+## Earlier checks
+
 These are observations from specific builds and devices. For current
 behavior see [desktop selection](gui.md#selection-and-catalog-shortcuts),
 [web editing](web.md#enable-browser-editing) and [workspaces](workflows.md#personalize-the-desktop).

@@ -30,7 +30,7 @@ from .script_properties import (
     rewrite_script_header,
     show_text,
 )
-from .script_runtime import ScriptDraft, _pinned_units, _read_source, decode_script_source
+from .script_runtime import ScriptDraft, _pinned_units, decode_script_source
 from .scripts import (
     ScriptInfo,
     ScriptMergePreview,
@@ -359,8 +359,9 @@ class ScriptEditor:
         self.manager = manager
         self.window = manager.window
         self.path = path
-        source = _read_source(path) if new is None else new
         self.on_disk = read_script(path) if new is None else None
+        source = decode_script_source(self.on_disk) if self.on_disk is not None else new
+        assert source is not None
         # An edited revision keeps the private companions of the one it started from.
         self.units = _pinned_units(path, source)
         self.dialog: tk.Toplevel = tk.Toplevel(manager.dialog)
@@ -1006,6 +1007,16 @@ class ScriptEditor:
                     self.dialog.title(), local_error(self.dialog, error), parent=self.dialog
                 )
                 return
+            if (
+                now is not None
+                and now == self.on_disk
+                and self.code.get("1.0", "end-1c") == self.original
+            ):
+                # A second Ctrl+S must not replace the only backup with identical bytes.
+                self.found.set(local(self.window, "Saved"))
+                if close:
+                    self.close()
+                return
             if now not in (None, self.on_disk) and not self.replace_file(self.path.name):
                 return
         self.write(self.path, close=close)
@@ -1026,8 +1037,34 @@ class ScriptEditor:
             parent=self.dialog,
         )
 
+    def source_bytes(self) -> bytes:
+        """Keep Windows scripts readable by AMC and preserve an existing UTF-8 BOM."""
+        text = self.code.get("1.0", "end-1c")
+        raw = self.on_disk
+        if not raw:
+            return text.encode("utf-8")
+        if text == self.original:
+            return raw
+        if b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b""):
+            text = text.replace("\r\n", "\n").replace("\n", "\r\n")
+        if raw.startswith(b"\xef\xbb\xbf"):
+            return text.encode("utf-8-sig")
+        try:
+            raw.decode("utf-8")
+        except UnicodeDecodeError:
+            try:
+                legacy = text.encode("cp1252")
+            except UnicodeEncodeError:
+                return text.encode("utf-8")
+            # Some legacy byte sequences are also valid UTF-8 with a different meaning.
+            try:
+                legacy.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                return legacy
+        return text.encode("utf-8")
+
     def write(self, path: Path, *, close: bool = True) -> None:
-        payload = self.code.get("1.0", "end-1c").encode("utf-8")
+        payload = self.source_bytes()
         if self.manager.save_copy(path, payload, self.units, self.dialog):
             self.discard_review()
             previous = self.path

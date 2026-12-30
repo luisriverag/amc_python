@@ -212,7 +212,7 @@ class _Files:
             self._found[link] = (
                 PictureAccess(self.source, self.job.folders).find(link, self._listed)
                 if inside
-                else linked_picture_path(link, self.source)
+                else linked_picture_path(link, self.source, self._listed)
             )
         path = self._found[link]
         if path is None:
@@ -521,9 +521,15 @@ def preview_pictures(
     return result
 
 
-def _copy_key(link: str) -> str:
-    """AMC catalogs may mix Windows and POSIX separators for the same copy."""
-    return os.path.normcase(link.replace("\\", "/"))
+def _copy_key(link: str, files: _Files) -> tuple[str, tuple[int, int] | None]:
+    """Compare as AMC does, without merging distinct files on case-sensitive disks."""
+    folded = link.replace("\\", "/").casefold()
+    try:
+        info = files.find(link).stat()
+        return folded, (info.st_dev, info.st_ino)
+    except (OSError, ValueError):
+        # The regular conversion path reports missing and disallowed links.
+        return folded, None
 
 
 def shared_rename_scope(
@@ -535,19 +541,26 @@ def shared_rename_scope(
     """Keep every reference to a managed copy together. Name it from the selected record."""
     if job.action != "rename":
         raise ValueError("Choose a picture action.")
+    files = _Files(path, job)
     selected = {
-        _copy_key(item.holder.picture)
+        _copy_key(item.holder.picture, files)
         for number in numbers
         for item in _items(catalog.get(number), path.stem, job)
         if _wanted(item, job)
     }
     # Give selected movies priority when several movies reference the same file.
+    spellings = {name for name, _ in selected}
     expanded = replace(job, include="all", only=None)
     scope = dict.fromkeys(numbers)
     places = set()
     for movie in catalog:
         for item in _items(movie, path.stem, expanded):
-            if _copy_key(item.holder.picture) in selected and _wanted(item, expanded):
+            link = item.holder.picture
+            if (
+                _wanted(item, expanded)
+                and link.replace("\\", "/").casefold() in spellings
+                and _copy_key(link, files) in selected
+            ):
                 places.add((item.number, item.row))
                 scope[item.number] = None
     return list(scope), replace(expanded, only=frozenset(places))
@@ -632,7 +645,7 @@ def _run(
     changed: list[Movie] = []
     # Movies that share a linked file keep sharing the new one.
     shared: dict[tuple[str, PictureFit | None], tuple[str, str | None] | None] = {}
-    original_links: dict[str, str] = {}
+    original_links: dict[tuple[str, tuple[int, int] | None], str] = {}
     wanted = list(numbers)
     try:
         for done, number in enumerate(wanted):
@@ -648,7 +661,7 @@ def _run(
                         raise ValueError("XML Extras can only link to pictures.")
                     link = item.holder.picture
                     if job.action == "rename":
-                        link = original_links.setdefault(_copy_key(link), link)
+                        link = original_links.setdefault(_copy_key(link, files), link)
                     key = link, job.settings.for_row(item.row)
                     own_name = job.naming is not None and job.action != "rename"
                     if item.status == 1 or job.action == "remove" or own_name:

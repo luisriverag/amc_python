@@ -390,6 +390,15 @@ if (personalForm) {
   pane.style.setProperty("--sections",personalForm.children.length);
   pane.append(search,menu,noMatches);
   personalForm.prepend(pane);
+  // Keep the original submit buttons in the form. On wide screens the
+  // index has room for them without floating over the settings being edited.
+  const actions = personalForm.querySelector(".preference-actions");
+  const wide = matchMedia("(min-width:950px)");
+  function placeActions() {
+    (wide.matches ? pane : personalForm).append(actions);
+  }
+  wide.addEventListener("change",placeActions);
+  placeActions();
   function highlight() {
     const current = sections.filter(section => !section.hidden && section.getBoundingClientRect().top <= 90).at(-1)
       || sections.find(section => !section.hidden);
@@ -801,7 +810,7 @@ body .catalog-workspace .catalog-pager {display:flex;align-items:center;justify-
   .catalog-workspace.movie-off .movie-strip .movie-tool {display:none}
 }
 @media(min-width:1050px) and (min-height:580px) {
-  .catalog-workspace:not(.status-off) .catalog-pager {position:sticky;bottom:0;z-index:6;box-shadow:0 -3px 8px #1122440d}
+  .catalog-workspace:not(.status-off) .catalog-pager {box-shadow:0 -3px 8px #1122440d}
   .catalog-workspace:not(.status-off) :is(tr,article.card,a[id^=movie-]) {scroll-margin-bottom:4rem}
   body.pinned-menu .catalog-workspace .catalog-tools {top:4rem;max-height:calc(100vh - 4.5rem)}
 }
@@ -843,8 +852,11 @@ form[action="/preferences"] .preferences-nav a:is(:hover,[aria-current]) {backgr
   form[action="/preferences"] .preferences-nav a {border:0;text-decoration:none;padding:.46rem .6rem;font-weight:550;font-size:.95rem}
   form[action="/preferences"] .preferences-nav a[aria-current] {box-shadow:inset 3px 0 var(--action)}
   form[action="/preferences"]:has(.preference-index)>:not(aside) {grid-column:2}
-  form[action="/preferences"]>div:last-child button[value="1"] {background:var(--action);color:var(--paper);font-weight:600}
-  form[action="/preferences"]>div:last-child {position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:.7rem;z-index:2}
+  form[action="/preferences"] .preference-actions button[value="1"] {background:var(--action);color:var(--paper);font-weight:600}
+  form[action="/preferences"]>.preference-index {display:flex;flex-direction:column;align-self:start;gap:.45rem}
+  .preference-index .preferences-nav {min-height:4rem;overflow:auto;overscroll-behavior:contain}
+  .preference-index .preference-actions {display:grid;gap:.4rem;border-top:1px solid var(--line);padding-top:.6rem;text-align:center}
+  .preference-index .preference-actions button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
 }
 .editor-form fieldset:target {outline:2px solid var(--accent);scroll-margin-top:1rem}
 html[style*="--check-color"] body input[type=checkbox] {accent-color:var(--check-color)!important}

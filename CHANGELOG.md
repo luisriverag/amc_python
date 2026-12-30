@@ -7,6 +7,16 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Reviewed all 19 remaining desktop differences. Seven more entries now
+  match the original workflow, leaving 12. Preserve Windows encodings when
+  saving scripts, run scripts that need no movie, choose Extra fields on
+  paste and remember a checked database query for the same source.
+- Restore print scope and sort, zoom with Ctrl+wheel and distinguish shared
+  artwork from files whose names differ only by case.
+- Keep web table controls clear of movie titles and neighboring fields.
+  Give Preferences actions space beside the form on wide screens and below
+  it on phones. Separate script links and database filter controls.
+
 - Reviewed the remaining 29 desktop controls. Ten more match AMC workflows,
   leaving 19 differences. Click another movie during a docked edit, review
   individual custom-field value changes, and make room for a new movie number

@@ -126,6 +126,7 @@ html:is([data-text-scale="125"],[data-text-scale="150"]) #catalog-keyboard #sele
 }
 @media(max-width:480px) {
   #catalog-keyboard .table-scroll table:not(.sized-columns) :is(td,th) {padding-inline:.2rem}
+  #catalog-keyboard .table-scroll table:not(.sized-columns) th:has(.column-resize) {padding-inline-end:1.15rem}
   #catalog-keyboard .table-scroll table:not(.sized-columns) .poster-cell {width:48px}
   #catalog-keyboard:where(:not(.phone-list)) .table-scroll table:not(.sized-columns) td a[id^=movie-] {display:flex;width:34vw}
 }
@@ -640,7 +641,7 @@ body header.catalog-header #catalog-menu>details>summary {
   #catalog-menu>a,#catalog-menu>details>summary {overflow-wrap:anywhere;background:#213e52}
 }
 @media(max-width:395px) {
-  body>header.catalog-header #tools-toggle {max-width:5.7rem;font-size:.82rem}
+  body>header.catalog-header #tools-toggle {max-width:clamp(7.5rem,38vw,9rem);font-size:.82rem;line-height:1.2;padding-inline:.35rem}
   body>header.catalog-header .catalog-mark {display:none}
 }
 """

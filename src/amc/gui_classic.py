@@ -47,7 +47,9 @@ class ClassicBar:
         # Font coverage for a down triangle varies between Windows and X11.
         size = max(3, round(w.winfo_fpixels("3p")))
         self.triangle = tk.PhotoImage(master=w, width=2 * size - 1, height=size)
-        ink = ttk.Style(w).lookup("TButton", "foreground") or "black"
+        # PhotoImage cannot parse Windows system colors such as SystemWindowText.
+        color = ttk.Style(w).lookup("TButton", "foreground") or "black"
+        ink = "#" + "".join(f"{channel // 257:02x}" for channel in w.winfo_rgb(color))
         for y in range(size):
             self.triangle.put(ink, to=(y, y, 2 * size - 1 - y, y + 1))
         self.arrows = {}

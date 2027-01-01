@@ -301,7 +301,9 @@ function customizeCommands(bar, commands) {
 function setupStatistics(form) {
   const params = new URLSearchParams(location.search);
   const saved = desktopPrefs.read("chart", {});
-  if (!params.has("by") && !params.has("chart")) {
+  // The server already rendered Star Vintage for this selection. A previous
+  // chart preference must not redirect away from it after the first paint.
+  if (form.elements.by.value!=="star_vintage" && !params.has("by") && !params.has("chart")) {
     let changed = false;
     for (const key of ["by","chart"]) {
       const field = form.elements[key];

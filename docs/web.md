@@ -93,7 +93,8 @@ links still open their requested view.
 In **Batch actions**, use **Selection statistics** to chart selected records,
 **Check out selection** to enter a borrower, or **Check in selection** to
 review only the selected loans before returning them. Statistics remembers
-the last submitted grouping field and chart style in this browser. Use
+the last submitted grouping field and chart style in this browser for
+selections without Star Vintage data. Use
 **Copy visible table** to copy tab-separated rows, or download CSV for all
 rows. **Copy chart** needs browser clipboard access. On HTTP over a LAN,
 use the PNG download or select the text offered for manual copying.
@@ -369,8 +370,9 @@ its count. The number at the end of each bar is the total for that year.
 
 ![Sample catalog with five horizontal bars split by rating](star-vintage.png)
 
-The bars open by default when year and rating data are available and the
-browser has no saved chart preference. From another chart, follow the
+The bars open by default when year and rating data are available. An older
+chart preference cannot replace them on reload. Bookmark a specific chart
+after selecting **Show** to reopen that view. From another chart, follow the
 **Star Vintage** link above the controls. Expand **Options** below the bars
 to change the selection, download the chart or see the tables. Choose
 **Automatic** and **Show** for a heat map. **Show every value** gives

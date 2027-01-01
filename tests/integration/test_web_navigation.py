@@ -408,7 +408,13 @@ def test_touch_star_vintage_and_classic_selection(tmp_path):
             viewport={"width": 390, "height": 780}, has_touch=True, is_mobile=True
         )
         page.set_default_timeout(10000)
-        page.goto(base + "/statistics")
+        page.add_init_script("""localStorage.setItem("amc-ui-chart",
+            JSON.stringify({by:"category",chart:"pie",every:true,legend:false}));""")
+        page.goto(base + "/statistics", wait_until="networkidle")
+        assert page.url == base + "/statistics"
+        page.reload(wait_until="networkidle")
+        assert page.url == base + "/statistics"
+        assert page.locator("#statistics-chart svg").is_visible()
         assert page.locator("[name=by]").input_value() == "star_vintage"
         assert page.locator("[name=chart]").input_value() == "bars"
         assert not page.locator("main table:visible").count()

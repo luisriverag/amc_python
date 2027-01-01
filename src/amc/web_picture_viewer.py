@@ -298,8 +298,8 @@ function openCatalogPicture(img) {
   details.setAttribute("aria-pressed", String(!info.hidden));
   const copy = control("Copy picture", () => copyCatalogPicture(picture));
   const download = document.createElement("a");
-  download.href = path;
-  download.download = path.slice(1).replaceAll("/", "-");
+  download.href = path.includes("/extra/") ? path : path + "?download=1";
+  download.download = path.includes("/extra/") ? path.slice(1).replaceAll("/", "-") : "";
   download.textContent = say("Download picture");
   bar.append(download);
   const close = control("Close", () => dialog.close(), "×");

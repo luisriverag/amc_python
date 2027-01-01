@@ -569,7 +569,9 @@ Choose **Movie → AMC Script Manager…**. You do not need to select movies fir
 **Movies to include** chooses the selected, shown, checked or all movies, with their count. The manager
 lists bundled scripts and scripts in the `Scripts` folder next to your
 desktop preferences. Use **Open Script…** or **Open Folder…** to add files
-from elsewhere for the current session. **Language** limits the list to scripts
+from elsewhere for the current session. In Script Manager and Get Information
+from Script, Ctrl+O opens a script and Ctrl+N starts a new one. On macOS,
+Command+O and Command+N also work. Both actions are disabled while a preview runs. **Language** limits the list to scripts
 for one site language. The program remembers it. **Recent Scripts** lists the last
 eight scripts that you used.
 

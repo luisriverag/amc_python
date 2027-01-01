@@ -210,3 +210,23 @@ def test_shared_search_preferences_reject_stale_edits(service):
         assert [s.name for s in web.read_sites(service.path.parent / "web-search-sites.json")] == [
             "Title"
         ]
+
+
+def test_group_roman_numeral_preferences(service):
+    movie = service.catalog.get(1)
+    service.replace(1, replace(movie, actors="Actor (II), Name (III, Last"))
+    with editor_server(service) as request:
+        url = "/preferences?save=1&group=Actors&group_drop_numerals=1&group_patch_values=1"
+        cookie = request(url)[1]["Set-Cookie"].split(";")[0]
+        found = headings(request("/", cookie=cookie)[2])
+        for key in ("Actor (1)", "Name (III (1)", "Last (1)"):
+            assert key in found
+            page = request(found[key])[2]
+            assert b"Alien" in page and b"Heat" not in page
+        settings = request("/preferences", cookie=cookie)[2]
+        for name in ("group_drop_numerals", "group_patch_values"):
+            assert f"name='{name}' value='1' checked".encode() in settings
+            assert request("/preferences?save=1&" + name + "=2")[0] == 422
+        assert "Actor (II) (1)" in headings(request("/?group=Actors&group_patch_values=1")[2])
+        # Without the patch the unbalanced list falls back to simple splitting.
+        assert "Actor (II) (1)" in headings(request("/?group=Actors&group_drop_numerals=1")[2])

@@ -198,7 +198,10 @@ def test_access_query(real_root, tmp_path):  # noqa:F811
     path = tmp_path / "converted.sqlite"
     with closing(sqlite3.connect(path)) as db:
         db.execute('CREATE TABLE "Movie List" ("Movie Title" TEXT,year TEXT)')
-        db.execute('INSERT INTO "Movie List" VALUES (?,?)', ("Alien", "1979"))
+        db.executemany(
+            'INSERT INTO "Movie List" VALUES (?,?)',
+            [("Alien", "1979"), ("Arrival", "2016"), ("Moon", "2009")],
+        )
         db.commit()
     with patch(
         "amc.gui_database.access_import.snapshot", return_value=path.read_bytes()
@@ -232,6 +235,19 @@ def test_access_query(real_root, tmp_path):  # noqa:F811
         assert b"Alien,1979" in review.call_args.args[0]
     query.clear_filters()
     assert "numeric_column" not in query.options()
+    query.edit.invoke()
+    panel = _toplevels(query.dialog)[0]
+    _labeled_widget(panel, "WHERE").insert(0, """[Movie Title] NOT IN ("Alien","Moon")""")
+    _buttons(panel)["Apply"].invoke()
+    assert query.clauses["WHERE"].get() == '"Movie Title" <> ? AND "Movie Title" <> ?'
+    with patch.object(query, "review") as review:
+        query.run.invoke()
+        end = time.monotonic() + 5
+        while not review.called and time.monotonic() < end:
+            real_root.update()
+            time.sleep(0.01)
+        exported = review.call_args.args[0]
+        assert b"Arrival,2016" in exported and b"Alien" not in exported and b"Moon" not in exported
     for expression in ("[year] = 1 OR 1 = 1", "[year] LIKE '*?*'", "[year] LIKE '*1*2*'"):
         try:
             parse_conditions(expression, ["year"])
@@ -328,7 +344,17 @@ def test_access_where_designer():
     assert parse_conditions(
         "([Release Date] BETWEEN #1/2/2003# AND #2003-12-31#)", ["Release Date"]
     ) == (False, [("Release Date", "ge", "2003-01-02"), ("Release Date", "le", "2003-12-31")])
+    assert parse_conditions("([year] NOT BETWEEN 1970 AND 1980) OR year IS NULL", ["year"]) == (
+        True,
+        [("year", "lt", "1970"), ("year", "gt", "1980"), ("year", "null", "")],
+    )
+    assert parse_conditions(
+        """t.x NOT IN ("A, B",'O''Brien') AND t.x IS NOT NULL""", ["x"], "t"
+    ) == (False, [("x", "ne", "A, B"), ("x", "ne", "O'Brien"), ("x", "not_null", "")])
     for where in (
+        "x NOT IN (1,2) OR x=3",
+        "x NOT BETWEEN 1 AND 3 AND x=2",
+        "x NOT IN (1,2,3,4)",
         "(x IN (1,2) AND x=3)",
         "x IN (1,2,3,4)",
         "x IN (SELECT x FROM y)",

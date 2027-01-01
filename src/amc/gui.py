@@ -72,6 +72,7 @@ from .gui_common import (
     _SEARCH_FIELD_BY_LABEL,
     _SERVICE_ERRORS,
     _tk_photo,
+    limit_grid_text,
     make_modal,
     movie_row,
     movie_web_url,
@@ -1161,11 +1162,7 @@ class CatalogWindow(ttk.Frame):
             if self._custom_columns:
                 custom = {field.tag: field.value for field in custom_fields.fields(movie)}
                 values.extend(custom.get(tag, "") for tag in self._custom_columns.values())
-            limit = self._preferences.options.cell_text_limit
-            if limit:
-                for index, value in enumerate(values):
-                    if isinstance(value, str) and len(value) > limit:
-                        values[index] = value[: limit - 1] + "…"
+            limit_grid_text(values, self._preferences.options.cell_text_limit)
             return values, tags
 
         grouping = (self._group_name(), self._preferences.group_options)

@@ -467,3 +467,21 @@ def test_compact_preview_preserves_manual_checks(real_root, tmp_path, monkeypatc
         confirm.assert_not_called()
     assert manager.choices.checked[1] == {1}
     assert "Review this batch" in manager.results.get("1.0", "end")
+
+
+def test_file_shortcuts_on_script_list(real_root, tmp_path, monkeypatch):
+    window, dialog = _script_manager(real_root, tmp_path, monkeypatch, {"sample.ifs": SCRIPT})
+    dialog.destroy()
+    with (
+        patch.object(ScriptManager, "new_script") as new,
+        patch.object(ScriptManager, "open_script") as opened,
+    ):
+        manager = ScriptManager(window)
+        _press_key(real_root, manager.script_choice, "<Control-n>")
+        _press_key(real_root, manager.script_choice, "<Control-o>")
+        manager.preview_running = True
+        _press_key(real_root, manager.script_choice, "<Control-n>")
+        _press_key(real_root, manager.script_choice, "<Control-o>")
+        manager.preview_running = False
+        new.assert_called_once_with()
+        opened.assert_called_once_with()

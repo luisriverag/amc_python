@@ -9,7 +9,7 @@ from .model import Movie
 from .web_media_tracks import TRACK_SCRIPT
 
 
-def local_media(movie: Movie) -> str:
+def _local_path(movie: Movie) -> str:
     """Use only the path already visible in movie details, never a server file."""
     path = movie.file_path or movie.extras.get("native_file_path", "")
     if not path:
@@ -32,18 +32,38 @@ def local_media(movie: Movie) -> str:
         or path.rpartition(".")[2].lower() not in DEFAULT_MEDIA_EXTENSIONS
     ):
         return ""
-    return (
-        f"<details hidden id='local-media' data-path='{html.escape(path, quote=True)}'>"
-        "<summary>Play Media</summary>"
+    return path
+
+
+def local_media(movie: Movie, *, detail: bool = False, edit_url: str = "") -> str:
+    path = _local_path(movie)
+    if not path and not edit_url:
+        return ""
+    data = f"data-path='{html.escape(path, quote=True)}'"
+    if detail:
+        stream = f" data-stream='/edit/{movie.number}/play'" if edit_url and path else ""
+        opening = f"<dialog id='local-media' {data}{stream} aria-labelledby='play-movie'>"
+        correction = f"<p><a href='{edit_url}#file-path'>Edit file path</a></p>" if edit_url else ""
+        closing = "</dialog>"
+    else:
+        opening = f"<details hidden id='local-media' {data}><summary>Play Media</summary>"
+        correction = ""
+        closing = "</details>"
+    choices = (
         "<p>Choose the movie or its folder on this device. Files stay in your browser.</p>"
         f"<p><strong>{html.escape(path.rsplit('/', 1)[-1])}</strong></p>"
         "<label for='local-file'>Choose a media file for this movie</label>"
         "<input id='local-file' type='file' accept='video/*'>"
         "<div hidden><label for='local-folder'>Choose a media folder</label>"
         "<input id='local-folder' type='file' webkitdirectory multiple></div>"
+        if path
+        else "<p>No URL or media file is available for this movie.</p>"
+    )
+    return (
+        opening + "<video controls playsinline preload='metadata' hidden></video>"
         "<p role='status'></p>"
-        "<video controls playsinline preload='metadata' hidden></video>"
-        "<button type='button' hidden>Close player</button></details>"
+        f"<div data-fallback>{correction}{choices}</div>"
+        "<button type='button' hidden>Close player</button>" + closing
     )
 
 
@@ -100,6 +120,9 @@ MEDIA_CSS = """
 .media-info input[type=checkbox] {width:1.15rem;flex:none}
 
 #local-media {padding:.75rem;border:1px solid var(--line);border-radius:.5rem}
+dialog#local-media {width:min(48rem,94vw);max-height:90dvh;background:var(--paper);color:inherit}
+dialog#local-media::backdrop {background:#0009}
+#play-movie::before {content:"▶";margin-right:.4em;font-size:.8em}
 #local-media summary {color:var(--accent);cursor:pointer;font-weight:600}
 #local-media label {display:block}
 #local-media input {box-sizing:border-box;width:100%;margin-bottom:.5rem}
@@ -124,8 +147,10 @@ function setupMediaTools(root) {
     movieLink.after(" ",copy);
   }
   const localPanel = root.querySelector("#local-media");
+  const play = root.querySelector("#play-movie");
   if (root === document && location.hash === "#movie-url") {
     if (movieLink) movieLink.focus();
+    else if (play) requestAnimationFrame(()=>play.focus());
     else if (localPanel) {
       localPanel.open = true;
       requestAnimationFrame(() => localPanel.querySelector("summary").focus());
@@ -227,7 +252,7 @@ function setupMediaTools(root) {
           video.onloadedmetadata = video.onerror = null;
           video.removeAttribute("src");
           video.load();
-          URL.revokeObjectURL(url);
+          if (url) URL.revokeObjectURL(url);
           resolve(data);
         }
         video.preload = "metadata";
@@ -392,17 +417,20 @@ function setupMediaTools(root) {
   const close = panel.querySelector("button");
   const folder = panel.querySelector("#local-folder");
   const file = panel.querySelector("#local-file");
+  const fallback=panel.querySelector("[data-fallback]");
   const parts = panel.dataset.path.split("/").reverse();
   let url;
   function release() {
-    if (url) {
+    if (player.hasAttribute("src")) {
       player.pause();
       player.removeAttribute("src");
       player.load();
-      URL.revokeObjectURL(url);
+      if (url) URL.revokeObjectURL(url);
       url = null;
     }
-    player.hidden = close.hidden = true;
+    player.hidden = true;
+    close.hidden = !play;
+    fallback.hidden = false;
     status.textContent = "";
   }
   function choose(event) {
@@ -432,16 +460,41 @@ function setupMediaTools(root) {
     player.hidden = close.hidden = false;
     player.focus();
   }
+  function failed() {
+    fallback.hidden=false;
+    status.textContent=say("This browser cannot play the selected media.");
+  }
   player.addEventListener("error", () => {
-    if (url && player.error) status.textContent = say("This browser cannot play the selected media.");
+    if (player.hasAttribute("src") && player.error) failed();
   });
-  file.onchange = folder.onchange = choose;
-  close.onclick = () => { release(); file.focus(); };
-  panel.ontoggle = () => { if (!panel.open) release(); };
+  if (file && folder) {
+    file.onchange = folder.onchange = choose;
+    folder.parentElement.hidden = !("webkitdirectory" in folder);
+  }
+  if (play) {
+    play.hidden=false;
+    close.hidden=false;
+    play.onclick=()=>{
+      release();
+      panel.showModal();
+      if (!panel.dataset.stream) return;
+      fallback.hidden=true;
+      player.src=panel.dataset.stream;
+      player.hidden=false;
+      player.focus();
+      player.play().catch(error=>{
+        if (error.name!=="AbortError" && panel.open && !url) failed();
+      });
+    };
+    close.onclick=()=>panel.close();
+    panel.onclose=release;
+  } else {
+    close.onclick = () => { release(); file.focus(); };
+    panel.ontoggle = () => { if (!panel.open) release(); };
+    panel.hidden = false;
+  }
   if (root === document) window.addEventListener("pagehide", release);
   else root.addEventListener("amc-dispose", release, {once:true});
-  folder.parentElement.hidden = !("webkitdirectory" in folder);
-  panel.hidden = false;
 }
 setupMediaTools(document);
 """

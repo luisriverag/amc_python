@@ -127,7 +127,15 @@ The next pass checked all 243 against the forms, handlers and desktop
 workflows, leaving 103 differences. The following review reduced that to
 79, then 62, 53, 39, 29 and 19. The review of 19 moved seven more to Available. A further pass improved all 12 remaining entries while retaining the limits below.
 The desktop now has **1,353 Available, 12 Different, 0 Partial and 395 N/A**.
+The web column has **955 Available, 382 Different, 418 N/A and 5 Desktop only**.
 Counts include each menu, toolbar and action row.
+
+The latest browser pass moved 93 rows from Different to Available across
+print preview (31), the catalog (14), script properties (11), preferences (8),
+sorting (8), loans (8), statistics (7) and the HTML template editor (6).
+See the [control checklist](upstream/interface-checklist.tsv) for the tests
+and remaining differences. Desktop improvements in this pass retain the
+limits listed below.
 
 | Latest review by workflow | Reviewed | Moved to Available | Still different |
 | --- | ---: | ---: | ---: |

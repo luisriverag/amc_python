@@ -956,11 +956,14 @@ class PictureManager:
         window = self.window
         frame = ttk.LabelFrame(self.dialog, text=local(window, "Size"))
         frame.grid(row=4, column=0, columnspan=2, sticky="ew", padx=8, pady=4)
+        self.size_labels: list[ttk.Label] = []
         self.width, self.height = ttk.Entry(frame, width=8), ttk.Entry(frame, width=8)
         for column, (label, entry) in enumerate(
             (("Maximum width", self.width), ("Maximum height", self.height))
         ):
-            ttk.Label(frame, text=local(window, label)).grid(row=0, column=column * 2, padx=6)
+            caption = ttk.Label(frame, text=local(window, label))
+            caption.grid(row=0, column=column * 2, padx=6)
+            self.size_labels.append(caption)
             entry.grid(row=0, column=column * 2 + 1, pady=4)
         self.jpeg = tk.BooleanVar(self.dialog, value=True)
         self.jpeg_box = ttk.Checkbutton(
@@ -1007,7 +1010,7 @@ class PictureManager:
         self.naming = action == "rename" or (copying and self.rename.get())
         self.names.enable(self.naming)
         state = "!disabled" if self.actions[self.action.get()] == "resize" else "disabled"
-        for control in (self.width, self.height, self.jpeg_box):
+        for control in (*self.size_labels, self.width, self.height, self.jpeg_box):
             control.state([state])
         self.clear()
 

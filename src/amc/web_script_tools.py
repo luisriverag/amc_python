@@ -724,6 +724,68 @@ for (const editor of document.querySelectorAll("textarea.script-source, textarea
   toggle.append(enabled, " ", texts["Syntax colors"]);
   label.classList.add("source-label");
   label.after(toggle);
+  if (editor.id==="template") {
+    const form=editor.form, name=form.elements.namedItem("name");
+    const file=document.createElement("input");
+    file.type="file";
+    file.accept=".tpl,.html,.htm,.txt";
+    file.hidden=true;
+    const tools=document.createElement("div");
+    tools.className="source-find";
+    function tool(text,run) {
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent=texts[text];
+      button.onclick=run;
+      tools.append(button);
+    }
+    function detach() {
+      form.elements.revision.value="";
+      const remove=form.querySelector("button[value=delete]");
+      if (remove) remove.remove();
+    }
+    function replaceTemplate(value,title) {
+      if (!dirty.hidden && !confirm(texts["Discard unsaved changes?"])) return;
+      detach();
+      name.value=title;
+      editor.dataset.draft="1";
+      editor.value=value;
+      editor.setSelectionRange(0,0);
+      editor.dispatchEvent(new Event("input",{bubbles:true}));
+      editor.focus();
+    }
+    tool("New template",()=>replaceTemplate("",""));
+    tool("Open template",()=>file.click());
+    file.onchange=async()=>{
+      const selected=file.files[0];
+      if (!selected) return;
+      file.value="";
+      if (selected.size>editor.maxLength*4) return alert(texts["Template file is too large."]);
+      try {
+        const value=new TextDecoder("utf-8",{fatal:true}).decode(await selected.arrayBuffer());
+        if (value.includes("\0")) throw Error();
+        if (value.length>editor.maxLength) return alert(texts["Template file is too large."]);
+        replaceTemplate(value,selected.name.replace(/\.[^.]*$/,"").slice(0,80));
+      } catch {alert(texts["Could not read the file. Choose a UTF-8 text file."]);}
+    };
+    tool("Save As",()=>{
+      const title=prompt(texts["Template name"],name.value);
+      if (!title?.trim() || title.trim()===name.value.trim()) return;
+      detach();
+      name.value=title.trim();
+      form.requestSubmit(form.querySelector("button[value=save]"));
+    });
+    tool("Download template",()=>{
+      const link=document.createElement("a");
+      link.download=(name.value.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g,"_")||"template")+".tpl";
+      link.href=URL.createObjectURL(new Blob([editor.value],{type:"text/plain;charset=utf-8"}));
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    });
+    tools.append(file);
+    bar.before(tools);
+  }
+
   const box = document.createElement("span");
   box.className = "source-box";
   editor.before(box);

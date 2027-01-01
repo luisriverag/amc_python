@@ -28,6 +28,8 @@ _PARAMETERS = {
     "group_round": "rounding",
     "group_split": "separator",
     "group_no_notes": "drop_notes",
+    "group_drop_numerals": "drop_numerals",
+    "group_patch_values": "patch_values",
     "group_by_count": "by_count",
     "group_singles": "gather_singles",
     "group_empty_first": "empty_first",
@@ -40,6 +42,8 @@ _BOXES = {
     "group_singles": "Put groups of one movie together",
     "group_empty_first": "Movies without a value first",
     "group_no_notes": "Remove text in parentheses from lists",
+    "group_drop_numerals": "Remove all parentheses, including Roman numerals",
+    "group_patch_values": "Split lists after unclosed Roman numerals",
     "group_no_counts": "Hide the number of movies",
     "group_closed": "Show only the list of groups",
 }
@@ -83,7 +87,13 @@ def _prefix(name: str, options: GroupOptions) -> str:
     making = replace(options, by_count=False, empty_first=False, hide_counts=False, collapsed=False)
     if not options.format[:1].isdigit():
         making = replace(making, rounding=GroupOptions().rounding)
-    return "~".join((name, *option_values(making).values())) + ":"
+    # Preserve old links. Distinguish the two new flags from one another
+    # and from drop_notes, even when only one of the three is active.
+    values = option_values(making)
+    for key in ("group_drop_numerals", "group_patch_values"):
+        if key in values:
+            values[key] = key
+    return "~".join((name, *values.values())) + ":"
 
 
 def stored_group(values: Mapping[str, str]) -> dict[str, str]:

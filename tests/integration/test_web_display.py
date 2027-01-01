@@ -62,6 +62,10 @@ def test_choices_are_checked_and_only_changes_are_stored():
     assert extras_view_from(stored).shown_order == (("title", True),)
     for name, value in (
         ("show_colors", "yes"),
+        ("show_tag_checks", "2"),
+        ("show_limit", "-2"),
+        ("show_limit", "1000"),
+        ("show_limit", "9" * 5000),
         ("show_size", "huge"),
         ("show_back", "url(x)"),
         ("extras_size", "9"),
@@ -287,3 +291,19 @@ def test_saved_templates_survive_desktop_preferences_and_damage(tmp_path):
 def test_the_service_has_no_display_choice_in_the_catalog(tmp_path):
     service = CatalogService(_path(tmp_path))
     assert not any("display" in key for key in service.catalog.metadata)
+
+
+def test_zero_removes_grid_limit_for_this_browser_only(tmp_path):
+    path = tmp_path / "long.json"
+    title = "Full title " * 22 + "last"
+    save(Catalog([Movie(1, title="Long", original_title=title, comments="<b>" + "X" * 250)]), path)
+    before = path.read_bytes()
+    with web_server(path) as (_state, request):
+        query = "/?columns=title,original_title,comments"
+        for limit in (0, 4):
+            cookie = _cookies(request(f"/preferences?save=1&show_limit={limit}")[1])
+            page = request(query, cookie=cookie)[2].decode()
+            assert title in page
+            assert ("&lt;b&gt;" + "X" * 250 if limit == 0 else "&lt;b&gt;…") in page
+        assert b"X" * 250 not in request(query)[2]
+    assert path.read_bytes() == before

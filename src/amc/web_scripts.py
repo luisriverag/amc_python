@@ -182,7 +182,7 @@ def apply_choices(
 def _row(kind: str, index: int, count: int, fields: str) -> str:
     legend = f"New {kind}" if index >= count else f"{kind.capitalize()} {index + 1}"
     order = text_input(f"{kind}_{index}_order", "Order", index + 1, kind="number")
-    return f"<fieldset><legend>{legend}</legend>{fields}{order}</fieldset>"
+    return f"<fieldset data-property='{kind}'><legend>{legend}</legend>{fields}{order}</fieldset>"
 
 
 def properties_page(

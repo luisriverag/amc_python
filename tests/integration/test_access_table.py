@@ -119,6 +119,8 @@ def sign_in(request, secret=EDITOR):
 def address(route):
     names = {"{number}": "1", "{position}": "1", "{name}": "missing.json", "{format}": "json"}
     path = route.path
+    if path == "/edit/{number}/play":
+        return "/edit/3/play"
     if path in {"/poster/{number}", "/api/v1/movies/{number}/picture"}:
         return path.replace("{number}", "2")  # The picture of movie 1 is not allowed.
     for name, value in names.items():
@@ -255,6 +257,8 @@ def expected(route, visitor, private):
 @pytest.mark.parametrize("private", [False, True])
 def test_every_address_for_every_visitor(tmp_path, monkeypatch, private):
     service = private_catalog(tmp_path / "catalog")
+    (service.path.parent / "test.webm").write_bytes(b"clip")
+    service.add(Movie(title="Video", file_path="test.webm"))
     backup = service.back_up_now().name
     scripts = tmp_path / "scripts"
     scripts.mkdir()

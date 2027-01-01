@@ -116,10 +116,17 @@ under multiple headings shares one checkbox state. Closing the active
 group moves the editor to a visible movie unless you keep a draft.
 
 Press **F10** for the menu bar and **Shift+F10** for the current movie’s
-actions. Up and Down move across page boundaries. The status bar shows
+actions. **F5** or **Display → Refresh** in Classic reloads the catalog
+with the same filters and restores focus to the current movie if it is
+still on the page. Unchanged selected movies stay selected.
+Up and Down move across page boundaries. The status bar shows
 the current movie and lets you jump to the first, last or a numbered page.
 Use **Workspace → Customize Toolbars** to reorder or hide buttons, or add
-picture actions. **Icon-only movie toolbar** saves space. Settings stay
+picture actions. Right-click a toolbar or press **Shift+F10** on a toolbar
+button for Preferences and the Movie, Picture, Extras and Status Bar
+switches. The Extras switch appears for editors. Use **Display → Workspace**
+in Classic to restore a hidden toolbar. **Icon-only movie toolbar** saves
+space. Settings stay
 in this browser and are included in named workspaces.
 
 On desktop, drag the divider beside the tools sidebar to change its width.
@@ -153,6 +160,10 @@ Enable [natural sorting](web-natural-order.md) in **Preferences → Catalog page
 Use **View → Sort by Several Fields…** for multi-level catalog sorting.
 Choose built-in or custom fields, move priorities with the arrows and choose a
 direction for each field. **Add priority** extends the five initial slots.
+In the field chooser, move fields between the available and selected lists,
+set their direction, then choose **Apply**. **Cancel** discards those edits.
+**Add all fields** is available when the list fits the 64-field limit.
+The same chooser is available for printing and exporting.
 Saved workspaces include the sort order. Movie navigation follows the same order.
 
 In Preferences, editors can select a saved movie card or a file from the
@@ -346,7 +357,9 @@ keystroke can replace it. Save the list to apply your changes.
 and countries. It also draws a chart. Choose a field, the movies and the kind of
 chart, then select **Show**. Custom fields and Extra fields are in the list too.
 **Filtered** uses the search that was active in the catalog. Download the chart
-as SVG or PNG, or the numbers as CSV. This needs no account and no JavaScript.
+as SVG, PNG, BMP or WMF, or the numbers as CSV. For a pie chart choose
+**Pie chart**. Use **Show legend** and **Show labels** to control what
+appears in the chart and its image downloads. This needs no account and no JavaScript.
 The **Back to catalog** link restores your browsing state.
 
 **Star Vintage** is under **Statistics → Count by**. Choose **Automatic**
@@ -359,6 +372,10 @@ the stored **Rating** field, which IMDb imports populate. It never queries
 IMDb or substitutes your personal rating. Other imports can populate
 Rating from a different source. Very large matrices fall back to bars.
 Download CSV for every year and score combination present.
+
+In the **Loans** editor, press Ctrl+F to search movies, then F3 or Shift+F3
+to step through matches across pages. Ctrl+G opens the highlighted movie’s
+borrower if it is on loan. Moving between matches keeps your draft checkout.
 
 **Loans** lists the borrowers and the movies on loan. Choose a name to see
 that person's movies. When you are signed in, you can also check movies out and
@@ -411,7 +428,10 @@ are documented below. Linked poster files are served only from
 [allowed folders](#pictures-in-other-folders).
 Responses include a restrictive content-security policy, referrer protection, and
 content-sniffing protection. Posters are decoded before serving and receive their
-detected image MIME type rather than trusting the catalog filename. Poster responses
+detected image MIME type rather than trusting the catalog filename.
+**Movie → Picture → Download picture** in Classic and **Download picture**
+in the viewer save the original movie cover. The suggested name uses the
+displayed title or movie number and the detected image extension. Poster responses
 are limited to 25 MiB and 40 million decoded pixels; missing, unreadable, malformed,
 or oversized images produce an HTTP error instead of terminating a request handler
 or consuming unbounded decode memory.
@@ -775,7 +795,9 @@ and list the files it may create. **Download script files** returns created file
 as a ZIP for up to ten minutes. The script never writes to the server.
 
 **Script properties** changes the script header in a form, including its options and
-parameters. Clear a name to remove an entry, and use the order numbers to move it.
+parameters. Move, remove or restore rows before saving. For an option,
+add values and choose a default from the list. You can add two new options
+and two new parameters per save. Save and reopen to add more.
 The program below the header stays the same. The previous copy is kept as
 `.ifs.bak`. Saved passwords and keys are not shown.
 
@@ -864,12 +886,22 @@ offer picture actions. Browsers often restrict clipboard access on HTTP.
 Use the image context menu to copy, or focus a movie title and press Ctrl+V
 (Command+V on a Mac). Check the target movie and picture before saving a paste.
 
-**Play Media** appears on a movie page with a supported local media path.
-Choose the file or a folder from the device running the browser. The browser
-compares filenames exactly and uses matching parent folders to resolve duplicate
-names. If there is a tie, choose the file directly. Files stay on the device.
-Playback depends on browser codec support. Folder selection requires a browser
-that supports directory inputs. Close the player to release the selected media.
+On movie details and HTML cards, **Play** sits immediately before **Next Movie**.
+For signed-in editors it tries **File path** first. Relative paths start at
+the catalog directory. The video must be inside `--media-root` (by default
+the catalog directory). In Docker, mount the video directory read-only,
+for example at `/data/videos` alongside a catalog in `/data`, and use a
+path such as `videos/Film.webm`. Host-only paths do not work inside a container.
+The player supports seeking. If playback fails, choose **Edit file path**
+to jump to the movie field, correct it and save. This link is also available
+when the path is empty. The browser must support the video’s format and codecs.
+
+Readers with a supported file path and editors whose video cannot play
+can choose a local file or folder. Files selected on the device stay there.
+The browser compares filenames exactly and uses matching parent folders
+to resolve duplicate names. If there is a tie, choose the file directly.
+Folder selection requires a browser that supports directory inputs.
+Press Escape or **Close player** to stop playback.
 
 ## Browser accessibility check
 
@@ -949,8 +981,9 @@ Open **Print reports** from the catalog. Choose Catalog, Loans or Details,
 then English, Spanish or French. The report starts with the whole catalog.
 Under **Movies**, choose checked movies, the filter you came from, or movies by
 number. Choose up to 64 sort fields if needed, each with its own direction. Landscape changes the print orientation. Use the
-preview toolbar to jump between pages, zoom, fit the paper to the window
-or download RTF. Page Up and Page Down move one sheet at a time. Home and End
+preview toolbar to fit the page or width, show two sheets side by side,
+set zoom from 25% to 400%, or download HTML or RTF. Page Up and Page Down
+move by one sheet or one pair in two-page mode. Home and End
 jump to the first and last sheets. Print or save a PDF through the browser. The browser’s
 print settings can change page breaks.
 

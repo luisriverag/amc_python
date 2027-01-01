@@ -622,6 +622,13 @@ def test_number_conflict_access_keys(real_root, tmp_path):
             field.set("2")
             assert ok.instate(["disabled"])
             field.event_generate("<Alt-a>")
+            real_root.update()
+            choices[1].event_generate("<Left>")
+            real_root.update()
+            assert choices[0].instate(["selected"])
+            choices[0].event_generate("<Right>")
+            real_root.update()
+            assert choices[1].instate(["selected"])
             ok.invoke()
         finally:
             if dialog.winfo_exists():

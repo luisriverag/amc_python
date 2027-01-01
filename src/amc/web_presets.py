@@ -539,6 +539,9 @@ if (previewBar) window.addEventListener("load", () => {
   const download = new URL(location.href);
   download.searchParams.set("format","rtf");
   part("rtf").href = download.href;
+  download.searchParams.set("format","html");
+  download.searchParams.set("download","1");
+  part("html").href=download.href;
   const topBand=document.querySelector("body > header.page-band");
   const bottomBand=document.querySelector("body > footer.page-band");
   const pages = [];
@@ -597,12 +600,19 @@ if (previewBar) window.addEventListener("load", () => {
   page.max=String(pages.length);
   part("count").textContent="/ "+pages.length;
   part("paging").hidden=false;
-  let current=0, scale=1, fitting=true;
+  const sheets=document.createElement("div");
+  sheets.className="preview-pages";
+  document.body.append(sheets);
+  for (const sheet of pages) sheets.append(sheet);
+  const percent=part("percent");
+  const controls=["fit","full","two"];
+  let current=0, scale=1, mode="fit";
+  const step=()=>mode==="two" ? 2 : 1;
   function show(index) {
     current=Math.min(pages.length-1,Math.max(0,index));
     if (document.activeElement!==page) page.value=String(current+1);
-    part("prev").disabled=current===0;
-    part("next").disabled=current===pages.length-1;
+    part("first").disabled=part("prev").disabled=current===0;
+    part("last").disabled=part("next").disabled=current===pages.length-1;
   }
   function jump(index) {
     show(index);
@@ -610,42 +620,61 @@ if (previewBar) window.addEventListener("load", () => {
     window.scrollTo(0,scrollY+pages[current].getBoundingClientRect().top-previewBar.offsetHeight-8);
   }
   function zoom(value) {
-    fitting=value===null;
-    scale=fitting ? Math.min(1,(document.documentElement.clientWidth-16)/width)
-                  : Math.min(2,Math.max(.25,value));
+    mode=typeof value==="string" ? value : "";
+    const pairs=mode==="two";
+    sheets.classList.toggle("pairs",pairs);
+    for (const id of controls) part(id).setAttribute("aria-pressed",String(mode===id));
+    const fitWidth=(document.documentElement.clientWidth-24)/(width*step());
+    const fitHeight=(innerHeight-previewBar.offsetHeight-24)/parseFloat(css.minHeight);
+    scale=mode ? Math.max(.05,Math.min(fitWidth, mode==="fit" ? 1 : fitHeight))
+               : Math.min(4,Math.max(.25,value));
     for (const sheet of pages) sheet.style.zoom=String(scale);
-    // Leave enough scroll room for the last sheet to reach the toolbar at low zoom.
-    const extra = innerHeight - previewBar.offsetHeight - pages.at(-1).getBoundingClientRect().height;
+    const extra=innerHeight-previewBar.offsetHeight-pages.at(-1).getBoundingClientRect().height;
     document.body.style.setProperty("--preview-tail", Math.max(0,extra)+"px");
-    part("scale").textContent=Math.round(scale*100)+"%";
+    percent.value=String(Math.round(scale*100));
+    part("scale").textContent=percent.value+"%";
+    part("smaller").disabled=scale<=.25;
+    part("larger").disabled=scale>=4;
     jump(current);
   }
   document.addEventListener("keydown",event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+    if (event.altKey || event.metaKey || event.shiftKey ||
         event.target.closest("input,textarea,select") || event.defaultPrevented) return;
-    const target = {Home:0,End:pages.length-1,PageUp:current-1,PageDown:current+1}[event.key];
+    if (event.ctrlKey && ["PageUp","PageDown"].includes(event.key)) {
+      event.preventDefault();
+      part(event.key==="PageUp" ? "larger" : "smaller").click();
+      return;
+    }
+    const target = {Home:0,End:pages.length-1,PageUp:current-step(),PageDown:current+step()}[event.key];
     if (typeof target === "number") {
       event.preventDefault();
       jump(target);
     }
   });
-  part("prev").onclick=()=>jump(current-1);
-  part("next").onclick=()=>jump(current+1);
+  part("first").onclick=()=>jump(0);
+  part("last").onclick=()=>jump(pages.length-1);
+  part("prev").onclick=()=>jump(current-step());
+  part("next").onclick=()=>jump(current+step());
   page.onchange=()=>jump(Math.round(Number(page.value)||1)-1);
+  percent.onchange=()=>zoom(percent.value ? Number(percent.value)/100 : mode || scale);
+  for (const input of [page,percent]) input.onkeydown=e=>{
+    if (e.key==="Enter") input.blur();
+  };
   part("smaller").onclick=()=>zoom(scale-.1);
   part("larger").onclick=()=>zoom(scale+.1);
-  part("fit").onclick=()=>zoom(null);
-  window.addEventListener("resize",()=>zoom(fitting ? null : scale));
+  for (const id of controls) part(id).onclick=()=>zoom(id);
+  part("refresh").onclick=()=>location.reload();
+  window.addEventListener("resize",()=>zoom(mode || scale));
   window.addEventListener("scroll",()=>{
-    let low=0, high=pages.length;
+    let low=0, high=Math.ceil(pages.length/step());
     const edge=previewBar.offsetHeight+16;
     while (low+1<high) {
       const mid=(low+high)>>1;
-      if (pages[mid].getBoundingClientRect().top<=edge) low=mid;
+      if (pages[mid*step()].getBoundingClientRect().top<=edge) low=mid;
       else high=mid;
     }
-    show(low);
+    if (low!==Math.floor(current/step())) show(low*step());
   },{passive:true});
-  zoom(null);
+  zoom("fit");
 });
 """

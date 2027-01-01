@@ -25,7 +25,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event, RLock, Thread
 from typing import Any, cast
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from PIL import Image
 
@@ -85,6 +85,7 @@ from .picture_access import (
     leaves_folder,
     picture_folders,
 )
+from .picture_tools import picture_stem
 from .presentation import VIEW_FILTERS, FolderNames, filter_movies, tag_name
 from .reader_view import ReaderView, stored_movie
 from .schema_review import plan_field_change
@@ -1780,6 +1781,7 @@ def _movie_navigation(
     *,
     editor: bool = False,
     hidden_groups: frozenset[str] = frozenset(),
+    play: str = "",
 ) -> str:
     """Follow the catalog's result order and retain the page of each destination."""
     try:
@@ -1867,6 +1869,8 @@ def _movie_navigation(
         )
     links = []
     for step, rel, label in ((-1, "prev", "Previous Movie"), (1, "next", "Next Movie")):
+        if step == 1 and play:
+            links.append(play)
         index = current + step
         while 0 <= index < len(positions) and positions[index][0] == number:
             index += step
@@ -1932,7 +1936,15 @@ def render_movie(
     query = _catalog_query_values(catalog_query)
     card = ""
     template = parse_qs(catalog_query).get("movie_view") == ["template"]
-    navigation = _movie_navigation(service, movie.number, query, template)
+    suffix = "?" + html.escape(urlencode(query), quote=True) if query else ""
+    edit_url = f"/edit/{movie.number}{suffix}" if editor else ""
+    player = local_media(movie, detail=True, edit_url=edit_url)
+    play = (
+        "<button type='button' hidden id='play-movie' aria-haspopup='dialog'>Play</button>"
+        if player
+        else ""
+    )
+    navigation = _movie_navigation(service, movie.number, query, template, play=play) or play
     if template:
         card = _movie_card(service, movie, movie_template)
     details = f"<dl>{details}</dl>"
@@ -1975,7 +1987,7 @@ def render_movie(
             link = f"<p><a id='movie-url' href='{html.escape(raw_url, quote=True)}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
         html.Value(shown_title(movie)),
-        f"{app_header}<header><a href='{back}'>← Catalog</a><h1>{html.escape(shown_title(movie))}</h1>{editor}</header><main class='details'>{image}<section>{navigation}{view_link}{local_media(movie)}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
+        f"{app_header}<header><a href='{back}'>← Catalog</a><h1>{html.escape(shown_title(movie))}</h1>{editor}</header><main class='details'>{image}<section>{navigation}{view_link}{player}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
     )
 
 
@@ -2291,6 +2303,10 @@ def _page(title: str, body: str) -> str:
 .picture-assignments label {{display:grid;gap:.25rem}}
 .catalog-more-filters input[type=number] {{width:10ch}}
 .script-browse {{margin-bottom:.75rem}}.script-properties fieldset {{align-items:start}}
+.script-properties fieldset[hidden] {{display:none}}
+.script-properties :is(.script-row-buttons,.script-choices) {{display:flex;flex-wrap:wrap;gap:.4rem;grid-column:1/-1;min-width:0}}
+.script-properties .script-choices select {{min-width:0;max-width:100%;flex:1 1 11rem}}
+.script-properties :is(h3,p) button {{margin-inline-start:.5rem}}
 .script-preview {{display:block}}.script-preview>button {{margin-top:1rem}}
 .script-changes {{list-style:none;padding:0}}.script-changes li {{margin:.6rem 0}}
 .script-values {{margin-left:1.6rem;white-space:pre-line;overflow-wrap:anywhere}}
@@ -2564,6 +2580,18 @@ _SCRIPT_TEXTS = (
     "Match case",
     "No matches",
     "Unsaved changes",
+    "New template",
+    "Open template",
+    "Download template",
+    "Template file is too large.",
+    "Template name",
+    "Save As",
+    "New option",
+    "New parameter",
+    "Restore",
+    "Default value",
+    "Add value",
+    "Remove value",
     "Discard unsaved changes?",
     "No product barcode found. Try again or type the number.",
 )
@@ -2574,6 +2602,7 @@ _KEYBOARD_SCRIPT = (
     + """
 const say = (text, values = {}) =>
   (texts[text] ?? text).replace(/\\{(\\w+)\\}/g, (_, name) => values[name]);
+for (const form of document.querySelectorAll(".script-properties")) setupScriptProperties(form);
 if (window.isSecureContext && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/worker.js").catch(() => {});
 }
@@ -2997,6 +3026,12 @@ for (const clearSort of document.querySelectorAll("#clear-sort,.sort-order .clea
       while (rows().length+1<n && rows().length<limit) addRow();
     };
   }
+  const picker=desktopButton(say("Sort by Several Fields…"),()=>{
+    chooseSortFields(clearSort.form,Array.from({length:rows().length+1},(_,i)=>pair(i+1)),
+                     limit+1,catalogSort && controls.sort_all.checked);
+  });
+  picker.className="edit-sort-fields";
+  clearSort.before(picker);
   clearSort.form.restoreSort = values => {
     if (!Array.isArray(values)) return;
     clearSort.click();
@@ -3058,6 +3093,15 @@ function setupMovieForm(finder) {
     target.focus({preventScroll:true});
     target.scrollIntoView({block:"center"});
   });
+  if (location.hash==="#file-path" && finder.isConnected) {
+    const field=form.elements.namedItem("file_path");
+    if (field) requestAnimationFrame(()=>{
+      reveal(field);
+      field.focus({preventScroll:true});
+      field.select();
+      field.scrollIntoView({block:"center"});
+    });
+  }
   return {dirty:()=>dirty,dispose:()=>{
     window.removeEventListener("beforeunload",warnBeforeLeaving);
     window.removeEventListener("pageshow",updateDraftWarning);
@@ -3749,6 +3793,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         def _editor_get(self, path: str, service: CatalogService, csrf: str) -> None:
             state = self.catalog_state
             parts = path.strip("/").split("/")
+            if len(parts) == 3 and parts[2] == "play":
+                web_server_files.play_video(
+                    self, state.media_root, service.path, service.catalog.get(int(parts[1]))
+                )
+                return
             if path == "/edit/new":
                 from .schema_review import new_movie
 
@@ -7278,7 +7327,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         if key.startswith("omit_") and value == "1"
                     ),
                     poster=thumbnail if form.get("covers") == "1" else None,
-                    online=True,
+                    online=form.get("download") != "1",
                 )
             except ValueError as error:
                 self._editor_page(
@@ -7290,6 +7339,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return
             if output == "rtf":
                 self._download("report.rtf", "application/rtf", report.encode("ascii"))
+            elif form.get("download") == "1":
+                self._download("report.html", "text/html; charset=utf-8", report.encode("utf-8"))
             else:
                 self._html(report, no_store=True, embedded_posters=form.get("covers") == "1")
 
@@ -7764,7 +7815,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         if picture is None:
                             raise KeyError(extra)
                         movie = picture
-                    self._poster(full, movie)
+                    download = ""
+                    if not extra and parsed.query == "download=1":
+                        title = shown_title(service.catalog.get(int(number))).strip()
+                        download = (
+                            str(movie.number)
+                            if title in {"", "(untitled)"}
+                            else picture_stem(title)
+                        )
+                    self._poster(full, movie, download=download)
                 else:
                     self.send_error(404)
             except (KeyError, ValueError):
@@ -7811,7 +7870,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             image_sources = "'self' blob: data:" if embedded_posters else "'self' blob:"
             self.send_header(
                 "Content-Security-Policy",
-                f"default-src 'none'; manifest-src 'self'; connect-src 'self'; img-src {image_sources}; media-src blob:; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+                f"default-src 'none'; manifest-src 'self'; connect-src 'self'; img-src {image_sources}; media-src blob: 'self'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
             )
             # With "no-referrer", browsers also hide the origin of our own forms.
             self.send_header("Referrer-Policy", "same-origin")
@@ -7827,6 +7886,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             *,
             api: bool = False,
             thumbnail_digest: bytes | None = None,
+            download: str = "",
         ) -> None:
             state = self.catalog_state
             try:
@@ -7847,6 +7907,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return
             self.send_response(200)
             self.send_header("Content-Type", content_type)
+            if download:
+                # The verified image format may differ from the linked file extension.
+                suffix = {
+                    "image/jpeg": "jpg",
+                    "image/x-icon": "ico",
+                    "image/vnd.microsoft.icon": "ico",
+                }.get(content_type, content_type.removeprefix("image/"))
+                safe = download.encode("utf-8")[:220].decode("utf-8", "ignore")
+                self.send_header(
+                    "Content-Disposition",
+                    f"attachment; filename*=UTF-8''{quote(safe, safe='')}.{suffix}",
+                )
             self.send_header("Cache-Control", "no-store" if state.auth else "private, max-age=300")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(data)))

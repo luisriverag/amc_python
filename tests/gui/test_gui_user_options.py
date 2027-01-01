@@ -24,6 +24,7 @@ def test_new_display_options(real_root, tmp_path):
     display = _page(prefs, "Movie list")
     display.icon_set.choose("Color")
     display.live.set(True)
+    display.limit.set("4")
     display.expand.set(True)
     _page(prefs, "General").whole.set(True)
     prefs.accept()
@@ -41,6 +42,8 @@ def test_new_display_options(real_root, tmp_path):
     assert editor.values["user_rating"].get() == "6"
     editor.values["title"].set("Draft")
     assert w.table.set("1", "title") == "Draft"
+    editor.values["director"].set("Longer")
+    assert w.table.set("1", "director") == "Lon…"
     assert editor.read_form().rating == 7.6
     editor.dialog.destroy()
     assert w.table.set("1", "title") == "Alien"

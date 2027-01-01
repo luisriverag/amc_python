@@ -145,6 +145,7 @@ COMMAND_TEXTS = (
     "Commands",
     "Close",
     "Find",
+    "Refresh",
     "Open movie",
     "Toggle selection",
     "Add movie",
@@ -192,6 +193,15 @@ COMMAND_CSS = """
 .command-bar button[data-shortcut]::after {content:attr(data-shortcut);float:right;font-size:.82rem;margin-left:1rem;opacity:.8}
 .command-bar kbd {font-size:.82rem;margin-left:.75rem}
 .command-bar details div {position:absolute;z-index:10;min-width:15rem;max-height:65vh;overflow:auto;background:white;border:1px solid var(--line);border-radius:.5rem;box-shadow:0 6px 20px #1326332b;padding:.3rem}
+body:has(.movie-off) .binding-tools [data-kind=Movie],
+body:has(.pictures-off) .binding-tools [data-kind=Picture] {display:none}
+.toolbar-popup {position:fixed;inset:auto;margin:0;padding:.3rem;max-width:100vw;max-height:100dvh;
+  border:1px solid var(--line);border-radius:.4rem;background:var(--paper);box-shadow:0 6px 20px #1326332b}
+.toolbar-popup button {display:block;text-align:left;width:100%;padding:.55rem .75rem;border:0;
+  color:var(--ink);background:var(--paper);font:inherit}
+.toolbar-popup button:hover,.toolbar-popup button:focus-visible {background:var(--head)}
+.toolbar-popup button:not([aria-pressed]) {border-bottom:1px solid var(--line)}
+.toolbar-popup [aria-pressed=true]::after {content:"✓" / "";float:right;margin-left:1rem}
 .movie-popup {position:fixed;inset:auto;margin:0;padding:.3rem;min-width:12rem;border-radius:.5rem;border:1px solid var(--line);box-shadow:0 6px 20px #1326332b}
 .movie-popup button {background:var(--paper);color:var(--accent);border:0;text-align:left;padding:.38rem .72rem}
 .movie-popup button.context-section {border-top:1px solid var(--line);border-radius:0;margin-top:.18rem;padding-top:.55rem}
@@ -404,8 +414,27 @@ function setupCommands(bar) {
     refreshTools();
     return true;
   }
+  function refreshCatalog() {
+    // Match RefreshMovieList(KeepSelection=True), including a repeated group row.
+    const link=active?.querySelector(titleSelector);
+    if (link?.id) history.replaceState({...history.state,refreshedMovie:link.id},"");
+    location.reload();
+  }
+  add("View",say("Refresh"),refreshCatalog,"View:Refresh");
+  document.addEventListener("keydown",event=>{
+    if (event.key!=="F5" || event.defaultPrevented || event.isComposing || event.shiftKey ||
+        event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    if (!event.repeat) refreshCatalog();
+  });
+  const refreshed=document.getElementById(history.state?.refreshedMovie);
+  if (history.state?.refreshedMovie) {
+    const state={...history.state};
+    delete state.refreshedMovie;
+    history.replaceState(state,"");
+  }
   const restored = document.getElementById(history.state?.activeOccurrence);
-  const first = main.querySelector("a[autofocus]") || (restored?.dataset.rowGroup && restored)
+  const first = refreshed || main.querySelector("a[autofocus]") || (restored?.dataset.rowGroup && restored)
     || main.querySelector("a[aria-current=true]") || main.querySelector(titleSelector);
   selectRow(first?.closest("tr,article.card"));
   let blockedRow;
@@ -572,8 +601,8 @@ function setupCommands(bar) {
     movieCommand(say("Copy picture"), withImage(copyCatalogPicture), "Picture");
     movieCommand(say("Download picture"), withImage(img => {
       const link = document.createElement("a");
-      link.href = img.src;
-      link.download = "poster-" + movieId();
+      link.href = img.src + "?download=1";
+      link.download = "";
       link.click();
     }), "Picture");
     if (selection) {
@@ -670,7 +699,11 @@ function setupCommands(bar) {
     refreshTools();
     main.addEventListener("amc-group-visibility",refreshTools);
     main.querySelector("#results").after(strip);
-    if (location.hash === "#first-movie" || location.hash === "#last-movie") {
+    if (refreshed) {
+      requestAnimationFrame(()=>{
+        if (!refreshed.closest("[hidden]")) refreshed.focus();
+      });
+    } else if (location.hash === "#first-movie" || location.hash === "#last-movie") {
       requestAnimationFrame(() => {
         const shown=titles.filter(a=>!a.closest("[hidden]"));
         (location.hash === "#last-movie" ? shown.at(-1) : shown[0])?.focus();
@@ -689,11 +722,74 @@ function setupCommands(bar) {
     add("View", say("Reset size"), () => zoomCatalogPosters(0));
   }
   if (!active) setupMovieClipboard(add, button);
+  // main.dfm PopupToolbar, wired to the live Workspace checkboxes so named
+  // workspaces, keyboard bindings and the popup cannot diverge.
+  const toolbarChoices = [];
+  for (const name of ["movie","pictures","extras","status"]) {
+    const box=document.querySelector(".workspace-options input[data-setting="+name+"]");
+    if (!box) continue;
+    const title=box.closest("label").textContent.trim();
+    const choice={group:"View",title,run:()=>box.click(),id:"toolbar:"+name,checked:()=>box.checked};
+    commands.push(choice);
+    toolbarChoices.push(choice);
+  }
   const customize = setupQuickCommands(bar, commands);
   add("View", say("Quick Commands"), customize);
   const bindings = customizeCommands(bar,commands);
   add("View", say("Customize commands"), bindings);
   document.querySelector(".workspace-options").append(desktopButton(say("Customize commands"),bindings));
+  if ("showPopover" in HTMLElement.prototype && toolbarChoices.length) {
+    const popup=document.createElement("div");
+    popup.className="toolbar-popup";
+    popup.popover="auto";
+    popup.setAttribute("role","group");
+    popup.setAttribute("aria-label",say("Customize Workspace"));
+    document.body.append(popup);
+    const preferences=commands.find(c=>c.id==="path:/preferences");
+    let origin;
+    function openToolbar(target,x,y) {
+      closeMenus();
+      origin=target;
+      popup.replaceChildren();
+      for (const item of [preferences,...toolbarChoices]) {
+        if (!item) continue;
+        const entry=button(item.title,()=>{
+          popup.hidePopover();
+          item.run();
+          if (origin.getClientRects().length) origin.focus({preventScroll:true});
+          else active?.querySelector(titleSelector).focus({preventScroll:true});
+        });
+        if (item.checked) entry.setAttribute("aria-pressed",String(item.checked()));
+        popup.append(entry);
+      }
+      popup.showPopover();
+      popup.style.left=Math.max(0,Math.min(x,innerWidth-popup.offsetWidth))+"px";
+      popup.style.top=Math.max(0,Math.min(y,innerHeight-popup.offsetHeight))+"px";
+      popup.firstElementChild.focus({preventScroll:true});
+    }
+    popup.addEventListener("keydown",event=>{
+      navigateMenuItems(event,popup);
+      if (event.key==="Escape") {
+        event.preventDefault();
+        popup.hidePopover();
+        origin.focus({preventScroll:true});
+      }
+    });
+    for (const host of document.querySelectorAll(".command-bar,.movie-strip,.binding-tools")) {
+      host.addEventListener("contextmenu",event=>{
+        if (event.target.closest("a,input,select,textarea,details[open] div,[contenteditable]")) return;
+        event.preventDefault();
+        openToolbar(event.target.closest("button,summary") || host,event.clientX,event.clientY);
+      });
+      host.addEventListener("keydown",event=>{
+        if (event.key!=="ContextMenu" && !(event.key==="F10" && event.shiftKey)) return;
+        if (!event.target.closest("button,summary")) return;
+        event.preventDefault();
+        const rect=event.target.getBoundingClientRect();
+        openToolbar(event.target,rect.left,rect.bottom);
+      });
+    }
+  }
   const menus = [];
   let menuOrigin;
   function focusMenu(menu,open) {
@@ -868,7 +964,7 @@ function setupCommands(bar) {
   document.body.append(picker);
   const items = [];
   const keyHints = new Map([
-    [say("Open movie"),"Enter"],[say("Toggle selection"),"␣"],
+    [say("Refresh"),"F5"],[say("Open movie"),"Enter"],[say("Toggle selection"),"␣"],
     [say("Edit"),"F2"],[say("Edit cell"),"Shift+F2"]
   ]);
   // Build the Classic hierarchy separately from the stable shortcut/pin IDs.
@@ -884,7 +980,7 @@ function setupCommands(bar) {
       "Movie:Movie URL and files":["Movie"],"movie:copy":["Movie"],"movie:paste":["Movie"],
       "movie:fields":["Movie"],"movie:cut":["Movie"],"movie:duplicate":["Movie"],
       "script:active":["Movie","Get information"],
-      "View:Sort by Several Fields…":["Display","Sort by"],
+      "View:Refresh":["Display"],"View:Sort by Several Fields…":["Display","Sort by"],
       "View:Table":["Display"],"Edit:Table columns":["Display"],"View:Details":["Display"],
       "View:Posters":["Display"],"View:HTML":["Display"],"path:/manage/template":["Display"],
       "path:/manage/custom-fields":["Tools"],"path:/loans":["Tools"],"path:/loan-history":["Tools"],

@@ -5,7 +5,9 @@ from __future__ import annotations
 import sys
 import tkinter as tk
 import webbrowser
+from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
@@ -420,6 +422,16 @@ class ScriptManager:
         self.language_choice.bind("<<ComboboxSelected>>", self.choose_language)
         self.dialog.bind("<Escape>", lambda _event: self.cancel_or_close())
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel_or_close)
+
+        def script_file(action: Callable[[], None], _event: tk.Event) -> str:
+            if not self.preview_running and self.open_button.instate(["!disabled"]):
+                action()
+            return "break"
+
+        # getscript.dfm exposes the same File actions on the Scripts tab.
+        for modifier in ("Control", "Command") if sys.platform == "darwin" else ("Control",):
+            self.dialog.bind(f"<{modifier}-n>", partial(script_file, self.new_script))
+            self.dialog.bind(f"<{modifier}-o>", partial(script_file, self.open_script))
         self.dialog.bind("<F9>", lambda _: self.run_saved())
         self.dialog.bind("<Shift-F9>", lambda _: self.quick_run())
         self.dialog.bind("<F5>", lambda _: self.reload_scripts())

@@ -239,6 +239,7 @@ function customizeCommands(bar, commands) {
       }
       panels.append(row);
       const group = document.createElement("div");
+      group.dataset.kind=name;
       if (name==="Extras") group.dataset.extras="";
       group.setAttribute("role","toolbar");
       group.setAttribute("aria-label",say(name));
@@ -316,10 +317,16 @@ function setupStatistics(form) {
         changed=true;
       }
     }
+    if (!params.has("presentation") && (saved.legend===false || saved.labels===false)) {
+      params.set("presentation","1");
+      for (const key of ["legend","labels"]) if (saved[key]!==false) params.set(key,"1");
+      changed=true;
+    }
     if (changed) location.replace("/statistics?"+params);
   }
   form.addEventListener("submit",()=> desktopPrefs.write("chart",
     {by:form.elements.by.value, chart:form.elements.chart.value,
+      legend:form.elements.legend.checked, labels:form.elements.labels.checked,
       every:form.elements.every.checked, hide_empty:form.elements.hide_empty.checked}));
   const png = document.querySelector("a[href^='/statistics.png?']");
   if (!png) return;

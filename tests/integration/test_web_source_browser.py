@@ -263,3 +263,102 @@ def test_script_files_selection_and_template_download(tmp_path):
             assert sorted(archive.namelist()) == ["1.html", "index.html"]
             assert b"<b>Heat</b>" in archive.read("index.html")
         browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_script_property_lists_keep_original_parameters(tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Heat"))
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    script = scripts / "options.ifs"
+    script.write_bytes(
+        b"(*\r\n[Infos]\r\nTitle=Test\r\n[Options]\r\nMode=1|1|1=One|2=Two\r\n[Parameters]\r\nApiKey=hidden-value|hidden-value|Key\r\n*)\r\nbegin end."
+    )
+    with (
+        web_server(service.path, scripts_dir=scripts) as (_, request),
+        playwright.sync_playwright() as driver,
+    ):
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page(viewport={"width": 390, "height": 800})
+        page.set_default_timeout(6000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/manage/scripts/properties?script=options.ifs")
+        assert "hidden-value" not in page.content()
+        form = page.locator(".script-properties")
+        choices = form.locator(".script-choices").first
+        choices.locator("select").select_option("2")
+
+        def press(box, label):
+            box.get_by_role("button", name=label, exact=True).click()
+
+        press(choices, "Move up")
+        press(choices, "Move down")
+        press(choices, "Add value")
+        press(choices, "Remove value")
+        assert form.locator("[name=option_0_choices]").input_value() == "1=One\n2=Two"
+        for kind in ("option", "parameter"):
+            press(form, "New " + kind)
+            name = form.locator(f"[name={kind}_1_name]")
+            name.fill("Other" + kind)
+            if kind == "option":
+                form.locator("[name=option_1_choices]").fill("0=Yes")
+            bar = name.locator("xpath=ancestor::fieldset").locator(".script-row-buttons")
+            press(bar, "Move up")
+            press(bar, "Move down")
+            press(bar, "Move up")
+            first = form.locator(f"[name={kind}_0_name]").locator("xpath=ancestor::fieldset")
+            press(first.locator(".script-row-buttons"), "Remove")
+            form.get_by_role("button", name="Restore").click()
+        press(form, "Save properties")
+        page.wait_for_load_state()
+        data = script.read_bytes()
+        assert data.index(b"Otherparameter=") < data.index(b"ApiKey=hidden-value")
+        assert data.index(b"Otheroption=") < data.index(b"Mode=")
+        assert data.endswith(b"begin end.")
+        browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_template_files_and_save_as(tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Heat"))
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page(viewport={"width": 390, "height": 800})
+        page.set_default_timeout(6000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/manage/template")
+        editor = page.locator("#template")
+        text = "Café <b>$$ITEM_ORIGINALTITLE</b>"
+        with page.expect_file_chooser() as picker:
+            page.get_by_role("button", name="Open template").click()
+        picker.value.set_files(
+            {"name": "Film.tpl", "mimeType": "text/plain", "buffer": text.encode()}
+        )
+        page.wait_for_function("document.querySelector('#template').value.startsWith('Café')")
+        with page.expect_download() as save:
+            page.get_by_role("button", name="Download template").click()
+        assert save.value.suggested_filename == "Film.tpl"
+        assert save.value.path().read_text(encoding="utf-8") == text
+        page.locator("button[value=save]").click()
+        page.get_by_role("link", name="Film", exact=True).wait_for()
+        editor.fill("Changed")
+        page.once("dialog", lambda d: d.accept("Copy"))
+        page.get_by_role("button", name="Save As", exact=True).click()
+        page.get_by_role("link", name="Copy", exact=True).wait_for()
+        page.get_by_role("link", name="Film", exact=True).click()
+        assert editor.input_value() == text
+        page.get_by_role("button", name="New template").click()
+        assert not editor.input_value() and not page.locator("button[value=delete]").count()
+        browser.close()

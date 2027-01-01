@@ -41,10 +41,13 @@ class WebDisplay:
     free: bool = False
     size: str = ""
     back: str = ""
+    limit: int = 200
+    tag_checks: bool = False
 
 
 _FLAG_LABELS = {
     "colors": "Color movies by their color tag",
+    "tag_checks": "Color checkboxes by movie tag",
     "stripes": "Alternating row colors",
     "compact": "Compact rows",
     "names": "Show titles below posters",
@@ -81,7 +84,10 @@ def display_from(values: Mapping[str, str]) -> WebDisplay:
     """Read the choices of a form or a cookie. Raise a ValueError for a bad one."""
     flags = {name: _flag(values, _LIST, name, getattr(STANDARD, name)) for name in _FLAG_LABELS}
     chosen = {name: _listed(values, _LIST + name, items, "") for name, items in _CHOICES.items()}
-    return WebDisplay(**flags, **chosen)  # type: ignore[arg-type]
+    limit = values.get("show_limit", str(STANDARD.limit))
+    if not (1 <= len(limit) <= 3 and limit.isascii() and limit.isdecimal()):
+        raise ValueError("Choose one of the listed preferences.")
+    return WebDisplay(limit=int(limit), **flags, **chosen)  # type: ignore[arg-type]
 
 
 def extras_view_from(values: Mapping[str, str]) -> ExtrasView:
@@ -181,6 +187,8 @@ def display_fields(preferences: Mapping[str, str]) -> str:
     return (
         "<fieldset><legend>Movies</legend>"
         f"<input type='hidden' name='{_LIST}{_SENT}' value='1'>{boxes}"
+        + "<label>Text limit per cell (0 for all) "
+        + f"<input type='number' name='show_limit' min='0' max='999' value='{display.limit}' required></label>"
         + _select(_LIST + "size", "Poster size", PICTURE_SIZES, display.size)
         + _select(_LIST + "back", "Background of posters", PICTURE_BACKGROUNDS, display.back)
         + "</fieldset><fieldset id='extras-display'><legend>Extras</legend>"
@@ -227,14 +235,19 @@ def tag_class(movie: Movie, *others: str) -> str:
     """Return the class attribute of a row or card, with the color of the movie."""
     tag = movie.color_tag or 0
     names = [*others]
-    if current_display().colors and 0 < tag < len(COLOR_TAGS):
-        names.append(f"tag-{tag}")
+    display = current_display()
+    if 0 < tag < len(COLOR_TAGS):
+        if display.colors:
+            names.append(f"tag-{tag}")
+        if display.tag_checks:
+            names.append(f"check-tag-{tag}")
     return f" class='{' '.join(names)}'" if names else ""
 
 
 def tag_note(movie: Movie) -> str:
     """Say the color to people who do not see it."""
-    if not current_display().colors or not (name := tag_name(movie)):
+    display = current_display()
+    if not (display.colors or display.tag_checks) or not (name := tag_name(movie)):
         return ""
     return f"<span class='sr-only'> ({html.shown(name)})</span>"
 
@@ -256,6 +269,8 @@ _HIDDEN = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,
 DISPLAY_CSS = "\n".join(
     [
         *(
+            f"#catalog-keyboard .check-tag-{index} input[form=batch-selection]"
+            f"{{accent-color:{color}!important;box-shadow:0 0 0 3px {color_tint(color)},0 0 0 4px {color};border-radius:1px}}"
             f".table-scroll tr.tag-{index}:not(:hover,:focus-within),"
             f".card.tag-{index}:not(:focus-within),"
             f"select[name=color_tag] option[value='{index}']{{background:{color_tint(color)}}}"

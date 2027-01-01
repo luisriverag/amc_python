@@ -142,7 +142,7 @@ behavior or a successful Windows round trip. Recent additions include a
 [media drop review](docs/desktop-pictures.md) and
 [print design and RTF export](docs/gui.md#printing-and-language).
 
-The web column also contains **475 entries marked Different** and **5 marked Desktop only**.
+The web column also contains **382 entries marked Different** and **5 marked Desktop only**.
 Four of those desktop-only entries open a file’s folder in the operating system.
 Web editors can [browse approved server folders](docs/web-picture-settings.md)
 and play local videos from the docked Extras editor. The fifth closes a native window.

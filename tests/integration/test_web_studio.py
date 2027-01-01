@@ -114,3 +114,57 @@ def test_statistics_and_checkin_handoff(studio):
     page.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
     page.get_by_text("Copy visible table").click()
     assert page.locator("output textarea").input_value()
+
+
+def test_pie_legend_labels_and_saved_download_choices(studio):
+    page, base = studio
+    page.goto(base + "/statistics?by=title")
+    form = page.locator("form[action='/statistics']")
+    form.locator("[name=chart]").select_option("pie")
+    for key in ("legend", "labels"):
+        field = form.locator(f"[name={key}]")
+        assert field.is_checked()
+        field.uncheck()
+    form.locator("button").click()
+    page.wait_for_url("**/statistics?*chart=pie*")
+    assert page.locator("section svg path").count() > 0
+    assert "presentation=1" in page.locator("a[href^='/statistics.wmf']").get_attribute("href")
+    with page.expect_download() as save:
+        page.locator("a[href^='/statistics.svg']").click()
+    import xml.etree.ElementTree as ET
+
+    svg = ET.parse(save.value.path()).getroot()
+    assert [path.get("d") for path in svg.iter("{http://www.w3.org/2000/svg}path")] == page.locator(
+        "section svg path"
+    ).evaluate_all("items=>items.map(p=>p.getAttribute('d'))")
+    assert [item.text for item in svg.iter("{http://www.w3.org/2000/svg}text")] == page.locator(
+        "section svg text"
+    ).all_text_contents()
+    page.goto(base + "/statistics")
+    page.wait_for_url("**/statistics?*chart=pie*")
+    assert not form.locator("[name=legend]").is_checked()
+    assert not form.locator("[name=labels]").is_checked()
+
+
+def test_loan_find_and_get_borrower(studio):
+    page, base = studio
+    page.goto(base + "/loans")
+    page.keyboard.press("Control+f")
+    find = page.locator("#movie-list [name=find]")
+    assert find.evaluate("el=>el===document.activeElement")
+    find.fill("Episode")
+    page.keyboard.press("F3")
+    current = page.locator("#movie-list tr.loan-current a").first
+    current.wait_for()
+    assert current.get_attribute("href") == "/movie/1"
+    page.keyboard.press("F3")
+    assert current.get_attribute("href") == "/movie/2"
+    assert page.locator("[data-get-borrower]").is_disabled()
+    page.keyboard.press("Shift+F3")
+    assert current.get_attribute("href") == "/movie/1"
+    page.keyboard.press("Shift+F3")
+    assert current.get_attribute("href") == "/movie/31"
+    page.locator("[data-find-step='1']").click()
+    page.keyboard.press("Control+g")
+    page.wait_for_url("**/loans?*borrower=Alice*")
+    assert "Alice" in page.locator("#loan-list h2").inner_text()

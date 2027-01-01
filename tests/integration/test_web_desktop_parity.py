@@ -140,3 +140,45 @@ def test_background_progress_and_cancel(tmp_path):
             in request("/manage/scripts/progress", cookie=cookie, form=form)[2]
         )
         assert CatalogService(service.path).catalog.get(1).title == "Unchanged"
+
+
+def test_sort_field_lists_keep_directions_and_cancel(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page(viewport={"width": 1280, "height": 810})
+    page.set_default_timeout(6500)
+    page.goto(base + "/?sort=year&desc=1")
+    page.locator(".catalog-filters > .catalog-more-filters > summary").first.click()
+    page.locator("#sort-priorities summary").click()
+    trigger = page.locator("#sort-priorities .edit-sort-fields")
+    trigger.click()
+    dialog = page.locator(".sort-picker")
+    page.set_viewport_size({"width": 390, "height": 810})
+    assert dialog.evaluate("d=>d.scrollWidth<=d.clientWidth")
+    available, chosen = dialog.locator("select").all()
+
+    def press(name):
+        dialog.get_by_role("button", name=name, exact=True).click()
+
+    available.select_option("director")
+    press("Add")
+    press("Move up")
+    assert chosen.input_value() == "director"
+    press("Move down")
+    assert chosen.locator("option").first.get_attribute("value") == "year"
+    press("Remove")
+    press("Remove all")
+    press("Add all fields")
+    assert chosen.locator("option").last.get_attribute("value") == "number"
+    assert chosen.locator("option").count() > 6
+    press("Cancel")
+    page.set_viewport_size({"width": 1280, "height": 810})
+    assert page.locator("select[name=sort]").input_value() == "year"
+    trigger.click()
+    available.select_option("director")
+    press("Add")
+    press("Move up")
+    press("Apply")
+    assert page.locator("select[name=sort]").input_value() == "director"
+    assert page.locator("[name=sort2]").input_value() == "year"
+    assert page.locator("[name=desc2]").is_checked()
+    assert not page.locator("[name=desc]").is_checked()

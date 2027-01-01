@@ -7,6 +7,18 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Move Play beside Next Movie in browser details. Editors can stream a
+  catalog video under the media root, seek and jump to File path if it fails.
+  Readers can play a matching local copy.
+
+- Add a browser sort field chooser, two-page print preview, HTML report
+  downloads, keyboard search across loan pages and local template editing.
+- Add browser pie charts, legend and label controls, BMP and WMF downloads
+  and controls for reordering script options and parameters.
+- Bring catalog refresh, toolbar menus, picture downloads and preference
+  shortcuts closer to the desktop. Improve desktop script shortcuts, Access
+  filters, numbering conflicts, picture resizing and preview zoom.
+
 - Speed up browsing large JPEG covers by decoding closer to the size
   of the desktop preview. Full-size artwork stays unchanged.
 

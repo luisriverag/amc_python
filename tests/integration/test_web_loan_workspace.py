@@ -56,6 +56,14 @@ def test_loan_selection_sorting_and_check_in_out(tmp_path, monkeypatch):
         numbers = page.locator("#loan-checkout [name=numbers]")
         name.fill("Private draft")
         numbers.fill("99, 100")
+        page.keyboard.press("Control+f")
+        page.keyboard.press("F3")
+        page.locator("#movie-list .loan-current [name=pick_1]").wait_for()
+        page.keyboard.press("Shift+F3")
+        page.locator("#movie-list .loan-current [name=pick_101]").wait_for()
+        page.keyboard.press("F3")
+        page.locator("#movie-list .loan-current [name=pick_1]").wait_for()
+        assert name.input_value() == "Private draft" and numbers.input_value() == "99, 100"
         page.locator("#movie-list a[rel=next]").click()
         page.locator("[name=pick_101]").check()
         assert name.input_value() == "Private draft" and numbers.input_value() == "99, 100"

@@ -31,7 +31,7 @@ from .report_design import SLOTS as REPORT_SLOTS
 from .schema_review import FieldPlan, current_default
 from .search_sites import SearchSite, fill_address
 from .sorting import MAX_SORT_FIELDS, SORT_LEVELS, SortKey, check_sort, sort_choices
-from .web_display import display_fields, is_display_key, stored_display
+from .web_display import current_display, display_fields, is_display_key, stored_display
 from .web_edit import post_form, text_input
 from .web_entry import TITLE_KEYS, title_fields, title_values
 from .web_grouping import (
@@ -67,7 +67,6 @@ CATALOG_COLUMNS = {
 }
 _MAIN_COLUMNS = 7
 CUSTOM_COLUMN = re.compile(r"custom:[A-Za-z_][A-Za-z0-9_]{0,99}")
-_CELL_LIMIT = 200
 SORT_LABELS = {
     name: "Number" if name == "number" else label
     for name, label in CATALOG_COLUMNS.items()
@@ -129,6 +128,7 @@ def column_cells(
 ) -> dict[str, str]:
     """Return the text of the chosen columns, escaped for HTML."""
     cells: dict[str, str] = {}
+    limit = current_display().limit
     custom: dict[str, str] | None = None
     for name in columns:
         if name.startswith("custom:"):
@@ -143,8 +143,12 @@ def column_cells(
             text = html.translated("Yes") if value else ""
         else:
             text = "" if value is None else str(value)
-        if len(text) > _CELL_LIMIT:
-            text = text[: _CELL_LIMIT - 1].rstrip() + "…"
+        if (
+            limit
+            and len(text) > limit
+            and name not in {"number", "title", "original_title", "translated_title"}
+        ):
+            text = text[: limit - 1].rstrip() + "…"
         cells[name] = html.escape(text)
     return cells
 
@@ -280,7 +284,7 @@ def read_preferences(header: str) -> dict[str, str]:
         value = cookies[PREFERENCES_COOKIE].value
         if len(value) > _COOKIE_LIMIT:
             return {}
-        return preferences_from(parse_qs(value, keep_blank_values=True, max_num_fields=60))
+        return preferences_from(parse_qs(value, keep_blank_values=True, max_num_fields=80))
     except (CookieError, KeyError, ValueError):
         return {}
 
@@ -487,6 +491,7 @@ def page_help(path: str) -> str:
     if path == "/manage/html-export":
         path = "/manage/export"
     hints = {
+        "/preferences": "Set the theme, sorting and screen profiles, or transfer display settings.",
         "/manage/template": "Choose a movie number and insert tags at the cursor. Preview before saving.",
         "/manage/export": "Choose the movies and format before exporting.",
         "/manage/import": "Review the source rows and matching rules before applying changes.",

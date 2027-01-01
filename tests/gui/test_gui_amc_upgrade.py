@@ -194,6 +194,7 @@ def test_review_all_copied_names(real_root, tmp_path):
     manager = PictureManager(w)
     manager.action.set("Give copied pictures new names")
     manager.action_changed()
+    assert all(c.instate(["disabled"]) for c in manager.size_labels)
     manager.scope.current(0)
     manager.review_button.invoke()
     dialog = w.grab_current()
@@ -203,6 +204,9 @@ def test_review_all_copied_names(real_root, tmp_path):
     assert w.service.catalog.get(5).picture == "cover5.png"
     _buttons(dialog)["Close"].invoke()
     assert w.grab_current() is manager.dialog
+    manager.action.set(next(label for label, key in manager.actions.items() if key == "resize"))
+    manager.action_changed()
+    assert all(c.instate(["!disabled"]) for c in manager.size_labels)
     manager.close()
 
 

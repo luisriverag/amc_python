@@ -163,7 +163,9 @@ Alt+G to edit the other movie’s replacement number, Alt+S to shift the
 occupied numbers or Alt+W to swap two existing movies. Alt+A leaves the
 other movie in place and takes the next gap. This keeps movie numbers
 unique even when using AMC’s original shortcut for accepting a duplicate.
-Changing the requested number clears the choice.
+When a collision choice has focus, press Up or Left to select the previous
+choice and Down or Right to select the next one. Moving past either end
+wraps to the other end. Changing the requested number clears the choice.
 With **Give the other movie a free number** selected, Ctrl+F or **Find free
 number** fills the second box and leaves your requested number intact. If another movie has the
 requested number, choose **Keep the existing movie and use the next free

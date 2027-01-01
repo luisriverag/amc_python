@@ -1,12 +1,15 @@
-"""Names for the editor's server picker. Media never travels to the browser."""
+"""Editor-only server file picker and catalog video playback."""
 
 from __future__ import annotations
 
 import os
+import re
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path, PureWindowsPath
 from urllib.parse import parse_qs
 
 from .media import DEFAULT_MEDIA_EXTENSIONS, MAX_MEDIA_FILES, MEDIA_PICTURE_EXTENSIONS
+from .model import Movie
 
 PAGE = 100
 _ERROR = "Choose a folder inside the configured media root."
@@ -207,3 +210,97 @@ function browseServer(field,kind) {
   go("");
 }
 """
+
+_VIDEO_TYPES = {
+    "mp4": "video/mp4",
+    "m4v": "video/mp4",
+    "webm": "video/webm",
+    "mkv": "video/x-matroska",
+    "mov": "video/quicktime",
+    "avi": "video/x-msvideo",
+    "mpeg": "video/mpeg",
+    "mpg": "video/mpeg",
+    "ogm": "video/ogg",
+    "ts": "video/mp2t",
+    "m2ts": "video/mp2t",
+    "vob": "video/mpeg",
+    "wmv": "video/x-ms-wmv",
+}
+
+
+def _video_path(root: Path, catalog: Path, saved: str) -> Path:
+    base = root.resolve(strict=True)
+    name = saved.strip().replace("\\", "/")
+    if name.startswith("//") or (PureWindowsPath(name).anchor and not Path(name).is_absolute()):
+        raise ValueError
+    relative = (catalog.resolve().parent / name).relative_to(base)
+    target = base
+    for part in relative.parts:
+        if not _visible(part):
+            raise ValueError
+        target /= part
+        if target.is_symlink() or target.resolve(strict=True) != target:
+            raise ValueError
+    if not target.is_file() or target.suffix[1:].lower() not in DEFAULT_MEDIA_EXTENSIONS:
+        raise ValueError
+    return target
+
+
+def _byte_range(header: str, size: int) -> tuple[int, int]:
+    match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", header.strip())
+    if not match:
+        raise ValueError
+    first, last = match.groups()
+    if not first:
+        start, end = max(0, size - int(last)), size - 1
+    else:
+        start, end = int(first), min(size - 1, int(last)) if last else size - 1
+    if start > end:
+        raise ValueError
+    return start, end
+
+
+def play_video(handler: BaseHTTPRequestHandler, root: Path, catalog: Path, movie: Movie) -> None:
+    """Serve a single catalog video to an editor, including browser seek requests."""
+    saved = movie.file_path or movie.extras.get("native_file_path", "")
+    if not isinstance(saved, str) or not saved:
+        handler.send_error(404)
+        return
+    try:
+        path = _video_path(root, catalog, saved)
+        stream = path.open("rb")
+    except (ValueError, OSError, RuntimeError):
+        handler.send_error(404)
+        return
+    with stream:
+        size = os.fstat(stream.fileno()).st_size
+        header = handler.headers.get("Range")
+        start, end = 0, size - 1
+        if header is not None:
+            try:
+                start, end = _byte_range(header, size)
+            except ValueError:
+                handler.send_response(416)
+                handler.send_header("Content-Range", f"bytes */{size}")
+                handler.send_header("Content-Length", "0")
+                handler.end_headers()
+                return
+        stream.seek(start)
+        count = end - start + 1
+        handler.send_response(206 if header is not None else 200)
+        if header is not None:
+            handler.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        handler.send_header("Accept-Ranges", "bytes")
+        handler.send_header("Content-Type", _VIDEO_TYPES[path.suffix[1:].lower()])
+        handler.send_header("Content-Length", str(count))
+        handler.send_header("Cache-Control", "no-store")
+        handler.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        handler.send_header("X-Content-Type-Options", "nosniff")
+        handler.end_headers()
+        try:
+            while count and (chunk := stream.read(min(count, 256 * 1024))):
+                handler.wfile.write(chunk)
+                count -= len(chunk)
+        except ConnectionError:
+            # Seeking and closing the player cancel the current response.
+            return

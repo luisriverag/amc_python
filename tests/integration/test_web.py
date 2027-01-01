@@ -249,6 +249,12 @@ def test_statistics_page_charts_and_downloads_for_read_only_visitors(tmp_path: P
             kind, data = download("svg", "by=country&chart=share")
             assert kind == "image/svg+xml"
             assert ET.fromstring(data).tag == "{http://www.w3.org/2000/svg}svg"
+            kind, data = download("bmp", "by=country&chart=pie")
+            assert kind == "image/bmp" and data.startswith(b"BM")
+            with Image.open(io.BytesIO(data)) as image:
+                image.verify()
+            kind, data = download("wmf", "by=country&chart=pie")
+            assert kind == "image/wmf" and data.startswith(bytes.fromhex("d7cdc69a"))
             kind, data = download("png", "by=year")
             assert kind == "image/png"
             with Image.open(io.BytesIO(data)) as image:
@@ -263,7 +269,7 @@ def test_statistics_page_charts_and_downloads_for_read_only_visitors(tmp_path: P
             for query in (
                 "by=%3Cscript%3E",
                 "scope=Other",
-                "chart=pie",
+                "chart=unknown",
                 "scope=Selected&numbers=99",
                 "scope=Selected&numbers=x",
                 "&".join(f"a{index}=1" for index in range(60)),

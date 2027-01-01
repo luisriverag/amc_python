@@ -23,7 +23,7 @@ from .custom_fields import shown_custom_fields, with_custom_values
 from .extra_values import extra_values
 from .gui_backups import saved_elsewhere
 from .gui_color_tag import ColorTagButton
-from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal
+from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, limit_grid_text, make_modal
 from .gui_extras import _ask_linked_file, _open_link_folder
 from .gui_field_layout import FieldGrid
 from .gui_folders import pick
@@ -995,7 +995,8 @@ class MovieEditor:
                 original_title=self.values["original_title"].get(),
                 translated_title=self.values["translated_title"].get(),
             )
-            values = [
+            values: list[object] = [
+                initial[0],
                 shown_title(movie),
                 self.values["year"].get(),
                 self.values["director"].get(),
@@ -1003,10 +1004,10 @@ class MovieEditor:
                 if self.window.classic
                 else ("☑" if self.checked.get() else "☐"),
                 self.values["borrower"].get(),
+                *initial[6:],
             ]
-            table.item(
-                row, values=(initial[0], *(v[:limit] if limit else v for v in values), *initial[6:])
-            )
+            limit_grid_text(values, limit)
+            table.item(row, values=values)
 
         watched: list[tk.Variable] = [
             self.checked,

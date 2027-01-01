@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
+import io
 from collections.abc import Mapping
 from urllib.parse import urlencode
 
 from . import web_html as html
 from .catalog import Catalog
-from .charts import CHARTS, chart_kind, draw_chart, export_bytes, render_svg
+from .charts import (
+    CHARTS,
+    Drawing,
+    chart_kind,
+    draw_chart,
+    export_bytes,
+    render_image,
+    render_png,
+    render_svg,
+    render_wmf,
+)
 from .collection_stats import (
     Breakdown,
     count_by,
@@ -23,9 +34,21 @@ DEFAULT_FIELD = "category"
 DOWNLOADS = {
     "/statistics.svg": (".svg", "image/svg+xml"),
     "/statistics.png": (".png", "image/png"),
+    "/statistics.bmp": (".bmp", "image/bmp"),
+    "/statistics.wmf": (".wmf", "image/wmf"),
     "/statistics.csv": (".csv", "text/csv; charset=utf-8"),
 }
-_CHOICES = ("by", "scope", "numbers", "chart", "every", "hide_empty")
+_CHOICES = (
+    "by",
+    "scope",
+    "numbers",
+    "chart",
+    "every",
+    "hide_empty",
+    "presentation",
+    "legend",
+    "labels",
+)
 _TABLE_ROWS = 500
 
 
@@ -39,14 +62,46 @@ def _count(catalog: Catalog, form: Mapping[str, str]) -> Breakdown:
     )
 
 
+def _show(form: Mapping[str, str], name: str) -> bool:
+    # Old bookmarks have no checkbox group. Show both by default.
+    return form.get(name, "0" if form.get("presentation") == "1" else "1") == "1"
+
+
+def _drawing(breakdown: Breakdown, form: Mapping[str, str], source: str) -> Drawing:
+    choice = form.get("chart") or "auto"
+    return draw_chart(
+        breakdown,
+        "share" if choice == "pie" else choice,
+        source=source,
+        say=html.translated,
+        pie=choice == "pie",
+        legend=_show(form, "legend"),
+        labels=_show(form, "labels"),
+    )
+
+
 def statistics_download(
     catalog: Catalog, path: str, form: Mapping[str, str], source: str
 ) -> tuple[str, str, bytes]:
     """Return the name, type and content of a chart or CSV file."""
     suffix, content_type = DOWNLOADS[path]
     breakdown = _count(catalog, form)
-    kind = chart_kind(breakdown, form.get("chart") or "auto")
-    data = export_bytes(breakdown, suffix, kind, source=source, say=html.translated)
+    if suffix == ".csv":
+        choice = form.get("chart") or "auto"
+        kind = chart_kind(breakdown, "share" if choice == "pie" else choice)
+        data = export_bytes(breakdown, suffix, kind, source=source, say=html.translated)
+    else:
+        drawing = _drawing(breakdown, form, source)
+        if suffix == ".bmp":
+            output = io.BytesIO()
+            render_image(drawing).save(output, format="BMP")
+            data = output.getvalue()
+        elif suffix == ".wmf":
+            data = render_wmf(drawing)
+        elif suffix == ".png":
+            data = render_png(drawing)
+        else:
+            data = render_svg(drawing).encode("utf-8")
     return f"statistics{suffix}", content_type, data
 
 
@@ -85,7 +140,10 @@ def statistics_form(
         + _choice("by", "Count by", fields, chosen)
         + _choice("scope", "Movies", SCOPES, form.get("scope", "All"))
         + selected_input(form.get("numbers", ""))
-        + _choice("chart", "Chart", CHARTS, form.get("chart", "auto"))
+        + _choice("chart", "Chart", {**CHARTS, "pie": "Pie chart"}, form.get("chart", "auto"))
+        + "<input type='hidden' name='presentation' value='1'>"
+        + _box("legend", "Show legend", _show(form, "legend"))
+        + _box("labels", "Show labels", _show(form, "labels"))
         + _box("every", "Show every value", form.get("every") == "1")
         + _box("hide_empty", "Hide empty months", form.get("hide_empty") == "1")
         + "<button>Show</button></form>"
@@ -97,7 +155,7 @@ def statistics_chart(
 ) -> str:
     """Return the chart, its downloads and its numbers."""
     breakdown = _count(catalog, form)
-    drawing = draw_chart(breakdown, form.get("chart") or "auto", source=source, say=html.translated)
+    drawing = _drawing(breakdown, form, source)
     header, *rows = table_rows(breakdown, html.translated)
     values = {**catalog_query, **{key: form[key] for key in _CHOICES if form.get(key)}}
     query = html.escape(urlencode(values), quote=True)

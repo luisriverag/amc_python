@@ -304,7 +304,22 @@ def test_preview_context_menu(real_root, tmp_path):
     assert zoom.get() == "110%"
     menu.invoke("Zoom out")
     assert zoom.get() == "100%"
+    zoom.set("145.5 %")
+    menu.invoke("Zoom in")
+    assert zoom.get() == "155%"
     menu.invoke("Two pages")
+    from tkinterweb import HtmlFrame
+
+    panes = [child for child in _descendants(viewer) if isinstance(child, HtmlFrame)]
+    real_root.update()
+    with patch.object(panes[1], "yview_scroll") as scroll:
+        panes[1].html.event_generate("<MouseWheel>", delta=-120)
+        scroll.assert_called_once_with(1, "pages")
+        scroll.reset_mock()
+        zoom.set("100%")
+        panes[1].html.event_generate("<Control-MouseWheel>", delta=120)
+        scroll.assert_not_called()
+        assert zoom.get() == "110%"
     menu.invoke("Refresh")
     assert viewer.winfo_exists()
 

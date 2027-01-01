@@ -135,11 +135,14 @@ def _movie_picker(service: CatalogService, state: dict[str, str]) -> str:
     )
     opened = " open" if wanted or state["movie_page"] != "1" or state["movie_sort"] else ""
     return (
-        f"<details id='movie-list'{opened}><summary>Find movies</summary>"
+        f"<details id='movie-list' data-page='{start // 100 + 1}' data-pages='{max(1, (len(movies) + 99) // 100)}'{opened}><summary>Find movies</summary>"
         "<form action='/loans#movie-list'>"
         + text_input("find", "Search", state["find"])
         + fields
         + "<button>Search</button></form>"
+        + "<div hidden data-loan-keys><button type='button' data-find-step='-1' aria-keyshortcuts='Shift+F3'>Find Previous</button> "
+        + "<button type='button' data-find-step='1' aria-keyshortcuts='F3'>Find Next</button> "
+        + "<button type='button' data-get-borrower disabled aria-keyshortcuts='Control+g'>Get borrower</button> <output></output></div>"
         + "<p>Select available movies or open a borrower to see their loans.</p>"
         + "<div class='table-scroll'><table><thead><tr>"
         + _headings(state, "movie")
@@ -374,6 +377,8 @@ def change_loans(service: CatalogService, form: Mapping[str, str]) -> str:
 
 LOAN_CSS = """
 .loan-columns {display:grid;grid-template-columns:minmax(14rem,1fr) minmax(0,3fr);gap:1rem}
+#movie-list .loan-current td {background:var(--soft);box-shadow:inset 0 -2px var(--accent)}
+#movie-list [data-loan-keys] button {margin-top:.4rem}
 .loan-columns section,#movie-list {min-width:0;background:var(--paper);padding:.8rem;border:1px solid var(--line);border-radius:.6rem;scroll-margin-top:5rem}
 .loan-columns h2 {margin-top:0}
 .loan-columns .table-scroll,#movie-list .table-scroll {max-height:22rem}
@@ -461,7 +466,7 @@ function setupLoanForms(root) {
   if (!checkout) return;
   const fields=checkout.elements;
   const dirty=()=>[fields.borrower,fields.numbers].some(input=>input.value!==input.defaultValue);
-  async function visit(url,pickBorrower) {
+  async function visit(url,pickBorrower,step=0) {
     if (root.inert) return;
     root.inert=true;
     root.setAttribute("aria-busy","true");
@@ -483,6 +488,7 @@ function setupLoanForms(root) {
         url.hash==="#borrower-list"?"#borrower-list":"#loan-list");
       target.tabIndex=-1;
       target.focus();
+      if (step) target.focusMatch(step>0 ? 0 : -1);
     } catch {
       root.inert=false;
       root.removeAttribute("aria-busy");
@@ -496,7 +502,66 @@ function setupLoanForms(root) {
     event.preventDefault();
     visit(new URL(link.href),!!link.closest("li,tbody"));
   });
-  const search=root.querySelector("#movie-list form");
+  const picker=root.querySelector("#movie-list");
+  const search=picker.querySelector("form");
+  const query=search.elements.find;
+  const borrower=picker.querySelector("[data-get-borrower]");
+  const rows=[...picker.querySelectorAll("tbody tr")];
+  const title=row=>row.querySelector("a");
+  let current=-1;
+  function mark(row) {
+    rows[current]?.classList.remove("loan-current");
+    current=rows.indexOf(row);
+    row.classList.add("loan-current");
+    borrower.disabled=!row.lastElementChild.querySelector("a");
+  }
+  picker.addEventListener("focusin",event=>{
+    const row=event.target.closest("tbody tr");
+    if (row) mark(row);
+  });
+  picker.addEventListener("click",event=>{
+    const row=event.target.closest("tbody tr");
+    if (row) mark(row);
+  });
+  borrower.onclick=()=>{
+    const link=rows[current]?.lastElementChild.querySelector("a");
+    if (link) visit(new URL(link.href),!dirty());
+  };
+  function focusMatch(index) {
+    if (!rows.length) {
+      query.focus();
+      picker.querySelector("output").textContent=say("No matches");
+      return;
+    }
+    const row=rows[index<0 ? rows.length-1 : index];
+    title(row).focus();
+    row.scrollIntoView({block:"nearest"});
+  }
+  function cycle(step) {
+    picker.open=true;
+    const index=current<0 ? (step>0 ? 0 : rows.length-1) : current+step;
+    const changed=query.value!==query.defaultValue;
+    if (!changed && rows[index]) return focusMatch(index);
+    const url=new URL(search.action);
+    url.search=new URLSearchParams(new FormData(search));
+    const total=Number(picker.dataset.pages);
+    if (!changed && total<=1) return focusMatch(step>0 ? 0 : -1);
+    const position=Number(picker.dataset.page);
+    const target=changed ? (step>0 ? 1 : 99999999) : (position-1+step+total)%total+1;
+    url.searchParams.set("movie_page",String(target));
+    visit(url,false,step);
+  }
+  picker.focusMatch=focusMatch;
+  picker.resetMatch=()=>{
+    rows[current]?.classList.remove("loan-current");
+    current=-1;
+    borrower.disabled=true;
+  };
+  for (const button of picker.querySelectorAll("[data-find-step]")) {
+    button.onclick=()=>cycle(Number(button.dataset.findStep));
+  }
+  picker.querySelector("[data-loan-keys]").hidden=false;
+
   search.addEventListener("submit",event=>{
     if (!dirty()) return;
     event.preventDefault();
@@ -506,5 +571,26 @@ function setupLoanForms(root) {
   });
 }
 const loanRoot=document.querySelector("#loan-workspace");
-if (loanRoot) setupLoanForms(loanRoot);
+if (loanRoot) {
+  setupLoanForms(loanRoot);
+  document.addEventListener("keydown",event=>{
+    const picker=document.getElementById("movie-list");
+    if (!picker || event.defaultPrevented || event.altKey || document.querySelector("dialog:modal")) return;
+    const key=event.key.toLowerCase();
+    if ((event.ctrlKey||event.metaKey) && key==="f" && !event.shiftKey) {
+      event.preventDefault();
+      picker.open=true;
+      const query=picker.querySelector("[name=find]");
+      picker.resetMatch();
+      query.focus();
+      query.select();
+    } else if (key==="f3" && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      picker.querySelector(event.shiftKey?"[data-find-step='-1']":"[data-find-step='1']").click();
+    } else if (event.ctrlKey && key==="g" && !event.shiftKey && picker.open) {
+      const button=picker.querySelector("[data-get-borrower]");
+      if (!button.disabled) {event.preventDefault();button.click();}
+    }
+  });
+}
 """

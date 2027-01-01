@@ -5,6 +5,11 @@ from .web_devices import DEVICE_CSS, DEVICE_SCRIPT, DEVICE_TEXTS
 DESKTOP_TEXTS = (
     *DEVICE_TEXTS,
     "Add priority",
+    "Selected fields",
+    "Available fields",
+    "Remove all",
+    "Add all fields",
+    "Apply",
     "Move down",
     "No matching preferences",
     "Search preferences",
@@ -382,9 +387,41 @@ if (personalForm) {
     noMatches.hidden = sections.some(section => !section.hidden);
   };
   search.onkeydown = event => {
-    if (event.key === "Enter") event.preventDefault();
+    if (event.key === "Enter" || event.key === "ArrowDown") {
+      event.preventDefault();
+      menu.querySelector("a:not([hidden])")?.focus();
+    }
     if (event.key === "Escape") { search.value = ""; search.oninput(); highlight(); }
   };
+  // Keep the focus in the index while browsing, so repeated initials
+  // cycle through matching translated captions even after filtering.
+  menu.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+    const visible = [...menu.children].filter(link => !link.hidden);
+    const i = visible.indexOf(event.target);
+    if (i < 0) return;
+    let next;
+    if (event.key === "Home") next = visible[0];
+    else if (event.key === "End") next = visible.at(-1);
+    else if (["ArrowDown","ArrowRight"].includes(event.key)) next = visible[(i+1)%visible.length];
+    else if (["ArrowUp","ArrowLeft"].includes(event.key)) next = visible.at(i-1);
+    else if (event.key.length === 1 && event.key.trim()) {
+      next = [...visible.slice(i+1),...visible.slice(0,i+1)].find(link =>
+        link.textContent.trim().toLocaleLowerCase().startsWith(event.key.toLocaleLowerCase()));
+    }
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+    if (wide.matches) document.getElementById(next.hash.slice(1)).scrollIntoView({block:"start"});
+  });
+  const help = document.querySelector("main .page-help");
+  if (help) document.addEventListener("keydown", event => {
+    if (event.key !== "F1" || event.ctrlKey || event.altKey || event.metaKey ||
+        document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    help.open = true;
+    help.querySelector("summary").focus();
+  });
   const pane = document.createElement("aside");
   pane.className = "preference-index";
   pane.style.setProperty("--sections",personalForm.children.length);
@@ -445,6 +482,114 @@ if (navigation.undo) {
     if (event.target.matches("form[action='/manage/undo']") &&
         !confirm(say("Undo last change") + "?")) event.preventDefault();
   });
+}
+
+function chooseSortFields(form, pairs, limit, all) {
+  const names=new Map([...pairs[0][0].options].filter(o=>o.value).map(o=>[o.value,o.text]));
+  const keys=new Map();
+  for (const [select,check] of pairs) {
+    if (select.value && !keys.has(select.value)) keys.set(select.value,check.checked);
+  }
+  const dialog=document.createElement("dialog");
+  dialog.className="sort-picker";
+  dialog.setAttribute("aria-label",say("Sort by Several Fields…"));
+  const heading=document.createElement("h2");
+  heading.textContent=dialog.getAttribute("aria-label");
+  dialog.append(heading);
+  const fields=document.createElement("div");
+  fields.className="sort-lists";
+  dialog.append(fields);
+  function list(title) {
+    const label=document.createElement("label");
+    const box=document.createElement("select");
+    box.size=10;
+    label.append(say(title),box);
+    fields.append(label);
+    return box;
+  }
+  const available=list("Available fields");
+  const actions=document.createElement("div");
+  fields.append(actions);
+  const selected=list("Selected fields");
+  function button(label,fn) {
+    const b=desktopButton(say(label),fn);
+    actions.append(b);
+    return b;
+  }
+  function move(delta) {
+    const order=[...keys], i=selected.selectedIndex;
+    const [item]=order.splice(i,1);
+    order.splice(i+delta,0,item);
+    keys.clear();
+    for (const [name,desc] of order) keys.set(name,desc);
+    paint(item[0]);
+  }
+  const add=button("Add",()=>{
+    const name=available.value;
+    keys.set(name,false);
+    paint(name);
+  });
+  const remove=button("Remove",()=>{
+    const name=selected.value;
+    keys.delete(name);
+    paint();
+    available.value=name;
+  });
+  function addAll() {
+    // Movie numbers are unique, so keep them as the final tie breaker.
+    const direction=keys.get("number") || false;
+    keys.delete("number");
+    for (const name of names.keys()) {
+      if (name!=="number" && !keys.has(name)) keys.set(name,false);
+    }
+    if (names.has("number")) keys.set("number",direction);
+  }
+  const include=button("Add all fields",()=>{addAll();paint();});
+  const clear=button("Remove all",()=>{keys.clear();paint();});
+  const up=button("Move up",()=>move(-1));
+  const down=button("Move down",()=>move(1));
+  const label=document.createElement("label");
+  const desc=document.createElement("input");
+  desc.type="checkbox";
+  label.append(desc," ",say("Descending"));
+  desc.onchange=()=>{keys.set(selected.value,desc.checked);paint(selected.value);};
+  dialog.append(label);
+  function update() {
+    up.disabled=selected.selectedIndex<=0;
+    down.disabled=selected.selectedIndex<0 || selected.selectedIndex===keys.size-1;
+    desc.disabled=remove.disabled=clear.disabled=!keys.size;
+    desc.checked=keys.get(selected.value)||false;
+    include.disabled=names.size>limit || !available.options.length;
+    add.disabled=!available.options.length || keys.size>=limit;
+  }
+  function paint(value=selected.value) {
+    const index=available.selectedIndex;
+    available.replaceChildren();
+    selected.replaceChildren();
+    for (const [name,text] of names) if (!keys.has(name)) available.add(new Option(text,name));
+    for (const [name,reverse] of keys) selected.add(new Option(names.get(name)+(reverse?" ↓":" ↑"),name));
+    if (keys.has(value)) selected.value=value;
+    else if (keys.size) selected.selectedIndex=0;
+    if (available.options.length) available.selectedIndex=Math.max(0,Math.min(index,available.options.length-1));
+    update();
+  }
+  available.ondblclick=()=>add.click();
+  selected.ondblclick=()=>remove.click();
+  selected.onchange=update;
+  const footer=document.createElement("div");
+  footer.className="sort-actions";
+  footer.append(desktopButton(say("Cancel"),()=>dialog.close()),desktopButton(say("Apply"),()=>{
+    form.restoreSort([...keys]);
+    form.elements.sort.dispatchEvent(new Event("change",{bubbles:true}));
+    dialog.close();
+  }));
+  dialog.append(footer);
+  if (all && names.size<=limit) addAll();
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  paint();
+  dialog.showModal();
+  available.focus();
 }
 
 function desktopButton(label, run) {
@@ -777,6 +922,22 @@ document.addEventListener("submit", event => {
 DESKTOP_CSS = (
     DEVICE_CSS
     + """
+dialog.sort-picker {background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:.5rem;
+ width:min(42rem,92vw);max-height:90dvh;padding:1rem;box-sizing:border-box;overflow:auto}
+.sort-picker::backdrop {background:#14203666}
+.sort-picker h2 {margin-top:0;font-size:1.12rem}
+.sort-lists {display:grid;grid-template-columns:1fr auto 1fr;gap:.65rem;align-items:center;margin-bottom:.6rem}
+.sort-lists label,.sort-lists>div {display:grid;min-width:0;gap:.25rem}
+.sort-lists select {width:100%;min-width:0;height:18rem;max-height:45dvh}
+.sort-picker button {padding:.4rem .65rem}
+.sort-picker button:disabled {opacity:.55}
+.sort-actions {display:flex;justify-content:end;gap:.5rem}
+@media(max-width:620px){
+ .sort-lists {grid-template-columns:1fr 1fr;gap:.35rem}
+ .sort-lists>div {grid-row:2;grid-column:1/-1;grid-template-columns:1fr 1fr}
+ .sort-lists select {height:28dvh}
+ .sort-picker button {min-height:40px}
+}
 main:has(.job-status) .job-status {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:.45rem .8rem;border-top:3px solid var(--action)}
 .job-status :is(progress,div) {grid-column:1/-1}
 .job-percent {color:var(--action);font-size:1.2rem;font-variant-numeric:tabular-nums}

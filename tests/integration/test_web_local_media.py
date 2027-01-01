@@ -1,10 +1,10 @@
-"""Media stays on the visitor's device and the player needs an explicit choice."""
+"""Movie playback uses an approved server path or a browser-local file."""
 
 import shutil
 import subprocess
 
 import pytest
-from test_access_table import web_server
+from test_access_table import sign_in, web_server
 
 from amc.application import CatalogService
 from amc.model import Movie
@@ -25,7 +25,7 @@ def test_local_media_uses_only_visible_media_paths(tmp_path):
             page = request(f"/movie/{number}")[2]
             assert b"id='local-media'" not in page and b"private.mp4" not in page
         status, headers, page = request("/movie/4?movie_view=template")
-        assert status == 200 and "media-src blob:;" in headers["Content-Security-Policy"]
+        assert status == 200 and "media-src blob: 'self';" in headers["Content-Security-Policy"]
         assert b"data-path='John&#x27;s &lt;Movie&gt;.mp4'" in page
         assert request("/media/4")[0] == 404
 
@@ -61,6 +61,7 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         ],
         check=True,
     )
+    service.add(Movie(title="Server clip", file_path="videos/A/film.webm"))
     (root / "B" / "film.webm").write_bytes(b"not media")
     # Keep both directory selections stable while Chromium enumerates them.
     # Moving the active clip can race a pending read from the blob player.
@@ -79,7 +80,7 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         page.get_by_text("Copied", exact=True).wait_for()
         assert page.evaluate("navigator.clipboard.readText()") == "https://example.com/film"
         panel = page.locator("#local-media")
-        panel.locator("summary").click()
+        page.locator("#play-movie").click()
         requests = []
         page.on("request", lambda req: requests.append(req) if req.method != "GET" else None)
         single = panel.locator("#local-file")
@@ -103,6 +104,7 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         panel.locator("button").click()
         playwright.expect(video).to_be_hidden()
         assert video.get_attribute("src") is None
+        page.locator("#play-movie").click()
         playwright.expect(folder).to_have_value("")
         folder.set_input_files(ambiguous)
         playwright.expect(status).to_contain_text("Several files match")
@@ -111,6 +113,20 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         page.locator("[name=secret]").fill("test-editor-secret")
         page.locator("[name=secret]").press("Enter")
         page.wait_for_url(base + "/")
+        page.goto(base + "/movie/1?movie_view=template")
+        assert page.locator("#play-movie + a[rel=next]").count() == 1
+        assert page.locator("summary", has_text="Play Media").count() == 0
+        page.locator("#play-movie").click()
+        playwright.expect(status).to_contain_text("cannot play")
+        panel.get_by_text("Edit file path").click()
+        playwright.expect(page.locator("input[name=file_path]")).to_be_focused()
+        page.goto(base + "/movie/2")
+        page.locator("#play-movie").click()
+        page.wait_for_function('document.querySelector("#local-media video").currentTime > 0')
+        assert panel.get_by_text("Edit file path").is_hidden()
+        page.keyboard.press("Escape")
+        playwright.expect(panel).to_be_hidden()
+        assert video.get_attribute("src") is None
         page.goto(base + "/edit/new")
         requests.clear()
         info = page.locator(".media-info")
@@ -392,3 +408,43 @@ def test_local_track_seeks_and_companion_subtitles(tmp_path):
         assert page.locator("[name=file_path]").input_value() == "Film.mp4"
         assert not requests
         browser.close()
+
+
+def test_saved_video_supports_seeking_and_stays_inside_media_root(tmp_path):
+    root = tmp_path / "videos"
+    root.mkdir()
+    video = root / "clip.mp4"
+    video.write_bytes(b"0123456789")
+    (tmp_path / "outside.mp4").write_bytes(b"outside")
+    (root / ".hidden.mp4").write_bytes(b"hidden")
+    (root / "data.json").write_bytes(b"data")
+    service = CatalogService(tmp_path / "movies.json")
+    paths = [
+        "videos/clip.mp4",
+        "outside.mp4",
+        "videos/../outside.mp4",
+        "videos/.hidden.mp4",
+        "videos/data.json",
+        str(video),
+    ]
+    service.add_many([Movie(title=str(index), file_path=name) for index, name in enumerate(paths)])
+    with web_server(service.path, media_root=root) as (_, request):
+        cookie = sign_in(request)
+
+        def play(number=1, **headers):
+            return request(f"/edit/{number}/play", cookie=cookie, **headers)
+
+        assert request("/edit/1/play")[0] == 403
+        assert play(6)[2] == video.read_bytes()
+        status, headers, body = play(Range="bytes=2-4")
+        assert (status, headers["Content-Range"], headers["Content-Type"], body) == (
+            206,
+            "bytes 2-4/10",
+            "video/mp4",
+            b"234",
+        )
+        assert play(Range="bytes=-2")[2] == b"89"
+        assert play(Range="bytes=8-")[2] == b"89"
+        assert play(Range="bytes=10-")[0] == 416
+        for number in range(2, 6):
+            assert play(number)[0] == 404

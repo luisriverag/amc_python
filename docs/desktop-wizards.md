@@ -88,7 +88,11 @@ of case when unambiguous. LIKE supports literal substrings between asterisks.
 Access query designer conditions may include parentheses and double-quoted
 text. Double the quote inside a string to escape it. For example,
 `([Genre] IN ("Drama", "Comedy"))` becomes two equalities joined by OR.
-A list can use up to three values, subject to the same three-comparison limit.
+Use `[Genre] NOT IN ("Drama", "Comedy")` to exclude both values. This
+uses two inequalities joined by AND. Use `[Year] NOT BETWEEN 1970 AND 1980`
+for years strictly below 1970 or above 1980. Add `OR [Year] IS NULL` to
+include missing years. A list can use up to three values, subject to the
+same three-comparison limit.
 Nested groups must still use a single connector. Dates such as `#1/2/2003#`
 (month/day/year) and `#2003-01-02#` become the text `2003-01-02`.
 Use a quoted timestamp for columns that include a time.

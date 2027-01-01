@@ -69,6 +69,13 @@ _PREVIEW = {
         "Fit width",
         "Zoom in",
         "Download RTF",
+        "First page",
+        "Last page",
+        "Full page",
+        "Two pages",
+        "Zoom",
+        "Refresh",
+        "Download HTML",
     ),
     "es": (
         "Ajustes de impresión",
@@ -79,6 +86,13 @@ _PREVIEW = {
         "Ajustar al ancho",
         "Acercar",
         "Descargar RTF",
+        "Primera página",
+        "Última página",
+        "Página completa",
+        "Dos páginas",
+        "Zoom",
+        "Actualizar",
+        "Descargar HTML",
     ),
     "fr": (
         "Options d’impression",
@@ -89,24 +103,53 @@ _PREVIEW = {
         "Ajuster à la largeur",
         "Agrandir",
         "Télécharger le RTF",
+        "Première page",
+        "Dernière page",
+        "Page entière",
+        "Deux pages",
+        "Zoom",
+        "Actualiser",
+        "Télécharger le HTML",
     ),
 }
 
 
 def _preview_bar(lang: str) -> str:
-    settings, previous, page, following, out, fit, zoom, rtf = _PREVIEW[lang]
+    (
+        settings,
+        previous,
+        page,
+        following,
+        out,
+        fit,
+        zoom,
+        rtf,
+        first,
+        last,
+        full,
+        two,
+        percent,
+        refresh,
+        save,
+    ) = _PREVIEW[lang]
     return (
         '<script src="/catalog-keys.js" defer></script><nav id="preview-bar">'
         f'<a href="/reports">{settings}</a>'
         '<span hidden id="preview-paging">'
+        f'<button id="preview-first" aria-label="{first}" title="{first}">|‹</button>'
         f'<button id="preview-prev" aria-label="{previous}">‹</button>'
         f'<label>{page} <input id="preview-page" type="number" min="1" value="1"></label>'
         '<output id="preview-count"></output>'
         f'<button id="preview-next" aria-label="{following}">›</button>'
+        f'<button id="preview-last" aria-label="{last}" title="{last}">›|</button>'
         f'<button id="preview-smaller" aria-label="{out}">−</button>'
-        '<output id="preview-scale"></output>'
+        f'<label><input id="preview-percent" aria-label="{percent}" type="number" min="25" max="400">%</label>'
+        '<output hidden id="preview-scale"></output>'
         f'<button id="preview-larger" aria-label="{zoom}">+</button>'
-        f'<button id="preview-fit">{fit}</button><a id="preview-rtf">{rtf}</a></span>'
+        f'<button id="preview-fit">{fit}</button><button id="preview-full">{full}</button>'
+        f'<button id="preview-two">{two}</button>'
+        f'<button id="preview-refresh" aria-label="{refresh}" title="{refresh}">↻</button>'
+        f'<a id="preview-html">{save}</a><a id="preview-rtf">{rtf}</a></span>'
         '<button id="print-report">'
     )
 
@@ -126,7 +169,13 @@ _PREVIEW_STYLE = """
 }
 #preview-bar button:disabled {opacity:.5;cursor:default}
 #preview-bar a {color:#135f63;padding:.35rem}
-#preview-page {font:inherit;width:4em}
+#preview-page,#preview-percent {font:inherit;width:3.6em;padding:.2em}
+#preview-paging button[aria-pressed=true] {background:#165976;color:white}
+@media screen {
+ .preview-pages.pairs {display:grid;grid-template-columns:repeat(2,max-content);
+   align-items:start;gap:8px;justify-content:center;padding-top:8px}
+ .preview-pages.pairs .sheet {margin:0}
+}
 @media screen {
  body.preview {margin:0;background:#e4eaed;padding-bottom:var(--preview-tail,0)}
  .sheet {background:white;box-sizing:border-box;margin:1rem auto;box-shadow:0 2px 8px #12263126;

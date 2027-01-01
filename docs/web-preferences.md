@@ -12,6 +12,32 @@ screens put them after the last section. Resizing keeps unsaved values.
 A reader can adjust their view. Sign in as an editor for picture
 defaults, HTML template choices, after-add actions and shared settings.
 
+Press **F1** to open the local Help panel without leaving the form. From
+the search box, press **Down** or **Enter** to focus the first matching
+category. Use arrows, **Home**, **End** or a category's first letter to
+move between the visible sections. Press the same letter again for the next
+match. **Enter** on a link moves focus to the section.
+
+## Movie list and grouping
+
+Under **Movies**, **Text limit per cell** accepts 0 through 999. The web
+default is 200 characters. Enter 0 to show all text. The movie number,
+title, original title and translated title remain visible in full. An
+ellipsis marks shortened text. Inline editing opens the original value,
+and saving these preferences leaves the catalog unchanged.
+
+Editors can turn on **Color checkboxes by movie tag** to see a colored
+outline around selection boxes in the table and posters. This works even
+when **Color movies by their color tag** is off. Movies without a tag keep
+the checkbox color set under **Keyboard shortcuts**.
+
+Under **Groups → Group options**, choose **Remove all parentheses,
+including Roman numerals** to group an actor such as “Lee (II)” with “Lee”.
+Enable **Split lists after unclosed Roman numerals** for imported lists
+such as “Lee (II), Chan (III, Taylor”. With both options, the groups are
+“Lee”, “Chan (III” and “Taylor”. The same choices are available on the
+catalog filter form. A custom field's own list settings still apply.
+
 ## Choose where to save a change
 
 | What you want to change | Where to go | When it takes effect |

@@ -61,6 +61,131 @@ class DebugSettings:
 
 
 SCRIPT_CONTROLS = r"""
+function setupScriptProperties(form) {
+  function action(box,caption,run) {
+    const button=desktopButton(say(caption),run);
+    box.append(button);
+    return button;
+  }
+  function values(row) {
+    const source=row.querySelector("textarea");
+    if (!source) return;
+    const field=row.querySelector("[name$='_default']");
+    const panel=document.createElement("div");
+    panel.className="script-choices";
+    const choices=document.createElement("select");
+    choices.setAttribute("aria-label",say("Default value"));
+    panel.append(choices);
+    source.closest("label").after(panel);
+    const lines=()=>source.value.split("\n").filter(line=>line.trim());
+    const code=line=>line.split("=",1)[0].trim();
+    function sync() {
+      choices.replaceChildren(...lines().map(line=>new Option(line,code(line))));
+      choices.value=field.value;
+      const i=choices.selectedIndex;
+      up.disabled=i<=0;
+      down.disabled=i<0 || i>=choices.length-1;
+      remove.disabled=i<0;
+    }
+    function write(items) {
+      source.value=items.join("\n");
+      source.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+    function move(step) {
+      const items=lines(), i=choices.selectedIndex;
+      const [line]=items.splice(i,1);
+      items.splice(i+step,0,line);
+      write(items);
+    }
+    choices.onchange=()=>{field.value=choices.value;sync();};
+    action(panel,"Add value",()=>{
+      const items=lines(), used=new Set(items.map(code));
+      let n=0;
+      while (used.has(String(n))) n++;
+      items.push(n+"=");
+      field.value=String(n);
+      write(items);
+      source.focus();
+      source.setSelectionRange(source.value.length,source.value.length);
+    });
+    const remove=action(panel,"Remove value",()=>{
+      const items=lines(), i=choices.selectedIndex;
+      items.splice(i,1);
+      field.value=items.length ? code(items[Math.min(i,items.length-1)]) : "0";
+      write(items);
+    });
+    const up=action(panel,"Move up",()=>move(-1));
+    const down=action(panel,"Move down",()=>move(1));
+    source.addEventListener("input",sync);
+    field.addEventListener("input",sync);
+    sync();
+  }
+  for (const kind of ["option","parameter"]) {
+    const selector="fieldset[data-property='"+kind+"']";
+    const rows=()=>[...form.querySelectorAll(selector)];
+    const heading=rows()[0].previousElementSibling;
+    const name=row=>row.querySelector("[name$='_name']");
+    const order=row=>row.querySelector("[name$='_order']");
+    function refresh() {
+      const visible=rows().filter(row=>!row.hidden);
+      for (const [i,row] of visible.entries()) {
+        row.querySelector("[data-up]").disabled=i===0;
+        row.querySelector("[data-down]").disabled=i===visible.length-1;
+        order(row).value=i+1;
+      }
+      add.disabled=!rows().some(row=>row.hidden && !name(row).defaultValue);
+    }
+    const add=action(heading,kind==="option"?"New option":"New parameter",()=>{
+      const row=rows().find(item=>item.hidden && !name(item).defaultValue);
+      row.hidden=false;
+      rows().at(-1).after(row);
+      refresh();
+      name(row).focus();
+    });
+    for (const row of rows()) {
+      // Keep input names tied to their original indices for hidden parameter defaults.
+      row.hidden=!name(row).value;
+      const bar=document.createElement("div");
+      bar.className="script-row-buttons";
+      row.append(bar);
+      function move(step) {
+        const visible=rows().filter(item=>!item.hidden);
+        const other=visible[visible.indexOf(row)+step];
+        if (step<0) other.before(row); else other.after(row);
+        refresh();
+        name(row).focus();
+      }
+      action(bar,"Move up",()=>move(-1)).dataset.up="";
+      action(bar,"Move down",()=>move(1)).dataset.down="";
+      action(bar,"Remove",()=>{
+        const input=name(row);
+        const previous=input.value;
+        input.value="";
+        if (input.defaultValue) {
+          const undo=action(heading,"Restore",()=>{
+            input.value=previous;
+            row.hidden=false;
+            undo.remove();
+            refresh();
+            input.focus();
+          });
+          undo.textContent+=" "+(previous||input.defaultValue);
+          undo.focus();
+        } else {
+          for (const field of row.querySelectorAll("textarea,[name$='_description'],[name$='_default']")) {
+            field.value=field.defaultValue;
+            field.dispatchEvent(new Event("input",{bubbles:true}));
+          }
+        }
+        row.hidden=true;
+        refresh();
+      });
+      values(row);
+    }
+    refresh();
+  }
+}
+
 for (const button of document.querySelectorAll("[data-script-check]")) {
   button.onclick = () => {
     for (const box of button.form.querySelectorAll("input[type=checkbox]:enabled"))

@@ -37,6 +37,7 @@ def test_picture_viewer_and_confirmed_clipboard_paste(tmp_path):
         with page.expect_download() as downloaded:
             viewer.get_by_text("Download picture").click()
         assert downloaded.value.path().read_bytes() == png()
+        assert downloaded.value.suggested_filename == "Film.png"
         page.keyboard.press("Escape")
         viewer.wait_for(state="detached")
         assert opener.evaluate("el => el === document.activeElement")

@@ -306,3 +306,88 @@ def test_preferences_actions_follow_the_available_width(catalog_browser):
             "document.documentElement.scrollWidth <= innerWidth"
         )
     page.close()
+
+
+def test_preference_category_keys_and_help(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page(viewport={"width": 1280, "height": 720})
+    page.set_default_timeout(7000)
+    page.goto(base + "/preferences")
+    search = page.locator(".preference-index input[type=search]")
+    links = page.locator(".preferences-nav a")
+    search.press("ArrowDown")
+    assert links.first.evaluate("el=>el===document.activeElement")
+    page.keyboard.press("End")
+    assert links.last.evaluate("el=>el===document.activeElement")
+    page.keyboard.press("ArrowDown")
+    assert links.first.evaluate("el=>el===document.activeElement")
+    captions = [title for title in links.all_inner_texts()[1:] if title.startswith("T")]
+    assert len(captions) >= 2
+    for caption in captions:
+        page.keyboard.press("t")
+        assert page.locator(".preferences-nav a:focus").inner_text().startswith(caption)
+    search.fill("Alternating row colors")
+    search.press("Enter")
+    assert page.locator(".preferences-nav a:focus").inner_text() == "Movies"
+    page.keyboard.press("Enter")
+    page.locator("input[name=show_limit]").fill("5")
+    page.keyboard.press("F1")
+    assert page.locator("details.page-help[open] summary:focus").count() == 1
+    assert page.locator("input[name=show_limit]").input_value() == "5"
+    page.locator(".preference-actions a[href='/']").click()
+    page.wait_for_url(base + "/")
+    page.goto(base + "/preferences")
+    assert page.locator("input[name=show_limit]").input_value() == "200"
+
+
+def test_grid_limit_and_movie_tag_checkboxes(catalog_browser, tmp_path):
+    browser, base = catalog_browser
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(
+        Movie(
+            title="Long title",
+            original_title="Original film",
+            translated_title="Translated film",
+            director="Long director",
+            color_tag=1,
+        )
+    )
+    before = service.path.read_bytes()
+    page = browser.new_page(viewport={"width": 1280, "height": 830})
+    page.set_default_timeout(7000)
+    page.goto(base + "/login")
+    page.locator("[name=secret]").fill("test-editor-secret")
+    page.locator("[name=secret]").press("Enter")
+    page.wait_for_url(base + "/")
+    page.goto(base + "/preferences")
+    page.locator("[name=show_limit]").fill("4")
+    page.locator("[name=show_colors]").uncheck()
+    page.locator("[name=show_tag_checks]").check()
+    page.locator(".preference-actions button[value='1']").click()
+    page.wait_for_url(base + "/")
+    page.goto(base + "/?columns=number,title,original_title,translated_title,director")
+    row = page.locator("tr.check-tag-1")
+    assert row.locator("a[id^=movie-]").inner_text() == "Long title"
+    assert row.locator("[data-cell=original_title]").inner_text().splitlines()[0] == "Original film"
+    assert (
+        row.locator("[data-cell=translated_title]").inner_text().splitlines()[0]
+        == "Translated film"
+    )
+    director = row.locator("[data-cell=director]")
+    assert (
+        director.inner_text().splitlines()[0] == "Lon…"
+        and director.get_attribute("data-value") == "Long director"
+    )
+    assert not row.evaluate("el=>el.classList.contains('tag-1')")
+    assert (
+        row.locator("[name=select_2]").evaluate("el=>getComputedStyle(el).accentColor")
+        == "rgb(237, 28, 36)"
+    )
+    page.goto(base + "/?layout=Posters")
+    assert (
+        page.locator("article.check-tag-1 [name=select_2]").evaluate(
+            "el=>getComputedStyle(el).accentColor"
+        )
+        == "rgb(237, 28, 36)"
+    )
+    assert service.path.read_bytes() == before

@@ -52,7 +52,8 @@ def test_display_controls(real_root, tmp_path):
     assert saved.options.stretch_columns and saved.options.stretch_thumbnails
     assert "checked" not in w.table["displaycolumns"]
     assert w.table.column("year", "stretch")
-    assert w.table.set("1", "title") == "Ali…"
+    assert w.table.set("1", "title") == "Alien"
+    assert w.table.set("1", "director") == "Sco…"
     assert w.service.catalog.get(1).title == "Alien"
     w.show_picture("Test", Image.new("RGB", (900, 360)))
     real_root.update()

@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 from test_access_table import web_server
-from test_web_editor import editor_server, login
+from test_web_editor import _png, editor_server, login
 from test_web_table_browser import catalog_browser as catalog_browser
 
 from amc.application import CatalogService
@@ -110,11 +110,10 @@ def test_catalog_history_preserves_filters(tmp_path):
 
 @pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
 def test_picture_and_record_popup_without_poster_column(tmp_path):
-    from test_web_editor import _png
 
     playwright = pytest.importorskip("playwright.sync_api")
     service = CatalogService(tmp_path / "movies.json")
-    service.add_many([Movie(title="First", picture="cover.png"), Movie(title="Second")])
+    service.add_many([Movie(title="Café: One / Two?", picture="cover.png"), Movie(title="Second")])
     (tmp_path / "cover.png").write_bytes(_png("blue"))
     with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
         base = f"http://127.0.0.1:{request.port}"
@@ -140,6 +139,7 @@ def test_picture_and_record_popup_without_poster_column(tmp_path):
         with page.expect_download() as downloaded:
             popup.get_by_text("Download picture", exact=True).click()
         assert downloaded.value.path().read_bytes() == _png("blue")
+        assert downloaded.value.suggested_filename == "Café_ One _ Two_.png"
         page.goto(base + "/login")
         page.locator("[name=secret]").fill("test-editor-secret")
         page.locator("[name=secret]").press("Enter")
@@ -228,3 +228,16 @@ def test_navigation_and_page_edges_stay_aligned(catalog_browser):
                     assert page.locator("#catalog-menu").is_visible()
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.close()
+
+
+def test_poster_download_uses_verified_format_and_keeps_inline_display(tmp_path):
+    service = CatalogService(tmp_path / "posters.json")
+    (tmp_path / "cover.jpg").write_bytes(_png("blue"))
+    service.add_many([Movie(title="NUL", picture="cover.jpg"), Movie(picture="cover.jpg")])
+    with web_server(service.path) as (_, request):
+        assert request("/poster/1")[1].get("Content-Disposition") is None
+        for number, name in ((1, "_NUL.png"), (2, "2.png")):
+            code, headers, payload = request(f"/poster/{number}?download=1")
+            assert code == 200 and headers.get_filename() == name
+            assert headers.get_content_disposition() == "attachment"
+            assert payload == _png("blue")

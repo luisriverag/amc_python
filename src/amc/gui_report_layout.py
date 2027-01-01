@@ -643,15 +643,20 @@ def page_viewer(
             scale = min(scale, area.winfo_height() / page_height)
         magnify(round(100 * scale), manual=False)
 
-    def magnify(value: int = 0, *, manual: bool = True) -> None:
+    def read_zoom() -> int:
+        # AMC's ChangeZoom reads just the initial digits (StrToIntTrunc).
+        match = re.match(r"[0-9]+", zoom.get().strip())
+        if not match or len(match[0]) > 10:
+            return 100
+        value = int(match[0])
+        return value if value <= 2147483647 else 100
+
+    def magnify(value: int | None = None, *, manual: bool = True) -> None:
         nonlocal mode
         if manual:
             mode = ""
-        if not value:
-            try:
-                value = int(zoom.get().strip().rstrip("%"))
-            except ValueError:
-                value = 100
+        if value is None:
+            value = read_zoom()
         value = min(400, max(25, value))
         zoom.set(f"{value}%")
         for pane in panes:
@@ -765,21 +770,32 @@ def page_viewer(
     button(navigation, "Close", close, "<Escape>")
 
     def adjust(step: int) -> None:
-        try:
-            value = int(zoom.get().strip().rstrip("%"))
-        except ValueError:
-            value = 100
-        magnify(max(25, value + step))
+        magnify(read_zoom() + step)
+
+    def wheel_step(event: tk.Event) -> int:
+        if event.num in (4, 5):
+            return 1 if event.num == 4 else -1
+        return (event.delta > 0) - (event.delta < 0)
 
     def zoom_wheel(event: tk.Event) -> str:
-        if event.num == 4 or event.delta > 0:
-            adjust(10)
-        elif event.num == 5 or event.delta < 0:
-            adjust(-10)
+        if step := wheel_step(event):
+            adjust(10 * step)
         return "break"
 
-    for sequence in ("<Control-MouseWheel>", "<Control-Button-4>", "<Control-Button-5>"):
-        panel.bind(sequence, zoom_wheel)
+    def scroll_sheet(index: int, event: tk.Event) -> str | None:
+        # Keep Shift+wheel for horizontal scrolling.
+        if isinstance(event.state, int) and event.state & 0x0001:
+            return None
+        if step := wheel_step(event):
+            panes[index].yview_scroll(-step, "pages")
+        return "break"
+
+    for wheel in ("MouseWheel", "Button-4", "Button-5"):
+        panel.bind(f"<Control-{wheel}>", zoom_wheel)
+        for index, pane in enumerate(panes):
+            # Handle the wheel before the HTML widget scrolls by single lines.
+            pane.html.bind(f"<Control-{wheel}>", zoom_wheel)
+            pane.html.bind(f"<{wheel}>", partial(scroll_sheet, index))
 
     def fit(style: str) -> None:
         show(page, style)

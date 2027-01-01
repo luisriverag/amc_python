@@ -43,6 +43,15 @@ _IMAGE_FILETYPES = (
 _SERVICE_ERRORS = (CatalogError, OSError, TypeError, ValueError, KeyError)
 
 
+def limit_grid_text(values: list[object], limit: int) -> None:
+    """Apply AMC's grid limit to detail columns while keeping identifiers visible."""
+    if limit:
+        for index, value in enumerate(values):
+            # Leave the number, formatted title and checkbox intact.
+            if index not in (0, 1, 4) and isinstance(value, str) and len(value) > limit:
+                values[index] = value[: limit - 1] + "…"
+
+
 def movie_row(movie: Movie) -> tuple[object, ...]:
     """Return the stable table values for one movie."""
     return (

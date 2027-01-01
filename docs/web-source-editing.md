@@ -4,6 +4,14 @@ Editors can open **Script Manager → Edit script** or **Preview HTML template**
 from the [web catalog](web.md). Both editors keep the text and its syntax
 colors in sync. Clear **Syntax colors** to use the plain editor.
 
+## Template files
+
+**New template** starts a blank draft. **Open template** reads a local UTF-8
+file (.tpl, .htm, .html or .txt) up to 16,384 characters. Both ask before
+discarding unsaved edits and detach the draft from the previous saved template.
+Use **Save As** for a named copy on the server or **Download template** to
+keep a .tpl file on your device without saving it on the server.
+
 ## Find text
 
 Focus the source, then press Ctrl+F or Command+F. Selected text on a single

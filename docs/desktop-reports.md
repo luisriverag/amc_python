@@ -31,7 +31,10 @@ zoom and first or last page commands.
 
 Choose **Full page**, **Two pages** or **Page width** to fit the preview to
 the window. For a fixed zoom, enter a percentage from 25 to 400 and press
-Enter. The plus and minus buttons adjust the zoom by ten percentage points.
+Enter. The viewer reads the leading digits as AMC does, so `145.5 %`
+starts at 145%. The plus and minus buttons adjust the zoom by ten percentage
+points. Roll the mouse wheel over a sheet to scroll by one screen at a
+time. In two-page view the sheet under the pointer scrolls independently.
 
 To print part of the report, enter **From page** and **To page** in the viewer.
 For nonconsecutive sheets, enable **Page list** and enter a list such as

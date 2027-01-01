@@ -287,3 +287,62 @@ def test_selected_cards_print_in_grayscale_with_long_fields_and_missing_cover(
     assert len(set(image.getextrema())) == 1 and image.getextrema()[0][0] < 128
     assert page.pdf(prefer_css_page_size=True).startswith(b"%PDF-")
     assert service.path.read_bytes() == before
+
+
+def test_amc_preview_views_keys_and_html_export(catalog_browser, tmp_path):
+    browser, base = catalog_browser
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title=f"Film {i}", country=f"Place {i}") for i in range(1, 6)])
+    page = browser.new_page(viewport={"width": 1200, "height": 850})
+    page.set_default_timeout(5000)
+    page.goto(
+        base
+        + "/print?layout=cards&scope=Selected&numbers=2,3,4,5,6&report_group=country&group_pages=1"
+    )
+    sheets = page.locator(".sheet")
+    assert sheets.count() == 5
+
+    def click(name):
+        page.locator("#preview-" + name).click()
+
+    number = page.locator("#preview-page")
+    click("next")
+    assert number.input_value() == "2"
+    click("prev")
+    assert number.input_value() == "1"
+    click("full")
+    assert sheets.first.bounding_box()["height"] < 850
+    click("two")
+    first, second = [sheets.nth(i).bounding_box() for i in (0, 1)]
+    assert first["y"] == second["y"] and first["x"] + first["width"] <= second["x"]
+    click("next")
+    assert number.input_value() == "3"
+    click("last")
+    assert number.input_value() == "5"
+    page.keyboard.press("Control+Home")
+    assert number.input_value() == "1"
+    page.keyboard.press("Control+End")
+    assert number.input_value() == "5"
+    click("first")
+    zoom = page.locator("#preview-percent")
+    zoom.fill("320")
+    zoom.press("Enter")
+    assert zoom.input_value() == "320"
+    click("larger")
+    assert zoom.input_value() == "330"
+    click("smaller")
+    assert zoom.input_value() == "320"
+    click("fit")
+    assert zoom.input_value() == "100"
+    with page.expect_download() as save:
+        click("html")
+    report = save.value.path().read_text(encoding="utf-8")
+    assert "preview-bar" not in report and "catalog-keys.js" not in report
+    assert "An example movie" not in report and "Film 5" in report
+    with page.expect_navigation():
+        click("refresh")
+    assert sheets.count() == 5
+    click("two")
+    page.emulate_media(media="print")
+    assert not page.locator("#preview-bar").is_visible()
+    assert sheets.nth(1).bounding_box()["y"] > sheets.first.bounding_box()["y"]

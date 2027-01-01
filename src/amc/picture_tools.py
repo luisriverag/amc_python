@@ -239,7 +239,7 @@ class _Files:
         folder = self.folder(pictures)
         if folder not in self._names:
             self._names[folder] = {child.name.casefold() for child in folder.iterdir()}
-        used, stem = self._names[folder], _safe_stem(name)
+        used, stem = self._names[folder], picture_stem(name)
         target, count = f"{stem}{suffix}", 2
         # An identical file can be shared, so repeated exports do not pile up copies.
         # Another program can add a file after the first look at the folder.
@@ -292,7 +292,8 @@ def _same_file(path: Path, data: bytes) -> bool:
         return False
 
 
-def _safe_stem(name: str) -> str:
+def picture_stem(name: str) -> str:
+    """Make a portable file stem for a copied or downloaded picture."""
     stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", name)[:80].strip(" .") or "picture"
     return "_" + stem if _RESERVED.match(stem) else stem
 

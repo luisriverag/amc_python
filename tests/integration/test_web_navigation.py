@@ -447,3 +447,81 @@ def test_classic_initials_and_local_submenu_wrap(workspace):
     assert page.locator(".command-bar summary:focus").inner_text() == "Display"
     page.keyboard.press("Escape")
     assert page.locator("#movie-1:focus").count()
+
+
+def test_toolbar_context_menu_tracks_workspace_and_classic_choices(workspace):
+    page, _ = workspace
+    page.get_by_role("button", name="Workspace", exact=True).click()
+    page.locator(".workspace-options").get_by_role("button", name="Classic AMC").click()
+    page.wait_for_selector(".classic-amc .catalog-split")
+    page.evaluate("""localStorage.setItem('amc-ui-bindings',JSON.stringify({bars:{
+        Extras:['extras:extras'],Movie:['Movie:Open movie'],Picture:['Picture:View Picture']
+    }}))""")
+    page.reload()
+    toolbar = page.locator(".movie-strip")
+    custom = page.locator(".binding-tools [role=toolbar]:visible")
+    assert custom.count() == 3
+    menu = page.locator(".toolbar-popup")
+    picture = toolbar.locator("[data-tool=picture]")
+    picture.click(button="right", force=True)
+    assert menu.get_by_role("button").all_text_contents() == [
+        "Preferences",
+        "Show Movie Toolbar",
+        "Show Picture Toolbar",
+        "Show Extras Toolbar",
+        "Show Status Bar",
+    ]
+    menu.get_by_text("Show Picture Toolbar").click()
+    assert not picture.is_visible()
+    assert custom.count() == 2
+    page.locator(".binding-tools [data-extras] button").press("Shift+F10")
+    menu.get_by_text("Show Extras Toolbar").click()
+    assert custom.count() == 1
+    main = toolbar.locator("[data-tool=next]")
+    main.press("Shift+F10")
+    assert menu.get_by_text("Show Picture Toolbar").get_attribute("aria-pressed") == "false"
+    page.keyboard.press("End")
+    page.keyboard.press("Enter")
+    assert not page.locator(".current-record").is_visible()
+    main.click(button="right")
+    menu.get_by_text("Show Movie Toolbar").click()
+    assert not main.is_visible()
+    assert not custom.count()
+    page.reload()
+    display = page.locator(".command-bar > details").nth(2)
+    display.locator(":scope > summary").click()
+    display.get_by_text("Workspace", exact=True).click()
+    restore = display.get_by_text("Show Movie Toolbar")
+    assert restore.get_attribute("aria-pressed") == "false"
+    restore.click()
+    assert main.is_visible()
+    assert custom.count() == 1
+    main.press("Shift+F10")
+    page.keyboard.press("Escape")
+    assert main.evaluate("e=>document.activeElement===e")
+    page.get_by_role("button", name="Workspace", exact=True).click()
+    options = page.locator(".workspace-options")
+    assert options.get_by_label("Show Movie Toolbar").is_checked()
+    assert not options.get_by_label("Show Status Bar").is_checked()
+    assert not options.get_by_label("Show Picture Toolbar").is_checked()
+    assert not options.get_by_label("Show Extras Toolbar").is_checked()
+    page.keyboard.press("Escape")
+    main.press("Shift+F10")
+    menu.get_by_text("Preferences", exact=True).click()
+    page.wait_for_url("**/preferences*")
+
+
+def test_catalog_refresh_preserves_filter_active_movie_and_selection(workspace, tmp_path):
+    page, base = workspace
+    page.goto(base + "/?q=Film&sort=title")
+    row = page.locator("#movie-2")
+    row.press("Space")
+    service = CatalogService(tmp_path / "Collection.json")
+    service.add(Movie(title="Film 99"))
+    with page.expect_navigation():
+        row.press("F5")
+    page.wait_for_selector("#movie-2:focus")
+    assert page.locator("[name=q]").input_value() == "Film"
+    assert page.locator("[name=sort]").input_value() == "title"
+    assert page.locator("#movie-52").is_visible()
+    assert row.locator("xpath=ancestor::tr").locator("input[form=batch-selection]").is_checked()

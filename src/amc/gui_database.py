@@ -46,8 +46,8 @@ _FROM = re.compile(rf"({_IDENTIFIER})(?:\s+AS\s+({_IDENTIFIER}))?", re.I)
 _TERM = re.compile(
     rf"(?:(?P<table>{_IDENTIFIER})\s*\.\s*)?(?P<field>{_IDENTIFIER})\s*"
     r"(?:(?P<null>IS\s+(?:NOT\s+)?NULL)\b|"
-    rf"IN\s*\(\s*(?P<items>{_LITERAL}(?:\s*,\s*{_LITERAL}){{0,2}})\s*\)|"
-    rf"BETWEEN\s+(?P<lower>{_LITERAL})\s+AND\s+(?P<upper>{_LITERAL})|"
+    rf"(?P<not_in>NOT\s+)?IN\s*\(\s*(?P<items>{_LITERAL}(?:\s*,\s*{_LITERAL}){{0,2}})\s*\)|"
+    rf"(?P<not_between>NOT\s+)?BETWEEN\s+(?P<lower>{_LITERAL})\s+AND\s+(?P<upper>{_LITERAL})|"
     rf"(?P<op><>|<=|>=|=|<|>|LIKE\b|CONTAINS\b)\s*(?P<value>{_LITERAL}))",
     re.I,
 )
@@ -119,18 +119,23 @@ def parse_conditions(
             items = [_value(item[0]) for item in _ITEM.finditer(match["items"])]
             if len(terms) + len(items) > len(web_sqlite.FILTERS):
                 raise ValueError("Choose a listed SQLite comparison or order.")
+            # NOT IN is a conjunction of inequalities. Keep each literal bound.
             if len(items) > 1:
-                if join == "AND":
+                connector = "AND" if match["not_in"] else "OR"
+                if join and join != connector:
                     raise ValueError("Choose a listed SQLite comparison or order.")
-                join = "OR"
-            terms.extend((name, "eq", item) for item in items[:-1])
-            op, value = "eq", items[-1]
+                join = connector
+            op = "ne" if match["not_in"] else "eq"
+            terms.extend((name, op, item) for item in items[:-1])
+            value = items[-1]
         elif match["lower"]:
-            if join == "OR" or len(terms) + 2 > len(web_sqlite.FILTERS):
+            negated = bool(match["not_between"])
+            connector = "OR" if negated else "AND"
+            if (join and join != connector) or len(terms) + 2 > len(web_sqlite.FILTERS):
                 raise ValueError("Choose a listed SQLite comparison or order.")
-            join = "AND"
-            terms.append((name, "ge", _value(match["lower"])))
-            op, value = "le", _value(match["upper"])
+            join = connector
+            terms.append((name, "lt" if negated else "ge", _value(match["lower"])))
+            op, value = ("gt" if negated else "le"), _value(match["upper"])
         else:
             op = ops[match["op"].upper()]
             value = _value(match["value"])
@@ -145,11 +150,11 @@ def parse_conditions(
             depth -= 1
             text = text.lstrip()[1:]
         if text:
-            connector = re.match(r"\s+(AND|OR)\s+(?=\S)", text, re.I)
-            if not connector or join and join != connector[1].upper():
+            separator = re.match(r"\s+(AND|OR)\s+(?=\S)", text, re.I)
+            if not separator or join and join != separator[1].upper():
                 raise ValueError("Choose a listed SQLite comparison or order.")
-            join = connector[1].upper()
-            text = text[connector.end() :]
+            join = separator[1].upper()
+            text = text[separator.end() :]
     if depth:
         raise ValueError("Choose a listed SQLite comparison or order.")
     return join == "OR", terms

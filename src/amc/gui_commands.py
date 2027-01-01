@@ -438,8 +438,18 @@ def ask_number(
                 button.focus_set()
         return "break"
 
-    for key in buttons:
+    def next_choice(index: int, step: int, _event: tk.Event) -> str:
+        # A Delphi radio group treats arrow keys as a change of choice.
+        button = list(buttons.values())[(index + step) % len(buttons)]
+        if button.instate(["!disabled"]):
+            button.invoke()
+            button.focus_set()
+        return "break"
+
+    for index, (key, button) in enumerate(buttons.items()):
         dialog.bind(f"<Alt-{shortcuts[key]}>", partial(resolve, key))
+        for arrow, step in (("Up", -1), ("Left", -1), ("Down", 1), ("Right", 1)):
+            button.bind(f"<{arrow}>", partial(next_choice, index, step))
     dialog.bind("<Alt-n>", select_number)
     dialog.bind("<Control-f>", find_free)
     destination.trace_add("write", validate)

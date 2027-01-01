@@ -294,6 +294,13 @@ def test_star_vintage():
     exact = count_by(movies, {}, field, group=False)
     assert [(r.name(), r.count) for r in exact.rows[:2]] == [("1999 · 8.1", 2), ("1999 · 8.4", 1)]
     drawing = draw_chart(exact)
+    bars = draw_chart(exact, "bars", legend=False)
+    first, second, third = bars.shapes
+    assert first.box[2] == second.box[0]
+    assert first.box[1] == second.box[1] < third.box[1]
+    assert second.box[2] - second.box[0] == pytest.approx(third.box[2] - third.box[0])
+    assert first.color != second.color
+    assert "1999 · 8.1" in hint_at(bars, 80, 87)
     assert len(drawing.shapes) == 6
     assert "1999 · 8.1" in hint_at(drawing, 80, 87)
     for ext in (".svg", ".png", ".csv"):

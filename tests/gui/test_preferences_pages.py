@@ -322,4 +322,9 @@ def test_star_vintage_in_statistics(window):
     view.group_box.invoke()
     assert len(view.drawing.shapes) == 2
     assert window._preferences.options.chart_field == "star_vintage"
+    view.chart.set("Bars")
+    view.changed()
+    segments = [shape for shape in view.drawing.shapes if shape.hint]
+    assert len(segments) == 2 and segments[0].box[2] == segments[1].box[0]
+    assert "2000 · 8.2" in segments[0].hint
     view.dialog.destroy()

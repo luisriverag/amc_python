@@ -8,7 +8,7 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 ### Desktop and web
 
 - Put Star Vintage at the top of Statistics with links for rating bands
-  and exact scores. Open the heat map by default for rated, dated movies.
+  and exact scores. Add stacked bars by year on desktop and web. Open the heat map by default for rated, dated movies.
 
 - Move Play beside Next Movie in browser details. Editors can stream a
   catalog video under the media root, seek and jump to File path if it fails.

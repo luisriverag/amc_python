@@ -151,6 +151,11 @@ a category reveals the chart toolbar directly above the graph. Chart type,
 grouping, label and copy commands follow the graph as you resize the panes.
 **General information** hides that toolbar and keeps the selected scope.
 
+Choose **Star Vintage (IMDb rating by year)** and **Bars** for a stacked bar
+per release year. Each segment counts movies in one rating band. Turn off
+grouping for exact ratings. Hover over a segment to read its count or
+choose **Automatic** to return to the heat map.
+
 Select **Pie chart** to compare
 categories. The largest categories get separate slices. Smaller ones can
 share an Others slice. A movie with multiple categories may contribute

@@ -148,6 +148,10 @@ def statistics_form(
         "by": "star_vintage",
         "chart": "auto",
     }
+    bar_options = {**vintage, "chart": "bars"}
+    if chosen == "star_vintage" and form.get("every") == "1":
+        bar_options["every"] = "1"
+    bars = html.escape(urlencode(bar_options), quote=True)
     bands = html.escape(urlencode(vintage), quote=True)
     exact = html.escape(urlencode({**vintage, "every": "1"}), quote=True)
     hidden = "".join(
@@ -158,7 +162,8 @@ def statistics_form(
     return (
         "<div class='vintage-links'><strong>Star Vintage (IMDb rating by year)</strong>"
         f"<a href='/statistics?{bands}#statistics-chart'>Rating bands</a>"
-        f"<a href='/statistics?{exact}#statistics-chart'>Exact ratings</a></div>"
+        f"<a href='/statistics?{exact}#statistics-chart'>Exact ratings</a>"
+        f"<a href='/statistics?{bars}#statistics-chart'>Bars</a></div>"
         f"<form action='/statistics' class='workflow-form' style='margin-bottom:1rem'>{hidden}"
         + _choice("by", "Count by", fields, chosen)
         + _choice("scope", "Movies", SCOPES, form.get("scope", "All"))

@@ -123,6 +123,10 @@ def draw_chart(
         # bars for unusually precise scores or implausibly long timelines.
         if len(scores) > 100 or len(years) * len(scores) > 6000 or len(years) > 200:
             kind = "bars"
+    if kind == "bars" and breakdown.field.kind == "vintage" and rows and len(rows) <= 6000:
+        cells = [r.vintage for r in rows if r.vintage]
+        if cells and len({c[0] for c in cells}) <= 200 and len({c[1] for c in cells}) <= 100:
+            kind = "vintage_bars"
     limit = {"bars": _MAX_BARS, "columns": _MAX_COLUMNS}.get(kind, len(rows))
     if len(rows) > limit:
         notes.append(say("First {shown} of {total} rows").format(shown=limit, total=len(rows)))
@@ -138,6 +142,10 @@ def draw_chart(
         if kind == "vintage":
             width, height, shapes, words = _vintage(
                 breakdown, rows, years, scores, say, width, labels
+            )
+        elif kind == "vintage_bars":
+            width, height, shapes, words = _vintage_bars(
+                breakdown, rows, say, width, legend, labels
             )
         elif kind == "share":
             width, height, shapes, words = _share(breakdown, rows, say, width, pie, legend, labels)
@@ -220,6 +228,70 @@ def _vintage(
                 )
             )
     return width, _TOP + 24 + 24 * len(years), shapes, words
+
+
+def _vintage_bars(
+    breakdown: Breakdown, rows: list[StatRow], say: Say, width: int, legend: bool, labels: bool
+) -> _Layout:
+    """Stack rating counts on one shared scale, so bar lengths compare years."""
+    groups: dict[int, list[StatRow]] = {}
+    scores = set()
+    for row in rows:
+        if row.vintage:
+            year, score = row.vintage
+            groups.setdefault(year, []).append(row)
+            scores.add(score)
+    totals = {year: sum(r.count for r in group) for year, group in groups.items()}
+    peak = max(totals.values())
+    left = 68
+    scale = (width - left - 2 * _EDGE - _measure(f"{peak:,}", 12)) / peak
+    shapes: list[Shape] = []
+    words: list[Words] = []
+    top = _TOP
+
+    def value(score: str) -> float:
+        return float(score.split("–")[0])
+
+    def color(score: str) -> str:
+        weight = (value(score) - 1) / 9
+        return "#%02x%02x%02x" % tuple(
+            round(a + (b - a) * weight) for a, b in zip((202, 232, 245), (8, 52, 119))
+        )
+
+    if legend:
+        columns = (width - 2 * _EDGE) // 84
+        for index, score in enumerate(sorted(scores, key=value)):
+            x = _EDGE + index % columns * 84
+            y = _TOP + index // columns * 21
+            shapes.append(Shape((x, y, x + 12, y + 12), color(score)))
+            words.append(Words(x + 17, y + 11, score, _INK))
+        top += math.ceil(len(scores) / columns) * 21 + 6
+    for year, group in groups.items():
+        words.append(Words(_EDGE, top + 14, str(year), _INK))
+        x_start = float(left)
+        for row in group:
+            assert row.vintage
+            score = row.vintage[1]
+            end = x_start + row.count * scale
+            box = (x_start, top, end, top + 20)
+            shapes.append(Shape(box, color(score), hint=_hint(breakdown, row, say), area=box))
+            count = f"{row.count:,}"
+            if labels and len(group) > 1 and end - x_start >= _measure(count, 12) + 8:
+                words.append(
+                    Words(
+                        (x_start + end) / 2,
+                        top + 14,
+                        count,
+                        _SURFACE if value(score) >= 6 else _INK,
+                        12,
+                        "middle",
+                    )
+                )
+            x_start = end
+        if labels:
+            words.append(Words(x_start + 6, top + 14, f"{totals[year]:,}", _INK))
+        top += _ROW
+    return width, top + _EDGE, shapes, words
 
 
 def _bars(

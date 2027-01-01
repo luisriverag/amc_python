@@ -31,7 +31,7 @@ from .collection_stats import (
 from .web_tools import SCOPES, _box, _choice, selected_input
 
 
-def _field(catalog: Catalog, form: Mapping[str, str]) -> str:
+def statistics_field(catalog: Catalog, form: Mapping[str, str]) -> str:
     if form.get("by"):
         return form["by"]
     if any(
@@ -67,7 +67,7 @@ def _count(catalog: Catalog, form: Mapping[str, str]) -> Breakdown:
     return count_by(
         catalog,
         catalog.metadata,
-        find_field(catalog.metadata, _field(catalog, form)),
+        find_field(catalog.metadata, statistics_field(catalog, form)),
         group=form.get("every") != "1",
         empty_months=form.get("hide_empty") != "1",
     )
@@ -140,7 +140,7 @@ def statistics_form(
         key: html.Value(field.name(html.translated))
         for key, field in stat_fields(catalog.metadata).items()
     }
-    chosen = find_field(catalog.metadata, _field(catalog, form)).key
+    chosen = find_field(catalog.metadata, statistics_field(catalog, form)).key
     # Keep the catalog selection and reset any previously saved chart style.
     vintage = {
         **catalog_query,
@@ -149,8 +149,6 @@ def statistics_form(
         "chart": "auto",
     }
     bar_options = {**vintage, "chart": "bars"}
-    if chosen == "star_vintage" and form.get("every") == "1":
-        bar_options["every"] = "1"
     bars = html.escape(urlencode(bar_options), quote=True)
     bands = html.escape(urlencode(vintage), quote=True)
     exact = html.escape(urlencode({**vintage, "every": "1"}), quote=True)
@@ -161,9 +159,9 @@ def statistics_form(
     )
     return (
         "<div class='vintage-links'><strong>Star Vintage (IMDb rating by year)</strong>"
-        f"<a href='/statistics?{bands}#statistics-chart'>Rating bands</a>"
-        f"<a href='/statistics?{exact}#statistics-chart'>Exact ratings</a>"
-        f"<a href='/statistics?{bars}#statistics-chart'>Bars</a></div>"
+        f"<a href='/statistics?{bars}#statistics-chart'>Stacked bars</a>"
+        f"<a href='/statistics?{bands}#statistics-chart'>Heat map</a>"
+        f"<a href='/statistics?{exact}#statistics-chart'>Exact ratings</a></div>"
         f"<form action='/statistics' class='workflow-form' style='margin-bottom:1rem'>{hidden}"
         + _choice("by", "Count by", fields, chosen)
         + _choice("scope", "Movies", SCOPES, form.get("scope", "All"))
@@ -204,15 +202,17 @@ def statistics_chart(
     missing = ""
     if breakdown.field.kind == "vintage" and not any(row.vintage for row in breakdown.rows):
         missing = "<p>Choose movies with a release year and a Rating from 1 to 10.</p>"
+    vintage = breakdown.field.kind == "vintage"
+    before = "<details class='chart-data'><summary>Chart data</summary>" if vintage else ""
+    after = "</details>" if vintage else ""
     title = html.escape(drawing.title)
     return (
         f"<section id='statistics-chart' style='margin-bottom:1rem;scroll-margin-top:5rem'><h2>{title}</h2>{missing}"
-        "<div class='table-scroll' style='background:#fff' tabindex='0' role='region' "
+        "<div class='table-scroll' style='background:#fff;max-height:68vh' tabindex='0' role='region' "
         "aria-label='Scrollable chart'>"
         f"{html.raw(render_svg(drawing))}</div>"
         f"<p>Download: {links}</p>"
-        "<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable table'>"
+        f"{before}<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable table'>"
         f"<table><caption class='sr-only'>{title}</caption><thead><tr>{headings}</tr></thead>"
-        f"<tbody>{body}</tbody></table></div>{more}</section>"
-        "<p>The tables below count the whole text of each field.</p>"
+        f"<tbody>{body}</tbody></table></div>{more}{after}</section>"
     )

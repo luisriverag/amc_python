@@ -410,6 +410,9 @@ def test_touch_star_vintage_and_classic_selection(tmp_path):
         page.set_default_timeout(10000)
         page.goto(base + "/statistics")
         assert page.locator("[name=by]").input_value() == "star_vintage"
+        assert page.locator("[name=chart]").input_value() == "bars"
+        assert not page.locator("main table:visible").count()
+        page.get_by_text("Chart data", exact=True).tap()
         assert "2001 · 8–8.9" in page.locator("body").inner_text()
         page.goto(base + "/statistics?by=category&chart=pie&scope=Selected&numbers=8")
         page.get_by_role("link", name="Exact ratings").tap()
@@ -417,11 +420,13 @@ def test_touch_star_vintage_and_classic_selection(tmp_path):
         assert page.locator("[name=numbers]").input_value() == "8"
         assert page.locator("[name=chart]").input_value() == "auto"
         assert "Star Vintage" in page.locator("svg title").first.text_content()
+        page.get_by_text("Chart data", exact=True).tap()
         assert "2001 · 8.3" in page.locator("body").inner_text()
-        page.get_by_role("link", name="Bars", exact=True).tap()
+        page.get_by_role("link", name="Stacked bars", exact=True).tap()
         page.wait_for_url("**chart=bars**")
-        assert page.locator("[name=every]").is_checked()
-        assert "2001 · 8.3" in page.locator("svg .amc-mark title").text_content()
+        assert not page.locator("[name=every]").is_checked()
+        assert "2001 · 8–8.9" in page.locator("svg .amc-mark title").text_content()
+        assert "100.0%" in page.locator("svg .amc-mark title").text_content()
         assert "chart=bars" in page.locator("a[href^='/statistics.svg']").get_attribute("href")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         assert page.locator("a[href^='/statistics.csv']").count()

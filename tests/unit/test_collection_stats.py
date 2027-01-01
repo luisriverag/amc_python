@@ -298,10 +298,27 @@ def test_star_vintage():
     first, second, third = bars.shapes
     assert first.box[2] == second.box[0]
     assert first.box[1] == second.box[1] < third.box[1]
-    assert second.box[2] - second.box[0] == pytest.approx(third.box[2] - third.box[0])
-    assert first.color != second.color
+    assert second.box[2] == third.box[2]
+    assert first.box[2] - first.box[0] == pytest.approx(2 * (second.box[2] - second.box[0]))
+    assert "66.7%" in first.hint and "100.0%" in third.hint
+    assert first.color == second.color != third.color  # Both decimal scores belong to band 8.
     assert "1999 · 8.1" in hint_at(bars, 80, 87)
     assert len(drawing.shapes) == 6
     assert "1999 · 8.1" in hint_at(drawing, 80, 87)
     for ext in (".svg", ".png", ".csv"):
         assert export_bytes(exact, ext)
+
+
+def test_vintage_bars_show_a_century_of_distributions():
+    movies = [
+        Movie(year=year, rating=score) for year in range(1925, 2025) for score in range(1, 11)
+    ]
+    data = count_by(movies, {}, find_field({}, "Star Vintage"))
+    drawing = draw_chart(data, "bars")
+    bars = [shape for shape in drawing.shapes if shape.hint]
+    assert len(bars) == 1000
+    assert len({bar.box[1] for bar in bars}) == 100
+    assert len({bar.color for bar in bars}) == 10
+    assert all("10.0%" in bar.hint for bar in bars)
+    assert bars[9].box[2] == bars[-1].box[2]
+    assert render_image(drawing).size == (drawing.width, drawing.height)

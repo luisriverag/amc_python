@@ -152,7 +152,9 @@ grouping, label and copy commands follow the graph as you resize the panes.
 **General information** hides that toolbar and keeps the selected scope.
 
 Choose **Star Vintage (IMDb rating by year)** and **Bars** for a stacked bar
-per release year. Each segment counts movies in one rating band. Turn off
+per release year. Each bar spans 100% of that year's rated movies. Segment
+widths show the share in each rating band. The number at the right is the
+yearly total. Turn off
 grouping for exact ratings. Hover over a segment to read its count or
 choose **Automatic** to return to the heat map.
 

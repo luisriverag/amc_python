@@ -363,16 +363,18 @@ appears in the chart and its image downloads. This needs no account and no JavaS
 The **Back to catalog** link restores your browsing state.
 
 **Star Vintage (IMDb rating by year)** appears at the top of **Statistics**.
-Choose **Rating bands** or **Exact ratings** to jump to the heat map for the
-current movie selection. Choose **Bars** for one horizontal bar per year.
-Its length shows the year's total. Each colored segment counts movies with
-that rating. Select **Exact ratings** before **Bars** to keep decimal scores.
-The same stacked view is available on desktop by choosing Star Vintage and Bars.
-The heat map opens by default when year and rating data
-are available and the browser has no saved chart preference. Each row is a release year and each column a
-rating band. Darker cells mean more movies. Hover over a cell or read the
-table for the count. Select **Show every value** for individual decimal
-ratings. A score of 10 has its own column. Movies missing a year or a
+Choose **Stacked bars** to compare distributions. Each release year gets
+one bar. The ten colors represent ratings 1–1.9 through 9–9.9 and 10.
+Each segment’s width shows its share of that year. The numbers inside are
+movie counts, with the yearly total at the right. Hover for the count and
+percentage. Years without rated movies have no bar. The chart scrolls inside
+its own panel. Expand **Chart data** for individual counts and **Summary
+tables** for the other statistics.
+
+Stacked bars open by default when year and rating data are available and
+the browser has no saved chart preference. Choose **Heat map** for one cell
+per rating band per year, or **Exact ratings** for individual decimal scores.
+Darker cells mean more movies. Movies missing a year or a
 valid score from 1 through 10 appear under **No value**. The chart uses
 the stored **Rating** field, which IMDb imports populate. It never queries
 IMDb or substitutes your personal rating. Other imports can populate

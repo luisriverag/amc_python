@@ -93,8 +93,11 @@ class StringList:
     def _key(self, text: str) -> str:
         return text if self.case_sensitive else text.casefold()
 
+    def _sort_key(self, text: str) -> tuple[str, str]:
+        return (text, "") if self.case_sensitive else _order(text)
+
     def sort(self) -> None:
-        self.items.sort(key=_order)
+        self.items.sort(key=self._sort_key)
 
     def insert(self, index: int, text: str) -> None:
         if not 0 <= index <= len(self.items):
@@ -107,7 +110,7 @@ class StringList:
     def add(self, text: str) -> int:
         index = len(self.items)
         if self.sorted:
-            index = bisect_right(self.items, _order(text), key=_order)
+            index = bisect_right(self.items, self._sort_key(text), key=self._sort_key)
         self.insert(index, text)
         return index
 
@@ -303,8 +306,11 @@ class StringList:
             other = values[0].items
             if member == "equals":
                 return items == other
-            if member == "addstrings":
-                for item in list(other):
+            if member in {"assign", "addstrings"}:
+                source = list(other)
+                if member == "assign":
+                    items.clear()
+                for item in source:
                     host.charge_list_text(item)
                     self.add(item)
                 return None

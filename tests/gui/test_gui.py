@@ -377,6 +377,7 @@ def test_window_removes_all_selected_movies_atomically():
 def test_window_sets_the_same_picture_for_all_selected_movies_atomically():
     window = _window()
     movies = [Movie(number=2, title="Two"), Movie(number=4, title="Four")]
+    window._report_batch = Mock()
     window.selected_movies = Mock(return_value=movies)
     with (
         patch("amc.gui.filedialog.askopenfilename", return_value="cover.jpg"),
@@ -389,10 +390,12 @@ def test_window_sets_the_same_picture_for_all_selected_movies_atomically():
     )
     assert "2 selected movies" in ask.call_args.args[1]
     window.refresh.assert_called_once_with()
+    window._report_batch.assert_called_once_with(2, 2)
 
 
 def test_window_set_pictures_ignores_missing_selection_and_cancelled_dialog():
     window = _window()
+    window._report_batch = Mock()
     window.selected_movies = Mock(return_value=[])
     window.set_pictures()
     window.service.set_picture_many.assert_not_called()
@@ -401,10 +404,12 @@ def test_window_set_pictures_ignores_missing_selection_and_cancelled_dialog():
     with patch("amc.gui.filedialog.askopenfilename", return_value=""):
         window.set_pictures()
     window.service.set_picture_many.assert_not_called()
+    window._report_batch.assert_not_called()
 
 
 def test_window_set_pictures_uses_the_chosen_storage_or_stops():
     window = _window()
+    window._report_batch = Mock()
     window.selected_movies = Mock(return_value=[Movie(number=2, title="Two")])
     with (
         patch("amc.gui.filedialog.askopenfilename", return_value="cover.jpg"),
@@ -415,6 +420,7 @@ def test_window_set_pictures_uses_the_chosen_storage_or_stops():
         window.set_pictures()
 
     window.service.set_picture_many.assert_called_once_with([(2, "cover.jpg")], storage="link")
+    window._report_batch.assert_called_once_with(1, 1)
 
 
 def test_window_assign_pictures_ignores_missing_selection():
@@ -429,6 +435,7 @@ def test_window_assign_pictures_ignores_missing_selection():
 def test_window_clears_pictures_for_all_selected_movies_atomically():
     window = _window()
     movies = [Movie(number=2, title="Two"), Movie(number=4, title="Four")]
+    window._report_batch = Mock()
     window.selected_movies = Mock(return_value=movies)
     with patch("amc.gui.messagebox.askyesno", return_value=True) as confirm:
         window.clear_pictures()
@@ -437,10 +444,12 @@ def test_window_clears_pictures_for_all_selected_movies_atomically():
     assert list(window.service.clear_picture_many.call_args.args[0]) == [2, 4]
     assert "2 selected movies" in confirm.call_args.args[1]
     window.refresh.assert_called_once_with()
+    window._report_batch.assert_called_once_with(2, 2)
 
 
 def test_window_clear_pictures_ignores_missing_selection_and_declined_confirmation():
     window = _window()
+    window._report_batch = Mock()
     window.selected_movies = Mock(return_value=[])
     window.clear_pictures()
     window.service.clear_picture_many.assert_not_called()
@@ -449,6 +458,7 @@ def test_window_clear_pictures_ignores_missing_selection_and_declined_confirmati
     with patch("amc.gui.messagebox.askyesno", return_value=False):
         window.clear_pictures()
     window.service.clear_picture_many.assert_not_called()
+    window._report_batch.assert_not_called()
 
 
 def test_window_save_as_ignores_cancel_and_saves_selection():

@@ -129,6 +129,8 @@ def test_language(tmp_path, body, expected):
     [
         ("a.CommaText := 'b,\"c d\",a'; s := a.CommaText;", 'b,"c d",a'),
         ("a.Add('b'); a.Add('A'); a.Sorted := True; a.Add('ab'); s := a.CommaText;", "A,ab,b"),
+        ("a.Add('a'); a.Add('Z'); a.Sorted := True; a.CaseSensitive := True; "
+         "a.Add('X'); b.Add('old'); b.Assign(a); a.Clear; b.Assign(b); s := b.CommaText;", "X,Z,a"),
         ("a.Add('10'); a.Add('9'); a.NaturalSort; s := a.CommaText;", "9,10"),
         ("a.Add('x'); a.Add('y'); a.Move(0, 1); b.AddStrings(a); "
          "if b.Equals(a) then s := b.CommaText;", "y,x"),

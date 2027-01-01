@@ -1547,6 +1547,34 @@ def test_assign_pictures_dialog_renders_a_row_per_selected_movie(real_root: tk.T
     dialogs[0].destroy()
 
 
+def test_assign_one_picture_retries_and_undoes_one_batch(real_root: tk.Tk, tmp_path: Path):
+    window = _open_window(real_root, tmp_path)
+    window.service.add(Movie(number=2, title="Aliens"))
+    window.selected_movies = lambda: list(window.service.catalog)
+    before = window.service.path.read_bytes()
+    picture = tmp_path / "cover.png"
+    picture.write_bytes(_png_bytes())
+    window.assign_pictures()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Assign pictures")
+    buttons = _buttons(dialog)
+    with patch("amc.gui.filedialog.askopenfilename", return_value=str(picture)):
+        buttons["Browse"].invoke()
+    with (
+        patch.object(window.service, "_write", side_effect=OSError("disk full")),
+        patch("amc.gui.messagebox.showerror") as error,
+    ):
+        buttons["Apply"].invoke()
+    error.assert_called_once()
+    assert dialog.winfo_exists() and window.service.path.read_bytes() == before
+    buttons["Apply"].invoke()
+    assert not dialog.winfo_exists()
+    assert "Updated 1 of 2 selected." in window._action_result
+    assert "Undo reverses the entire batch." in window._action_result
+    assert sum(bool(movie.picture) for movie in window.service.catalog) == 1
+    window.service.undo()
+    assert window.service.path.read_bytes() == before
+
+
 def test_import_media_dialog_inspects_and_adds_a_real_file(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
     media = tmp_path / "clip.mkv"

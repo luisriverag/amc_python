@@ -214,7 +214,29 @@ def test_offers_have_headings_and_addresses(tmp_path):
     assert offer.kind == "tree" and offer.more and offer.heading(0) == "Exact"
     assert offer.address(1) == "https://a.test/" and offer.address(2) == ""
     assert list(offer.groups()) == [("Exact", (0, 1)), ("Empty", ())]
+    assert list(seen[1][2].groups()) == [("Empty", ()), ("Exact", (0, 1))]
     assert list(seen[1][2]) == ["Alpha", "Beta", "More results…"]
+
+
+def test_sorted_root_choices_and_clear(tmp_path):
+    seen = []
+    script = tmp_path / "pick.ifs"
+    script.write_text(
+        "var a: string; begin PickTreeClear; PickTreeAdd('Middle', 'm'); "
+        "PickTreeAdd('Alpha', ''); PickTreeAdd('First', 'f'); PickTreeAdd('Zulu', ''); "
+        "PickTreeSort; PickTreeExec(a); PickTreeClear; PickTreeAdd('Zulu', ''); "
+        "PickTreeAdd('Last', 'l'); PickTreeAdd('Alpha', ''); PickTreeExec(a); end.",
+        encoding="utf-8",
+    )
+
+    def choose(title, message, labels):
+        seen.append(labels)
+        return 0
+
+    preview_catalog_script(script, Movie(1), choose_tree=choose)
+    assert list(seen[0].groups()) == [("Alpha", (0,)), ("", (1,)), ("Zulu", ())]
+    assert seen[0].address(1) == "m"
+    assert list(seen[1].groups()) == [("Zulu", (0,)), ("Alpha", ())]
 
 
 def test_groups_follow_a_sorted_list():

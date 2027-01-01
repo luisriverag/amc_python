@@ -672,6 +672,79 @@ def test_original_bdfci_uses_the_selected_xml_result(tmp_path, installer_scripts
     )
 
 
+def test_adapted_filmweb_cast_description_and_gallery(tmp_path):
+    """Use the host StringUtils1 helpers for this path in temporary copies only."""
+    from amc.supplementary import supplementary_rows
+
+    fixtures = ROOT / "tests/fixtures/scripts"
+    script = tmp_path / "Filmweb (PL).ifs"
+    for unit in fixtures.glob("*.pas"):
+        (tmp_path / unit.name).write_bytes(unit.read_bytes())
+    with ZipFile(PACK) as archive:
+        (tmp_path / "BatchCommon7552.pas").write_bytes(
+            archive.read("BatchCommon7552.pas").replace(b"StringUtils7552", b"StringUtils1")
+        )
+    script.write_bytes(
+        (fixtures / script.name)
+        .read_bytes()
+        .replace(
+            b"StringUtils7552, BatchCommon7552, ScorEpioNCommonScript",
+            b"StringUtils1, BatchCommon7552",
+        )
+    )
+    main, description, poster = json.loads(
+        (RECORDINGS / "Filmweb (PL).ifs.json").read_text(encoding="utf-8")
+    )
+    address = main["url"]
+    main["response"] += '<a href="/cast/actors">Cast</a><a href="/photos"><h2>Photos</h2></a>'
+    cast = {
+        "method": "GET",
+        "url": address + "/cast/actors",
+        "response": (
+            '<div class="filmFullCastSection__list">'
+            '<div class="filmFullCastSection__item castRoleListElement">'
+            '<div class="castRoleListElement__info"><span data-person-source>Jane Doe</span>'
+            "</div></div></div></section>"
+        ),
+    }
+    description["response"] = '<p class="descriptionSection__text--full">A test description.</p>'
+    photo = dict(poster, url="https://example.test/still.jpg")
+    gallery = {
+        "method": "GET",
+        "url": address + "/photos",
+        "response": '<section class="gallerySection GallerySection"><img data-photo="'
+        + photo["url"]
+        + '"></section>',
+    }
+    recording = tmp_path / "responses.json"
+    recording.write_text(
+        json.dumps([main, cast, description, gallery, photo, poster]), encoding="utf-8"
+    )
+    service = CatalogService(tmp_path / "catalog.json")
+    service.add(Movie(original_title="Example", url=address))
+    _, saved = preview_and_reopen(
+        service,
+        script,
+        {"actors": "Jane Doe", "description": "A test description."},
+        options={
+            "Aktualizacja": 1,
+            "CzasTrwaniaFilmu": 1,
+            "Komentarze": 0,
+            "OpisFilmu": 1,
+            "Zdjecia": 1,
+        },
+        parameters={"IleZdjec": "1"},
+        batch_static={"info3.2": "3.2.0"},
+        responses=recording,
+    )
+    (still,) = supplementary_rows(saved.get(1))
+    assert still.url == photo["url"] and still.title == "Zdjęcie"
+    assert (
+        saved.get(1).extras["native_supplementary_records"][0]["picture_base64"]
+        == photo["picture_base64"]
+    )
+
+
 def test_original_filmweb_updates_existing_url_with_no_description_available(
     tmp_path, installer_scripts
 ):

@@ -7,6 +7,12 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Sort standalone script choices alongside headings, including empty groups.
+  Script string lists now support `Assign` and honor case-sensitive sorting
+  when inserting new values.
+- Show the saved count and Undo hint after desktop picture batches, including
+  when only some of the selected movies received a poster.
+
 - Restore the Classic divider after automatic stretching, give the grid
   its own stretch preference and mute unavailable toolbar icons.
 - Add Star Vintage heat maps and exact rating counts by release year to

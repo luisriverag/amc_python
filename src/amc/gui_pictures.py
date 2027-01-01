@@ -715,6 +715,7 @@ def set_pictures(self: CatalogWindow) -> None:
         )
         return
     self.refresh()
+    self._report_batch(len(movies), len(movies))
 
 
 def assign_pictures(self: CatalogWindow) -> None:
@@ -839,6 +840,7 @@ def assign_pictures(self: CatalogWindow) -> None:
             return
         dialog.destroy()
         self.refresh()
+        self._report_batch(len(assignments), len(movies))
 
     buttons = ttk.Frame(dialog)
     buttons.grid(row=3, column=0, sticky="e", padx=8, pady=8)
@@ -870,6 +872,7 @@ def clear_pictures(self: CatalogWindow) -> None:
         )
         return
     self.refresh()
+    self._report_batch(len(movies), len(movies))
 
 
 def manage_pictures(self: CatalogWindow) -> None:

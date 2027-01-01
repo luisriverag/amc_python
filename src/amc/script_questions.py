@@ -24,6 +24,7 @@ class Offer(tuple[str, ...]):
     addresses: tuple[str, ...]
     # Whether the last label asks the script for more results.
     more: bool
+    alphabetical: bool
 
     def __new__(
         cls,
@@ -34,8 +35,10 @@ class Offer(tuple[str, ...]):
         places: Iterable[int] = (),
         addresses: Iterable[str] = (),
         more: bool = False,
+        alphabetical: bool = False,
     ) -> Offer:
         self = super().__new__(cls, labels)
+        self.alphabetical = alphabetical
         self.kind, self.more = kind, more
         self.headings, self.places = tuple(headings), tuple(places)
         self.addresses = tuple(addresses)
@@ -47,6 +50,18 @@ class Offer(tuple[str, ...]):
         for index in range(len(self) - self.more):
             place = self.places[index] if index < len(self.places) else -1
             members.setdefault(place, []).append(index)
+        if self.alphabetical:
+            # Empty headings and standalone choices take part in the same root sort.
+            roots: list[tuple[str, str, tuple[int, ...]]] = [
+                (self[i].casefold(), "", (i,)) for i in members.get(-1, ())
+            ]
+            roots.extend(
+                (label.casefold(), label, tuple(members.get(i, ())))
+                for i, label in enumerate(self.headings)
+            )
+            for _, heading, indices in sorted(roots, key=lambda root: root[0]):
+                yield heading, indices
+            return
         shown = [place for place in members if place >= 0]
         order: list[int] = list(range(len(self.headings)))
         if shown != sorted(shown):  # The script sorted the list.

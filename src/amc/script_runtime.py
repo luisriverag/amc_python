@@ -1016,6 +1016,7 @@ class _Host:
         self.tree_title = "Select a result"
         self.tree_more = ""
         self.tree_headings: list[str] = []
+        self.tree_sorted = False
         self.choices: list[_TreeChoice] = []
         self.retained_characters = 0
         for scope in [*self.units, self.scope]:
@@ -1785,6 +1786,7 @@ class _Host:
                     + ["More results…"] * bool(self.tree_more),
                     kind="tree",
                     headings=self.tree_headings,
+                    alphabetical=self.tree_sorted,
                     places=(item.heading for item in self.choices),
                     addresses=(item.address for item in self.choices),
                     more=bool(self.tree_more),
@@ -2262,6 +2264,7 @@ class _Host:
         if name == "picktreeclear" and not values:
             self.choices.clear()
             self.tree_headings.clear()
+            self.tree_sorted = False
             self.tree_more = ""
             return None
         if (
@@ -2288,6 +2291,7 @@ class _Host:
                 return self.tree_headings[item.heading].casefold(), item.heading, label
 
             self.choices.sort(key=alphabetic)
+            self.tree_sorted = True
             return None
         if name == "picktreecount" and not values:
             return len(self.choices) + len(self.tree_headings)

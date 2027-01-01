@@ -668,7 +668,10 @@ for the source comparisons, tests and remaining visual differences.
 - [ ] **Clarify batch actions.** Field edits and scripts now report saved
   counts and Undo. Group loans preview the expanded count. Automated
   checks cover cancellation, a failed field write, retry and Undo.
-  Verify the same behavior on installed builds and review picture batches.
+  Desktop poster assignment, replacement and removal now report how many
+  movies were saved out of the selection. A window test assigns one of two
+  posters, forces a failed save, retries and checks that Undo restores the
+  original catalog bytes. Repeat these checks on installed builds.
 - [ ] **Finish desktop and web visual design.** Define shared typography,
   spacing, focus states, and patterns for tables, filters, buttons, and feedback.
   Prototype catalog and movie-edit screens against the existing audit, then
@@ -746,9 +749,11 @@ installer scripts and representative revisions as runtime regression tests.
 - [x] **Support titled and paginated tree pickers.** The desktop shows
   script-provided titles and messages. All four `PickTreeExec` variants
   work, including pagination and duplicate addresses in recorded tests.
-- [ ] **Finish tree picker presentation.** Verify heading display and
-  group sorting against original AMC. Offline tests cover alphabetic sorting
-  with headings and preservation of the original result IDs.
+- [x] **Sort tree picker roots.** Desktop and web follow the recursive
+  `AlphaSort` in AMC’s `getscript_picktree.pas`. Empty headings and standalone
+  results sort together. Tests check child order, original result IDs,
+  pagination and clearing the sort for a new tree. Locale-specific collation
+  still needs comparison with a running Windows copy.
 - [ ] **Verify text and numeric helpers.** A table of tests now compares text,
   number, list and loop behaviour with the source code of the original. Repeat it
   with the original program. Bounded regex
@@ -776,7 +781,8 @@ installer scripts and representative revisions as runtime regression tests.
 - [ ] **Implement the shared string-list APIs.** A no-network preview sweep
   of the 242 installer scripts on a synthetic movie found 148 stopped first
   at a `TStringList` declaration. The runner now supports in-memory list
-  creation, text assignment, indexed access, and basic mutation. A follow-up
+  creation, text assignment, indexed access, mutation, independent copies
+  via `Assign`, and case-sensitive sorting and insertion. A follow-up
   sweep advanced past the declarations and exposed other blockers, including
   unsupported host calls. The runner now supports Pascal `var` parameters,
   text prompts, and loading script comments containing bytes outside CP1252.
@@ -836,8 +842,11 @@ Provider execution requires script-by-script verification.
   reopening and Undo. Verify live requests and equivalent results in original AMC.
 
 - [ ] **Extend verified provider coverage.** Use the [per-script ledger](script-results-v1.tsv)
-  to track recorded and live workflows for the retained importers. Test
-  Filmweb pages with descriptions and verify its cast and photo modes. Verify
+  to track recorded and live workflows for the retained importers. A simulated
+  Filmweb replay saves a description, cast and one gallery picture to JSON,
+  including failed write, retry, reopen and Undo. Temporary test copies use
+  the host StringUtils1 helpers and omit ScorEpioNCommonScript. Repeat with
+  the original shared units and a Polish catalog. Verify
   DVD Empire and Cineguide with the packaged units, then record live metadata
   and artwork where the provider allows requests. For each additional provider
   entering the support set, verify preview, apply, reopen, Undo and recovery

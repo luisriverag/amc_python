@@ -1,6 +1,12 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Rating bands": ("Intervalos de puntuación", "Tranches de notes"),
+    "Exact ratings": ("Puntuaciones exactas", "Notes exactes"),
+    "Choose movies with a release year and a Rating from 1 to 10.": (
+        "Elige películas con año de estreno y puntuación de 1 a 10.",
+        "Choisissez des films avec une année de sortie et une note de 1 à 10.",
+    ),
     "Select visible": ("Seleccionar visibles", "Sélectionner les lignes visibles"),
     "Clear visible": ("Desmarcar visibles", "Désélectionner les lignes visibles"),
     "Invert visible": ("Invertir selección visible", "Inverser la sélection visible"),

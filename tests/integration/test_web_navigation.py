@@ -408,7 +408,14 @@ def test_touch_star_vintage_and_classic_selection(tmp_path):
             viewport={"width": 390, "height": 780}, has_touch=True, is_mobile=True
         )
         page.set_default_timeout(10000)
-        page.goto(base + "/statistics?by=star_vintage&every=1")
+        page.goto(base + "/statistics")
+        assert page.locator("[name=by]").input_value() == "star_vintage"
+        assert "2001 · 8–8.9" in page.locator("body").inner_text()
+        page.goto(base + "/statistics?by=category&chart=pie&scope=Selected&numbers=8")
+        page.get_by_role("link", name="Exact ratings").tap()
+        page.wait_for_url("**#statistics-chart")
+        assert page.locator("[name=numbers]").input_value() == "8"
+        assert page.locator("[name=chart]").input_value() == "auto"
         assert "Star Vintage" in page.locator("svg title").first.text_content()
         assert "2001 · 8.3" in page.locator("body").inner_text()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

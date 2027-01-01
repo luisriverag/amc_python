@@ -122,7 +122,7 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         playwright.expect(page.locator("input[name=file_path]")).to_be_focused()
         page.goto(base + "/movie/2")
         page.locator("#play-movie").click()
-        page.wait_for_function('document.querySelector("#local-media video").currentTime > 0')
+        page.wait_for_function('() => document.querySelector("#local-media video").currentTime > 0')
         assert panel.get_by_text("Edit file path").is_hidden()
         page.keyboard.press("Escape")
         playwright.expect(panel).to_be_hidden()

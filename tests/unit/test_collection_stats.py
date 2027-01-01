@@ -298,9 +298,9 @@ def test_star_vintage():
     first, second, third = bars.shapes
     assert first.box[2] == second.box[0]
     assert first.box[1] == second.box[1] < third.box[1]
-    assert second.box[2] == third.box[2]
+    assert second.box[2] - second.box[0] == pytest.approx(third.box[2] - third.box[0])
     assert first.box[2] - first.box[0] == pytest.approx(2 * (second.box[2] - second.box[0]))
-    assert "66.7%" in first.hint and "100.0%" in third.hint
+    assert first.hint == "1999 · 8.1: 2" and third.hint == "2001 · 10: 1"
     assert first.color == second.color != third.color  # Both decimal scores belong to band 8.
     assert "1999 · 8.1" in hint_at(bars, 80, 87)
     assert len(drawing.shapes) == 6
@@ -319,6 +319,6 @@ def test_vintage_bars_show_a_century_of_distributions():
     assert len(bars) == 1000
     assert len({bar.box[1] for bar in bars}) == 100
     assert len({bar.color for bar in bars}) == 10
-    assert all("10.0%" in bar.hint for bar in bars)
+    assert all(bar.hint.endswith(": 1") for bar in bars)
     assert bars[9].box[2] == bars[-1].box[2]
     assert render_image(drawing).size == (drawing.width, drawing.height)

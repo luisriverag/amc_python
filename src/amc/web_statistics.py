@@ -141,28 +141,24 @@ def statistics_form(
         for key, field in stat_fields(catalog.metadata).items()
     }
     chosen = find_field(catalog.metadata, statistics_field(catalog, form)).key
-    # Keep the catalog selection and reset any previously saved chart style.
-    vintage = {
-        **catalog_query,
-        **{k: form[k] for k in ("scope", "numbers") if form.get(k)},
-        "by": "star_vintage",
-        "chart": "auto",
-    }
-    bar_options = {**vintage, "chart": "bars"}
-    bars = html.escape(urlencode(bar_options), quote=True)
-    bands = html.escape(urlencode(vintage), quote=True)
-    exact = html.escape(urlencode({**vintage, "every": "1"}), quote=True)
+    shortcut = ""
+    if chosen != "star_vintage":
+        vintage = {
+            **catalog_query,
+            **{k: form[k] for k in ("scope", "numbers") if form.get(k)},
+            "by": "star_vintage",
+            "chart": "bars",
+        }
+        link = html.escape(urlencode(vintage), quote=True)
+        shortcut = f"<p><a href='/statistics?{link}#statistics-chart'>Star Vintage (IMDb rating by year)</a></p>"
     hidden = "".join(
         f"<input type='hidden' name='{html.escape(key, quote=True)}' "
         f"value='{html.escape(value, quote=True)}'>"
         for key, value in catalog_query.items()
     )
     return (
-        "<div class='vintage-links'><strong>Star Vintage (IMDb rating by year)</strong>"
-        f"<a href='/statistics?{bars}#statistics-chart'>Stacked bars</a>"
-        f"<a href='/statistics?{bands}#statistics-chart'>Heat map</a>"
-        f"<a href='/statistics?{exact}#statistics-chart'>Exact ratings</a></div>"
-        f"<form action='/statistics' class='workflow-form' style='margin-bottom:1rem'>{hidden}"
+        shortcut
+        + f"<form action='/statistics' class='workflow-form' style='margin-bottom:1rem'>{hidden}"
         + _choice("by", "Count by", fields, chosen)
         + _choice("scope", "Movies", SCOPES, form.get("scope", "All"))
         + selected_input(form.get("numbers", ""))
@@ -177,7 +173,13 @@ def statistics_form(
 
 
 def statistics_chart(
-    catalog: Catalog, form: Mapping[str, str], catalog_query: Mapping[str, str], source: str
+    catalog: Catalog,
+    form: Mapping[str, str],
+    catalog_query: Mapping[str, str],
+    source: str,
+    *,
+    options: str = "",
+    summary: str = "",
 ) -> str:
     """Return the chart, its downloads and its numbers."""
     breakdown = _count(catalog, form)
@@ -202,17 +204,20 @@ def statistics_chart(
     missing = ""
     if breakdown.field.kind == "vintage" and not any(row.vintage for row in breakdown.rows):
         missing = "<p>Choose movies with a release year and a Rating from 1 to 10.</p>"
-    vintage = breakdown.field.kind == "vintage"
-    before = "<details class='chart-data'><summary>Chart data</summary>" if vintage else ""
-    after = "</details>" if vintage else ""
     title = html.escape(drawing.title)
+    extras = (
+        f"<p>Download: {links}</p>"
+        "<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable table'>"
+        f"<table><caption class='sr-only'>{title}</caption><thead><tr>{headings}</tr></thead>"
+        f"<tbody>{body}</tbody></table></div>{more}"
+    )
+    heading = f"<h2>{title}</h2>"
+    if options:
+        heading = ""
+        extras = f"<details class='chart-data'><summary>Options</summary>{options}{extras}{summary}</details>"
     return (
-        f"<section id='statistics-chart' style='margin-bottom:1rem;scroll-margin-top:5rem'><h2>{title}</h2>{missing}"
+        f"<section id='statistics-chart' style='margin-bottom:1rem;scroll-margin-top:5rem'>{heading}{missing}"
         "<div class='table-scroll' style='background:#fff;max-height:68vh' tabindex='0' role='region' "
         "aria-label='Scrollable chart'>"
-        f"{html.raw(render_svg(drawing))}</div>"
-        f"<p>Download: {links}</p>"
-        f"{before}<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable table'>"
-        f"<table><caption class='sr-only'>{title}</caption><thead><tr>{headings}</tr></thead>"
-        f"<tbody>{body}</tbody></table></div>{more}{after}</section>"
+        f"{html.raw(render_svg(drawing))}</div>{extras}</section>"
     )

@@ -2134,15 +2134,16 @@ def render_statistics(
         "<p>The tables below count the whole text of each field.</p>"
         f"<div class='stat-tables'>{''.join(sections)}</div>"
     )
-    chart = statistics_chart(catalog, form, query_values, source)
+    options = statistics_form(catalog, form, query_values)
     if vintage:
-        content = f"{chart}<details class='chart-data'><summary>Summary tables</summary>{totals}{tables}</details>"
+        content = statistics_chart(
+            catalog, form, query_values, source, options=options, summary=totals + tables
+        )
     else:
-        content = totals + chart + tables
+        content = options + totals + statistics_chart(catalog, form, query_values, source) + tables
     return _page(
         "Statistics",
         f"{app_header}<header><a href='{_catalog_back_link(catalog_query)}'>← Catalog</a><h1>Catalog statistics</h1></header><main>{_reload_notice(reload_error)}"
-        f"{statistics_form(catalog, form, query_values)}"
         f"{content}</main>",
     )
 
@@ -2272,9 +2273,8 @@ def _movie_detail(movie: Movie) -> dict[str, object]:
 def _page(title: str, body: str) -> str:
     return html.finish(f"""<!doctype html><html lang='{html.language()}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' type='image/png' href='/favicon.png'><title>AMC Python - {html.shown(title)}</title><style>
 :root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#48586a}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#48586a}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,main:focus-visible{{outline:3px solid #234f78;outline-offset:2px}}header a:focus-visible,header button:focus-visible{{outline-color:white}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
-.vintage-links{{display:flex;align-items:center;gap:.5rem 1rem;flex-wrap:wrap;padding:.65rem .9rem;background:var(--soft);border-left:3px solid var(--accent);margin-bottom:1rem}}
+#statistics-chart:has(.chart-data) svg{{display:block;width:100%;height:auto;min-width:540px}}
 .chart-data summary{{cursor:pointer;padding:.6rem;font-weight:600;background:var(--soft);color:var(--accent)}}
-.vintage-links a{{padding:.5rem 0;font-weight:600}}
 .catalog-links{{justify-content:flex-start;flex-wrap:wrap;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
 .editor-form{{display:grid;align-items:start}}.editor-form fieldset{{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem}}[data-drop-over]{{outline:3px dashed var(--accent);outline-offset:-3px}}dialog{{border:1px solid var(--line);border-radius:.85rem;max-width:min(92vw,28rem)}}.more-columns{{flex-basis:100%;grid-column:1/-1}}.more-columns>div{{display:flex;flex-wrap:wrap;gap:.35rem 1rem}}.editor-form label{{display:grid;gap:.2rem}}.editor-form label:has(>input[type=checkbox]){{display:flex;align-items:center}}.editor-form textarea{{font:inherit;width:100%}}.editor-form button{{justify-self:start}}.report-layout span{{display:block;border:1px solid var(--line);border-radius:4px;padding:.5rem}}
 .report-layout input:checked+span{{outline:2px solid var(--accent)}}

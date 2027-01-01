@@ -7,10 +7,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
-- Put Star Vintage at the top of Statistics with links for rating bands
-  and exact scores. Compare each year’s rating distribution in 100% stacked
-  bars on desktop and web. The web view opens the bars by default and
-  keeps the numerical tables collapsed.
+- Show one horizontal bar per release year in Star Vintage on desktop and
+  web. Each color counts movies in one rating band. The web view keeps
+  controls, downloads and tables under Options.
 
 - Move Play beside Next Movie in browser details. Editors can stream a
   catalog video under the media root, seek and jump to File path if it fails.

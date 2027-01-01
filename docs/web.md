@@ -362,19 +362,19 @@ as SVG, PNG, BMP or WMF, or the numbers as CSV. For a pie chart choose
 appears in the chart and its image downloads. This needs no account and no JavaScript.
 The **Back to catalog** link restores your browsing state.
 
-**Star Vintage (IMDb rating by year)** appears at the top of **Statistics**.
-Choose **Stacked bars** to compare distributions. Each release year gets
-one bar. The ten colors represent ratings 1–1.9 through 9–9.9 and 10.
-Each segment’s width shows its share of that year. The numbers inside are
-movie counts, with the yearly total at the right. Hover for the count and
-percentage. Years without rated movies have no bar. The chart scrolls inside
-its own panel. Expand **Chart data** for individual counts and **Summary
-tables** for the other statistics.
+**Star Vintage (IMDb rating by year)** shows one horizontal stacked bar per
+release year. A longer bar means more rated movies. Each color counts one
+rating band, from 1–1.9 through 9–9.9 and 10. Hover over a segment to read
+its count. The number at the end of each bar is the total for that year.
 
-Stacked bars open by default when year and rating data are available and
-the browser has no saved chart preference. Choose **Heat map** for one cell
-per rating band per year, or **Exact ratings** for individual decimal scores.
-Darker cells mean more movies. Movies missing a year or a
+![Sample catalog with five horizontal bars split by rating](star-vintage.png)
+
+The bars open by default when year and rating data are available and the
+browser has no saved chart preference. From another chart, follow the
+**Star Vintage** link above the controls. Expand **Options** below the bars
+to change the selection, download the chart or see the tables. Choose
+**Automatic** and **Show** for a heat map. **Show every value** gives
+individual decimal scores. Movies missing a year or a
 valid score from 1 through 10 appear under **No value**. The chart uses
 the stored **Rating** field, which IMDb imports populate. It never queries
 IMDb or substitutes your personal rating. Other imports can populate

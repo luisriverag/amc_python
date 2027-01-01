@@ -1,11 +1,6 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
-    "Stacked bars": ("Barras apiladas", "Barres empilées"),
-    "Heat map": ("Mapa de calor", "Carte thermique"),
-    "Chart data": ("Datos del gráfico", "Données du graphique"),
-    "Summary tables": ("Tablas de resumen", "Tableaux récapitulatifs"),
-    "Exact ratings": ("Puntuaciones exactas", "Notes exactes"),
     "Choose movies with a release year and a Rating from 1 to 10.": (
         "Elige películas con año de estreno y puntuación de 1 a 10.",
         "Choisissez des films avec une année de sortie et une note de 1 à 10.",

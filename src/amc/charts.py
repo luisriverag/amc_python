@@ -233,14 +233,16 @@ def _vintage(
 def _vintage_bars(
     breakdown: Breakdown, rows: list[StatRow], say: Say, width: int, legend: bool, labels: bool
 ) -> _Layout:
-    """Compare the rating distribution within each release year."""
+    """One horizontal stack per year, on a shared movie-count scale."""
     groups: dict[int, list[StatRow]] = {}
     for row in rows:
         if row.vintage:
             groups.setdefault(row.vintage[0], []).append(row)
-    totals = {year: sum(r.count for r in group) for year, group in groups.items()}
+    totals = {year: sum(row.count for row in group) for year, group in groups.items()}
+    peak = max(totals.values())
     left = 64
-    right = width - _EDGE - _measure(f"{max(totals.values()):,}", 12) - 10
+    right = width - _EDGE - _measure(f"{peak:,}", 12) - 10
+    scale = (right - left) / peak
     shapes: list[Shape] = []
     words: list[Words] = []
     top = _TOP
@@ -276,35 +278,20 @@ def _vintage_bars(
         top += 30
     for year, group in groups.items():
         words.append(Words(_EDGE, top + 14, str(year), _INK))
-        total = totals[year]
         start = float(left)
         accumulated = 0
         for row in group:
             assert row.vintage
             band = int(float(row.vintage[1].split("–")[0])) - 1
             accumulated += row.count
-            end = left + (right - left) * accumulated / total
-            box = (start, top, end, top + 19)
-            hint = _clean(
-                f"{row.name(say)}: {row.count:,} / {total:,} {say('Movies').lower()} ({row.count / total:.1%})"
-            )
+            end = left + scale * accumulated
+            box = (start, top, end, top + 18)
+            hint = _clean(f"{row.name(say)}: {row.count:,}")
             shapes.append(Shape(box, colors[band], hint=hint, area=box))
-            count = f"{row.count:,}"
-            if labels and len(group) > 1 and end - start >= _measure(count, 12) + 8:
-                words.append(
-                    Words(
-                        (start + end) / 2,
-                        top + 14,
-                        count,
-                        _SURFACE if band < 2 or band >= 7 else _INK,
-                        12,
-                        "middle",
-                    )
-                )
             start = end
         if labels:
-            words.append(Words(right + 7, top + 14, f"{total:,}", _INK))
-        top += 23
+            words.append(Words(start + 7, top + 14, f"{totals[year]:,}", _INK))
+        top += 24
     return width, top + _EDGE, shapes, words
 
 

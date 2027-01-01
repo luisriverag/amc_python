@@ -83,7 +83,7 @@ class StatField:
 
     @property
     def ordered(self) -> bool:
-        return self.kind in {"number", "real", "date"}
+        return self.kind in {"number", "real", "date", "vintage"}
 
 
 @dataclass(frozen=True)
@@ -97,6 +97,7 @@ class StatRow:
     merged: int = 0
     # The label is a text of this program, such as Yes, and not a value of the catalog.
     fixed: bool = dataclasses.field(default=False, compare=False)
+    vintage: tuple[int, str] | None = None
 
     def name(self, say: Say = str) -> str:
         if self.kind == "empty":
@@ -139,6 +140,10 @@ def stat_fields(metadata: dict[str, object]) -> dict[str, StatField]:
         fields[key] = StatField(
             key, label, kind, step=_STEPS.get(key, 1), drop_notes=key == "actors"
         )
+        if key == "rating":
+            fields["star_vintage"] = StatField(
+                "star_vintage", "Star Vintage (IMDb rating by year)", "vintage"
+            )
     for namespace in ("native", "amc_xml"):
         for item in _definitions(metadata, namespace):
             field = _custom_field(item)
@@ -444,6 +449,26 @@ def _count_dates(
     return rows
 
 
+def _vintages(movies: Sequence[Movie], grouped: bool) -> list[StatRow]:
+    """Rating is AMC's imported score. Never substitute the owner's user_rating."""
+    counts: dict[tuple[int, Decimal], int] = {}
+    missing = 0
+    for movie in movies:
+        score = _number(movie.rating)
+        if not movie.year or not 1 <= movie.year <= 9999 or score is None or not 1 <= score <= 10:
+            missing += 1
+            continue
+        key = (movie.year, Decimal(int(score)) if grouped else score)
+        counts[key] = counts.get(key, 0) + 1
+    rows = []
+    for (year, score), count in sorted(counts.items()):
+        label = f"{int(score)}–{int(score)}.9" if grouped and score < 10 else _plain(score)
+        rows.append(StatRow(f"{year} · {label}", count, vintage=(year, label)))
+    if missing:
+        rows.append(StatRow("", missing, "empty"))
+    return rows
+
+
 def count_by(
     movies: Iterable[Movie],
     metadata: dict[str, object],
@@ -459,7 +484,9 @@ def count_by(
     Numbers and dates that cannot be read count as "No value".
     """
     chosen = tuple(movies)
-    if field.kind == "date":
+    if field.kind == "vintage":
+        rows = _vintages(chosen, group)
+    elif field.kind == "date":
         rows = _count_dates(chosen, metadata, field, empty_months)
     elif field.kind in {"number", "real"}:
         rows = _count_numbers(chosen, metadata, field, group)

@@ -80,6 +80,7 @@ class DesktopOptions:
     whole_ratings: bool = False
     live_movie_row: bool = False
     expand_thumbnails: bool = True
+    classic_expand_grid: bool = True
     classic_amc: bool = False
     classic_extras: bool = True
     classic_divider: int = 300

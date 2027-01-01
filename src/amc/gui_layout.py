@@ -372,7 +372,19 @@ def _set_toolbar_icon(self: CatalogWindow, button: ttk.Button, name: str) -> Non
         self._toolbar_icons[name] = _tk_photo(
             glyph.resize((size, size), Image.Resampling.LANCZOS), master=self
         )
-    button.configure(image=self._toolbar_icons[name], compound="image" if self.classic else "left")
+        if self.classic:
+            # Preserve the alpha mask for custom PNGs and AMC bitmap strips.
+            icon_size = (size, size)
+            muted = glyph.convert("LA").convert("RGBA").resize(icon_size, Image.Resampling.LANCZOS)
+            muted.putalpha(muted.getchannel("A").point(lambda value: value // 2))
+            self._toolbar_icons["disabled:" + name] = _tk_photo(muted, master=self)
+    image = self._toolbar_icons[name]
+    if self.classic:
+        button.configure(
+            image=f"{image} disabled {self._toolbar_icons['disabled:' + name]}", compound="image"
+        )
+    else:
+        button.configure(image=image, compound="left")
 
 
 def _configure_toolbar(
@@ -587,7 +599,10 @@ def apply_layout(self: CatalogWindow) -> None:
     mode = self.layout.get()
     if self.last_pane_layout != mode:
         self.last_pane_layout = mode
-        self.stretched.set(mode == "Thumbnails" and self._preferences.options.expand_thumbnails)
+        self.stretched.set(
+            (mode == "Thumbnails" and self._preferences.options.expand_thumbnails)
+            or (self.classic and mode == "Table" and self._preferences.options.classic_expand_grid)
+        )
         if not self.undocked.get():
             self.picture_visible.set(mode in {"Details", "Poster"})
     if mode == "Thumbnails":
@@ -604,10 +619,12 @@ def apply_layout(self: CatalogWindow) -> None:
     self.html_view.pack_forget()
     details_visible = str(self.details_frame) in self.catalog_panes.panes()
     docked = self.picture_visible.get() and not self.undocked.get()
-    show_details = mode in {"Details", "HTML", "Thumbnails"}
+    show_details = mode in {"Details", "HTML", "Thumbnails"} or (self.classic and mode == "Table")
     hidden = self.stretched.get() or not (docked or show_details)
     if hidden:
         if details_visible:
+            if self.classic and self.catalog_panes.winfo_width() > 1:
+                self.saved_sash = self.catalog_panes.sashpos(0)
             self.catalog_panes.forget(self.details_frame)
     else:
         if not details_visible:
@@ -624,12 +641,16 @@ def apply_layout(self: CatalogWindow) -> None:
             )
         if mode == "HTML":
             self.html_view.pack(fill="both", expand=True)
-        elif mode in {"Details", "Thumbnails"}:
+        elif show_details:
             self.details_tabs.pack(side="left", fill="both", expand=True)
     if self.extras_dock:
         self.extras_dock.arrange()
     if self.classic:
         self._apply_movie_columns()
+        if not hidden and not details_visible and self.saved_sash:
+            # The restored pane's requested size is known only after packing its children.
+            self.update_idletasks()
+            self.catalog_panes.sashpos(0, self.saved_sash)
     self._keep_results_visible()
     self.show_selected()
     resize_state = "disabled" if hidden else "normal"

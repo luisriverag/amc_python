@@ -7,6 +7,12 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Restore the Classic divider after automatic stretching, give the grid
+  its own stretch preference and mute unavailable toolbar icons.
+- Add Star Vintage heat maps and exact rating counts by release year to
+  desktop, browser and command-line statistics.
+- Add optional SFTP uploads for local backups and portable archives.
+  Configure the [SFTP destination](docs/deployment.md#sftp-backups) once.
 - Restore the five Classic menus, nested grouping commands and desktop
   shortcut profile. Match the toolbar order, move Media above the titles
   and pair each title with its rating.

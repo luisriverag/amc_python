@@ -1349,6 +1349,32 @@ _COMMANDS = {
     "Automatic": ("Automático", "Automatique"),
     "Bars": ("Barras", "Barres"),
     "Columns": ("Columnas", "Colonnes"),
+    "Star Vintage (IMDb rating by year)": (
+        "Star Vintage (puntuación IMDb por año)",
+        "Star Vintage (note IMDb par année)",
+    ),
+    "Also upload via SFTP": ("Subir también por SFTP", "Envoyer aussi par SFTP"),
+    "SFTP upload complete.": ("Carga SFTP completada.", "Envoi SFTP terminé."),
+    "Invalid AMC_BACKUP_SFTP server.": (
+        "Servidor AMC_BACKUP_SFTP no válido.",
+        "Serveur AMC_BACKUP_SFTP non valide.",
+    ),
+    "SFTP cannot upload this file name. The local backup was kept.": (
+        "SFTP no admite este nombre de archivo. Se conservó la copia local.",
+        "Nom de fichier incompatible avec SFTP. La sauvegarde locale est conservée.",
+    ),
+    "SFTP upload failed. The local backup was kept. Check the SFTP client, host key, login and destination folder.": (
+        "Falló la carga SFTP. Se conservó la copia local. Comprueba el cliente SFTP, la clave del servidor, el usuario y la carpeta de destino.",
+        "Échec de l’envoi SFTP. La sauvegarde locale est conservée. Vérifiez le client SFTP, la clé du serveur, le compte et le dossier de destination.",
+    ),
+    "Set AMC_BACKUP_SFTP to sftp://user@host:port/folder without a password.": (
+        "Configura AMC_BACKUP_SFTP con sftp://usuario@servidor:puerto/carpeta sin contraseña.",
+        "Définissez AMC_BACKUP_SFTP sur sftp://utilisateur@serveur:port/dossier sans mot de passe.",
+    ),
+    "Stretch the list in Classic grid view": (
+        "Expandir la lista en la cuadrícula clásica",
+        "Étendre la liste en vue grille classique",
+    ),
     "Parts of a whole": ("Partes de un total", "Parts d’un total"),
     "Count by": ("Contar por", "Compter par"),
     "Group values": ("Agrupar valores", "Grouper les valeurs"),

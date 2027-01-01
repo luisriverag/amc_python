@@ -340,6 +340,17 @@ chart, then select **Show**. Custom fields and Extra fields are in the list too.
 as SVG or PNG, or the numbers as CSV. This needs no account and no JavaScript.
 The **Back to catalog** link restores your browsing state.
 
+**Star Vintage** is under **Statistics → Count by**. Choose **Automatic**
+and **Show** for a heat map. Each row is a release year and each column a
+rating band. Darker cells mean more movies. Hover over a cell or read the
+table for the count. Select **Show every value** for individual decimal
+ratings. A score of 10 has its own column. Movies missing a year or a
+valid score from 1 through 10 appear under **No value**. The chart uses
+the stored **Rating** field, which IMDb imports populate. It never queries
+IMDb or substitutes your personal rating. Other imports can populate
+Rating from a different source. Very large matrices fall back to bars.
+Download CSV for every year and score combination present.
+
 **Loans** lists the borrowers and the movies on loan. Choose a name to see
 that person's movies. When you are signed in, you can also check movies out and
 in, and add or delete borrowers. The check boxes include movies with the same

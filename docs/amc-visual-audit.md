@@ -302,3 +302,27 @@ where present so users can distinguish open catalogs.
    keyboard cues visible. Compare crops of borders, text baselines,
    separators and icons before assigning pixel tolerances. Record native
    Windows, Linux and macOS results separately.
+
+## Display preferences and browsing context
+
+This follow-up compares the retained source and the Python implementation.
+The evidence covers controls and automated interactions. Native Windows
+rendering, screen readers and physical phones still require manual checks.
+
+| Original reference | Result and remaining differences |
+| --- | --- |
+| `options.dfm` icon set and color type, `main.dfm` ToolbarMain and PopupMovieList | The Classic toolbar accepts an AMC bitmap strip or PNG overrides. Disabled icons use a muted grayscale copy with the transparency mask retained. Separate light and dark blends and optional icons on every menu item remain different. Shift+F10 opens the popup at the focused row. |
+| `main.pas` ActionStretchListExecute and AutoStretchList | AMC remembers the previous left width and applies independent grid and thumbnail switches. Classic now has both switches. Turn off grid stretch to keep details beside the grid. Returning from a stretched layout restores the divider. Grid field selection, column order and per-cell truncation are separate from stored values. |
+| `options.dfm` CBCheckboxes, CBHotTrack, CBCheckboxesColor and CBCheckboxesInThumbs | Table and thumbnail checks update the same movie. Checked and selected scopes can differ in export and scripts. The original color tags are available on rows or checkboxes. Custom per-tag palettes and AMC hover tracking remain differences. Check the separate confirmation preferences for removal and Undo. |
+| `framemovieextras.dfm` selected items, sort and renumber actions | The Extras list supports checked and unchecked selections, repeated group membership, saved columns, thumbnails and sorting with Undo. Renumber changes the order within a movie. Delete uses its own confirmation setting. |
+| `options.dfm` CBSoftBorders, CBLogo and CBEnhScrollbars | Keep platform borders and scrollbars for theme and input compatibility. A startup logo and alternate scrollbar artwork are cosmetic differences. The current preset prioritizes command order and reading space. |
+
+The [desktop display tests](../tests/gui/test_gui_display.py) exercise
+saved views on catalog switch and restart, missing rows, renumbering,
+selection after reload, and the visible position after editing. The
+[Classic tests](../tests/gui/test_gui_classic.py) check grid and thumbnail
+stretch independently. The [Extras suite](../tests/gui/test_gui_extras_view.py)
+checks grouping, checked state, sorting and saved options. The
+[Chromium touch test](../tests/integration/test_web_navigation.py) uses a
+390 × 780 emulated touch viewport to verify chart scrolling and selection
+with a single tap.

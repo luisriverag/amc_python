@@ -305,3 +305,21 @@ def test_natural_sort_preference_refreshes_open_list(window: CatalogWindow, tmp_
         assert load_preferences(tmp_path / "p.json").title_style.natural_sort
     finally:
         use_title_style(STANDARD)
+
+
+def test_star_vintage_in_statistics(window):
+    window.service.add_many(
+        [Movie(title="A", year=2000, rating=8.5), Movie(title="B", year=2000, rating=8.2)]
+    )
+    view = StatisticsWindow(window)
+    view.dialog.update()
+    view.field_list.selection_clear(0, "end")
+    view.field_list.selection_set(
+        view.field_list.get(0, "end").index("Star Vintage (IMDb rating by year)")
+    )
+    view.changed()
+    assert len(view.drawing.shapes) == 1 and view.rows[1][1] == "2"
+    view.group_box.invoke()
+    assert len(view.drawing.shapes) == 2
+    assert window._preferences.options.chart_field == "star_vintage"
+    view.dialog.destroy()

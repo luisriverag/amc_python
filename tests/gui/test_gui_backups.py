@@ -328,3 +328,20 @@ def test_menu_opens_the_window(window):
     assert dialog.title() == "Backups"
     dialog.event_generate("<Escape>")
     window.winfo_toplevel().update()
+
+
+def test_desktop_upload_is_opt_in(window, monkeypatch):
+    monkeypatch.setenv("AMC_BACKUP_SFTP", "sftp://backup@host/out")
+    dialog = _open(window)
+    assert not dialog.upload.get()
+    dialog.upload.set(True)
+    with patch("amc.gui_backups.SftpBackup.send") as send:
+        dialog.buttons["Back Up Now"].invoke()
+        _wait(window, dialog)
+        until = time.monotonic() + 10
+        while dialog.buttons["Back Up Now"].instate(["disabled"]) and time.monotonic() < until:
+            window.update()
+            time.sleep(0.02)
+        assert not dialog.buttons["Back Up Now"].instate(["disabled"])
+        send.assert_called_once()
+        assert send.call_args.args[0].read_bytes() == window.service.path.read_bytes()

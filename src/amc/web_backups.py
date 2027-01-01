@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode
 
@@ -20,6 +21,7 @@ from .backups import (
     size_text,
 )
 from .picture_access import PictureAccess
+from .sftp_backup import SftpBackup
 from .web_edit import check_file_mark, file_mark, post_form, text_input
 from .web_workflows import SAFE_NAME, backup_path
 from .write_guard import revision
@@ -53,10 +55,15 @@ def backups_page(service: CatalogService, csrf: str, query: str = "") -> str:
         )
     if lost := lost_places(service.path):
         body += f"<p>Folders with other backups that cannot be reached now: {len(lost)}.</p>"
+    upload = ""
+    if os.environ.get("AMC_BACKUP_SFTP"):
+        upload = "<label><input type='checkbox' name='sftp' value='1'> Also upload via SFTP</label>"
     body += post_form(
         "/manage/backup",
         csrf,
-        text_input("name", "Backup name (blank uses the date)") + "<button>Create backup</button>",
+        text_input("name", "Backup name (blank uses the date)")
+        + upload
+        + "<button>Create backup</button>",
     )
     body += "<p><a href='/manage/backup/report'>Files that a portable archive does not hold</a></p>"
     if not copies:
@@ -157,13 +164,16 @@ def download(service: CatalogService, query: str) -> tuple[str, str, bytes]:
 
 def make_backup(service: CatalogService, form: dict[str, str]) -> None:
     name = form.get("name", "").strip()
+    remote = SftpBackup.configured() if form.get("sftp") == "1" else None
     if not name:
-        service.back_up_now()
-        return
-    target = backup_path(service, name)
-    if target.exists():
-        raise ValueError("That backup name already exists.")
-    service.backup(target)
+        target = service.back_up_now()
+    else:
+        target = backup_path(service, name)
+        if target.exists():
+            raise ValueError("That backup name already exists.")
+        service.backup(target)
+    if remote:
+        remote.send(target)
 
 
 def restore_backup(service: CatalogService, form: dict[str, str]) -> None:

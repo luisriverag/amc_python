@@ -181,3 +181,24 @@ def test_classic_editor_field_coverage():
         return sorted(key for _, rows in groups for row in rows for key in row)
 
     assert keys(_CLASSIC_FIELD_GROUPS) == keys(_EDIT_FIELD_GROUPS)
+
+
+def test_grid_and_thumbnail_stretch_are_independent(real_root, tmp_path):
+    save_preferences(
+        GuiPreferences(options=DesktopOptions(classic_amc=True, classic_expand_grid=False)),
+        tmp_path / "prefs.json",
+    )
+    w = _open_window(real_root, tmp_path)
+    w.classic_bar.buttons["Grid"].invoke()
+    real_root.update()
+    assert not w.stretched.get() and w.details_tabs.winfo_ismapped()
+    w.catalog_panes.sashpos(0, 320)
+    real_root.update()
+    position = w.catalog_panes.sashpos(0)
+    w.classic_bar.buttons["Thumbnails"].invoke()
+    real_root.update()
+    assert w.stretched.get() and not w.details_tabs.winfo_ismapped()
+    w.classic_bar.buttons["Grid"].invoke()
+    real_root.update()
+    assert abs(w.catalog_panes.sashpos(0) - position) < 5
+    assert "disabled" in str(w.classic_bar.buttons["Save"].cget("image"))

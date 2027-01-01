@@ -390,3 +390,36 @@ def test_classic_menu_depth_and_density(workspace):
     page.locator("#select-page").check()
     page.locator(".selection-toggle").click()
     assert page.locator("#batch-count").is_visible()
+
+
+def test_touch_star_vintage_and_classic_selection(tmp_path):
+    """Check that the chart scrolls inside its panel and the selection toggle takes one tap."""
+    if not shutil.which("chromium"):
+        pytest.skip("requires Chromium")
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "Stars.json")
+    service.add_many(
+        [Movie(title=f"Film {number}", year=2001, rating=number + 0.3) for number in range(1, 10)]
+    )
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page(
+            viewport={"width": 390, "height": 780}, has_touch=True, is_mobile=True
+        )
+        page.set_default_timeout(10000)
+        page.goto(base + "/statistics?by=star_vintage&every=1")
+        assert "Star Vintage" in page.locator("svg title").first.text_content()
+        assert "2001 · 8.3" in page.locator("body").inner_text()
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert page.locator("a[href^='/statistics.csv']").count()
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill(EDITOR)
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.get_by_role("button", name="Workspace", exact=True).tap()
+        page.locator(".workspace-options").get_by_role("button", name="Classic AMC").tap()
+        page.wait_for_selector(".classic-amc")
+        page.locator(".selection-toggle").tap()
+        assert page.locator("#selection-tools").is_visible()
+        browser.close()

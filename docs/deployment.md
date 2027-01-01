@@ -390,6 +390,50 @@ then replace the configured host catalog and restore its image layout.
 To upgrade, update the checkout and run `docker compose up --build --wait`
 again. Use `docker compose logs amc` if startup fails.
 
+### SFTP backups
+
+SFTP is optional. It uses the OpenSSH `sftp` client directly and needs
+no SCP command or remote shell. Set up a dedicated account with permission
+to upload and rename files in an existing directory. Check the server's
+host key with its administrator and put the verified entry in `known_hosts`.
+For a nonstandard port use the OpenSSH `[host]:port` format. A login password
+in the URL is rejected. Interactive prompts are disabled.
+
+**Docker editor on Linux.** Outside the catalog and checkout, create a
+private directory containing only `id` (the private SSH key) and
+`known_hosts`. The user identified by `AMC_UID` must be able to read both.
+Give the key mode 600 and ensure the matching public key is authorized
+on the backup server. Add these settings to the editor's existing `.env`,
+replacing its previous `COMPOSE_FILE` line and substituting your own paths.
+
+```dotenv
+COMPOSE_FILE=compose.editor.yaml:compose.sftp.yaml
+AMC_BACKUP_SFTP=sftp://backup@nas.local:22/catalogs
+AMC_BACKUP_SFTP_DIR=/home/me/.config/amc-sftp
+```
+
+Run `docker compose up -d --build`. The overlay mounts only this directory
+read-only and sets the client paths. Rebuild if you change the editor UID.
+The LAN configuration helper resets COMPOSE_FILE when run again.
+Open **Manage catalog → Backups**, check **Also upload via SFTP**, then
+choose **Create backup**. Editors can request the upload. The browser
+cannot supply a server address, key or remote path.
+
+For the desktop app or CLI, install OpenSSH and set `AMC_BACKUP_SFTP`
+in the process environment. The client can use the current SSH agent
+and standard known hosts. For dedicated files also set
+`AMC_BACKUP_SFTP_KEY` and `AMC_BACKUP_SFTP_KNOWN_HOSTS` to their paths.
+In the desktop **Backups** window check **Also upload via SFTP** before
+**Back Up Now**. For scheduled jobs, see [CLI examples](cli.md#sftp-uploads).
+
+A normal backup copies only the catalog. Use a portable archive for
+linked artwork. Each successful transfer gets a unique name. Uploads
+use a temporary `.part` name and rename on completion. If a transfer
+fails, the local copy stays available and a partial remote file can
+remain. Local rotation never deletes remote files. Set retention on
+the backup server. To restore, download the completed file and follow
+the usual local restore instructions. Verify a test restore first.
+
 ## Tagged container images
 
 Container images retain Cosign signing independently of the

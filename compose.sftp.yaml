@@ -1,0 +1,17 @@
+# Optional overlay for compose.editor.yaml. Keep SSH material outside the catalog.
+services:
+  amc:
+    build:
+      args:
+        AMC_UID: ${AMC_UID:-10001}
+    environment:
+      AMC_BACKUP_SFTP: ${AMC_BACKUP_SFTP:?Set the SFTP destination}
+      AMC_BACKUP_SFTP_KEY: /run/amc-sftp/id
+      AMC_BACKUP_SFTP_KNOWN_HOSTS: /run/amc-sftp/known_hosts
+    volumes:
+      - type: bind
+        source: ${AMC_BACKUP_SFTP_DIR:?Set the directory containing id and known_hosts}
+        target: /run/amc-sftp
+        read_only: true
+        bind:
+          create_host_path: false

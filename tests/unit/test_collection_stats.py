@@ -273,3 +273,28 @@ def test_numbers_export_as_csv_and_text():
     ]
     breakdown = count_by([Movie(title="A\tB")], {}, find_field({}, "title"))
     assert rows_text(table_rows(breakdown)).splitlines()[1] == "A B\t1\t100.0%"
+
+
+def test_star_vintage():
+    movies = [
+        Movie(year=1999, rating=8.1, user_rating=2),
+        Movie(year=1999, rating=8.4),
+        Movie(year=1999, rating=8.1),
+        Movie(year=2001, rating=10),
+        Movie(year=2001, user_rating=8),
+        Movie(rating=7),
+    ]
+    field = find_field({}, "Star Vintage")
+    result = count_by(movies, {}, field)
+    assert [(r.name(), r.count) for r in result.rows] == [
+        ("1999 · 8–8.9", 3),
+        ("2001 · 10", 1),
+        ("No value", 2),
+    ]
+    exact = count_by(movies, {}, field, group=False)
+    assert [(r.name(), r.count) for r in exact.rows[:2]] == [("1999 · 8.1", 2), ("1999 · 8.4", 1)]
+    drawing = draw_chart(exact)
+    assert len(drawing.shapes) == 6
+    assert "1999 · 8.1" in hint_at(drawing, 80, 87)
+    for ext in (".svg", ".png", ".csv"):
+        assert export_bytes(exact, ext)

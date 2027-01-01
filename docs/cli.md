@@ -143,6 +143,10 @@ if the change deletes values.
 `custom-fields adopt Price --type Integer` moves one to a new custom field in every movie that
 has it. `--tag` and `--label` choose other names.
 
+Use `amc -c movies.json stats --by star_vintage --every-value --output stars.svg`
+for exact scores by release year. Omit `--every-value` to group by whole
+stars. CSV, PNG, checked movies and filtered selections use the same counts.
+
 To count movies by a field, run `amc -c movies.json stats --by country`.
 Use names such as `media_type`, `decade`, `custom:Shelf` or `extra:category`.
 Add `--output chart.svg` to save a chart. Use `.png` for a picture or `.csv` for the numbers.
@@ -665,3 +669,18 @@ entry is available. The script receives the value and can disclose it.
 Review scripts and explicitly allow only trusted live hosts. Avoid secrets
 in command arguments and settings. Common credential parameter names are
 omitted on settings save. Review and rotate any credentials in old files.
+
+## SFTP uploads
+
+After [configuring the SFTP destination](deployment.md#sftp-backups),
+add `--sftp` to one of these commands. Without the flag they stay local.
+
+```sh
+amc -c movies.json backup --sftp
+amc -c movies.json portable pack movies.zip --sftp
+amc -c movies.json portable rotate /backups --keep 7 --sftp
+```
+
+The client prints the remote name on stderr after a successful rename.
+Transfer errors return a nonzero exit status. The rotation count applies
+to the local archive folder only.

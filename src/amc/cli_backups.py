@@ -22,6 +22,7 @@ from .backups import (
     size_text,
 )
 from .restore_preview import preview_restore
+from .sftp_backup import SftpBackup
 
 BACKUP_COMMANDS = ("portable", "backup", "backups", "recover-latest", "restore")
 
@@ -58,6 +59,10 @@ def add_backup_commands(commands: Any) -> None:
         "destination", type=Path, nargs="?", help="default: a dated copy beside the catalog"
     )
     backup.add_argument("--replace", action="store_true", help="replace an existing file")
+    for command in (backup, portable):
+        command.add_argument(
+            "--sftp", action="store_true", help="also upload this backup to AMC_BACKUP_SFTP"
+        )
     listing = commands.add_parser("backups", help="list the backups of the catalog, and check them")
     listing.add_argument(
         "--folder", action="append", type=Path, default=[], help="also look in this folder"
@@ -88,13 +93,18 @@ def run_backup_command(args: argparse.Namespace) -> int:
     if args.command == "portable":
         _portable(args, catalog)
     elif args.command == "backup":
+        remote = SftpBackup.configured() if args.sftp else None
         service = CatalogService(catalog)
         if args.destination is None:
-            print(service.back_up_now())
+            target = service.back_up_now()
+            print(target)
         elif args.destination.exists() and not args.replace:
             raise ValueError(f"{args.destination} already exists. Use --replace to replace it.")
         else:
-            service.backup(args.destination)
+            target = args.destination
+            service.backup(target)
+        if remote:
+            print("SFTP", remote.send(target), file=sys.stderr)
     elif args.command == "backups":
         _list(args, catalog)
     elif args.command == "recover-latest":
@@ -113,6 +123,9 @@ def _portable(args: argparse.Namespace, catalog: Path) -> None:
         scheduled_backup,
     )
 
+    if args.sftp and args.action not in ("pack", "rotate"):
+        raise ValueError("--sftp requires portable pack or rotate.")
+    remote = SftpBackup.configured() if args.sftp else None
     templates, scripts = tuple(args.template), tuple(args.script)
     if args.recover_legacy_extras and args.action != "restore":
         raise ValueError("--recover-legacy-extras requires portable restore")
@@ -130,6 +143,8 @@ def _portable(args: argparse.Namespace, catalog: Path) -> None:
             leave_out_missing=args.leave_out_missing,
         )
         remember_archive(catalog, args.destination)
+        if remote:
+            print("SFTP", remote.send(args.destination), file=sys.stderr)
         for line in archive_report(catalog, templates, scripts).summary():
             print(line, file=sys.stderr)
     elif args.action == "restore":
@@ -147,16 +162,17 @@ def _portable(args: argparse.Namespace, catalog: Path) -> None:
                 file=sys.stderr,
             )
     else:
-        print(
-            scheduled_backup(
-                catalog,
-                args.destination,
-                args.keep,
-                scripts=scripts,
-                leave_out_missing=args.leave_out_missing,
-                new_folder=args.new_folder,
-            )
+        archive = scheduled_backup(
+            catalog,
+            args.destination,
+            args.keep,
+            scripts=scripts,
+            leave_out_missing=args.leave_out_missing,
+            new_folder=args.new_folder,
         )
+        print(archive)
+        if remote:
+            print("SFTP", remote.send(archive), file=sys.stderr)
 
 
 def _list(args: argparse.Namespace, catalog: Path) -> None:

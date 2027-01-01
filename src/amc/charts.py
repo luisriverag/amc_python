@@ -82,9 +82,13 @@ class Drawing:
 
 def chart_kind(breakdown: Breakdown, kind: str) -> str:
     """Check a chart choice. ``auto`` uses columns for numbers and dates."""
+    if kind == "vintage" and breakdown.field.kind == "vintage":
+        return kind
     if kind not in CHARTS:
         raise ValueError(f"Unknown chart: {kind[:80]!r}. Choose {', '.join(CHARTS)}.")
     if kind == "auto":
+        if breakdown.field.kind == "vintage":
+            return "vintage"
         return "columns" if breakdown.field.ordered else "bars"
     return kind
 
@@ -110,6 +114,15 @@ def draw_chart(
     notes = [source, f"{say('Movies')}: {breakdown.movies:,}"]
     if breakdown.empty and breakdown.field.ordered:
         notes.append(f"{say('No value')}: {breakdown.empty:,}")
+    if kind == "vintage" and rows:
+        years = sorted({r.vintage[0] for r in rows if r.vintage})
+        scores = sorted(
+            {r.vintage[1] for r in rows if r.vintage}, key=lambda v: float(v.split("–")[0])
+        )
+        # Keep raster exports bounded. Fall back to the existing labeled
+        # bars for unusually precise scores or implausibly long timelines.
+        if len(scores) > 100 or len(years) * len(scores) > 6000 or len(years) > 200:
+            kind = "bars"
     limit = {"bars": _MAX_BARS, "columns": _MAX_COLUMNS}.get(kind, len(rows))
     if len(rows) > limit:
         notes.append(say("First {shown} of {total} rows").format(shown=limit, total=len(rows)))
@@ -122,7 +135,11 @@ def draw_chart(
         empty = Words(_EDGE, _TOP + 16, say("No values to show."), _INK, 13)
         height, shapes, words = _TOP + 40, list[Shape](), [empty]
     else:
-        if kind == "share":
+        if kind == "vintage":
+            width, height, shapes, words = _vintage(
+                breakdown, rows, years, scores, say, width, labels
+            )
+        elif kind == "share":
             width, height, shapes, words = _share(breakdown, rows, say, width, pie, legend, labels)
         elif kind == "bars":
             width, height, shapes, words = _bars(breakdown, rows, say, width, legend, labels)
@@ -148,6 +165,61 @@ def _hint(breakdown: Breakdown, row: StatRow, say: Say) -> str:
 
 
 _Layout = tuple[int, int, list[Shape], list[Words]]
+
+
+def _vintage(
+    breakdown: Breakdown,
+    rows: list[StatRow],
+    years: list[int],
+    scores: list[str],
+    say: Say,
+    width: int,
+    labels: bool,
+) -> _Layout:
+    """One cell per release year and score, with a shared count scale."""
+    cells = {r.vintage: r for r in rows}
+    peak = max(r.count for r in rows)
+    left = 76
+    cell = max(52, (width - left - _EDGE) // len(scores))
+    width = max(width, left + cell * len(scores) + _EDGE)
+    shapes: list[Shape] = []
+    words = [Words(_EDGE, _TOP, say("Year"), _INK)]
+    for j, score in enumerate(scores):
+        words.append(
+            Words(left + (j + 0.5) * cell, _TOP, _fit(score, 12, cell - 4), _INK, 12, "middle")
+        )
+    for i, year in enumerate(years):
+        top = _TOP + 8 + i * 24
+        words.append(Words(_EDGE, top + 16, str(year), _INK))
+        for j, score in enumerate(scores):
+            row = cells.get((year, score))
+            x = left + j * cell
+            color = "#f3f6f9"
+            if row:
+                weight = math.sqrt(row.count / peak)
+                color = "#%02x%02x%02x" % tuple(
+                    round(a + (b - a) * weight) for a, b in zip((226, 241, 255), (16, 69, 137))
+                )
+                if labels:
+                    words.append(
+                        Words(
+                            x + cell / 2,
+                            top + 16,
+                            str(row.count),
+                            _SURFACE if weight > 0.58 else _INK,
+                            12,
+                            "middle",
+                        )
+                    )
+            shapes.append(
+                Shape(
+                    (x, top, x + cell - 2, top + 22),
+                    color,
+                    hint=_hint(breakdown, row, say) if row else "",
+                    area=(x, top, x + cell - 2, top + 22),
+                )
+            )
+    return width, _TOP + 24 + 24 * len(years), shapes, words
 
 
 def _bars(

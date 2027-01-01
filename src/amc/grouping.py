@@ -140,7 +140,8 @@ def group_fields(metadata: dict[str, object]) -> dict[str, StatField]:
 
     Movie fields are named by their label, as in saved filters and web addresses.
     """
-    found = [*stat_fields(metadata).values(), *_MORE_FIELDS]
+    found = [f for f in stat_fields(metadata).values() if f.kind != "vintage"]
+    found.extend(_MORE_FIELDS)
     movie = [item for item in found if not item.group]
     custom = [item for item in found if item.group == "Custom"]
     extras = [item for item in found if item.group == "Extras"]

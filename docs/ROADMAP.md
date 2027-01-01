@@ -626,17 +626,21 @@ menu and toolbar item order.
   and table row spacing, and preserve filtering and selection across layouts.
 - [x] Apply original AMC color-tag values to one or more movies, with Undo.
   Highlight tagged rows and thumbnails using the original palette.
-- [ ] Audit optional menu icons, custom bitmap icon sets, inactive icon
+
+See [display preferences and browsing context](amc-visual-audit.md#display-preferences-and-browsing-context)
+for the source comparisons, tests and remaining visual differences.
+
+- [x] Audit optional menu icons, custom bitmap icon sets, inactive icon
   treatment, and context-menu placement.
-- [ ] Compare the original Stretch List and automatic stretch behaviors
+- [x] Compare the original Stretch List and automatic stretch behaviors
   for grid and thumbnail modes. Check grid field selection, field text
   truncation and saved list/picture pane geometry.
-- [ ] Compare movie-list checkboxes, thumbnail checkboxes, color tags
+- [x] Compare movie-list checkboxes, thumbnail checkboxes, color tags
   on checkboxes, hover tracking, custom color palettes, and confirmation preferences.
   Verify checkbox state in selection, export, and script workflows.
-- [ ] Compare the Extras list’s numbering, checkbox filters, grouping,
+- [x] Compare the Extras list’s numbering, checkbox filters, grouping,
   sorting, and deletion confirmation.
-- [ ] Verify which original display preferences need a modern equivalent,
+- [x] Verify which original display preferences need a modern equivalent,
   including pane borders, startup logo, menu appearance, and scrollbars.
 
 ## Everyday workflows
@@ -658,7 +662,7 @@ menu and toolbar item order.
   between movies and during Pascal execution.
 - [x] **Edit and update selected scripts.** Validate and back up local
   script changes. Install publisher revisions as user copies.
-- [ ] **Preserve browsing context.** Retain search, filters, selected rows,
+- [x] **Preserve browsing context.** Retain search, filters, selected rows,
   and the visible area where practical
   after edits, reordering, and reopening the app. Keep the result count visible.
 - [ ] **Clarify batch actions.** Field edits and scripts now report saved

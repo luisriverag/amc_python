@@ -21,6 +21,10 @@ custom toolbar choices and key assignments take precedence over defaults.
 | Show or hide Extras | Ctrl+Shift+F12 |
 | Help index, describe focused control | F1, Shift+F1 |
 
+In **Preferences → Movie list**, choose whether the grid and thumbnails
+stretch independently. Clear **Stretch the list in Classic grid view** to
+show the details pane beside grid columns. F11 toggles the active view.
+
 Use **Movie → Picture** to display, dock, select, save, copy, paste or
 delete artwork. Use **Display → Groups formatting → Kind of rounding**
 to choose Down, Nearest or Up. Browser shortcut reservations and macOS

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import tkinter as tk
 from collections.abc import Callable
 from pathlib import Path
@@ -25,6 +26,7 @@ from .backups import (
 from .gui_common import _SERVICE_ERRORS, make_modal, open_with_default
 from .gui_folders import pick
 from .restore_preview import RestorePreview, preview_restore
+from .sftp_backup import SftpBackup
 from .storage import _atomic_text
 from .texts import local_error
 from .translations import local
@@ -143,6 +145,11 @@ class BackupsWindow:
         self.table.label_text = self.say("Backups")  # type: ignore[attr-defined]
 
     def _build_buttons(self, body: ttk.Frame) -> None:
+        self.upload = tk.BooleanVar(body, False)
+        if os.environ.get("AMC_BACKUP_SFTP"):
+            ttk.Checkbutton(body, text=self.say("Also upload via SFTP"), variable=self.upload).pack(
+                anchor="w"
+            )
         self.buttons = {}
         rows: tuple[tuple[tuple[str, Callable[[], object]], ...], ...] = (
             (
@@ -261,11 +268,39 @@ class BackupsWindow:
 
     def back_up(self) -> None:
         try:
-            CatalogService(self.catalog).back_up_now()
+            remote = SftpBackup.configured() if self.upload.get() else None
+            target = CatalogService(self.catalog).back_up_now()
         except _SERVICE_ERRORS as error:
             self._error(error)
             return
         self.refresh()
+        if remote:
+            button = self.buttons["Back Up Now"]
+            button.state(["disabled"])
+            result: Queue[ValueError | None] = Queue()
+
+            def upload() -> None:
+                try:
+                    remote.send(target)
+                except ValueError as exc:
+                    result.put(exc)
+                else:
+                    result.put(None)
+
+            def poll() -> None:
+                try:
+                    problem = result.get_nowait()
+                except Empty:
+                    self.dialog.after(150, poll)
+                    return
+                button.state(["!disabled"])
+                if problem:
+                    self._error(problem)
+                else:
+                    self.details.configure(text=self.say("SFTP upload complete."))
+
+            Thread(target=upload, daemon=True).start()
+            poll()
 
     def add_folder(self) -> None:
         folder = filedialog.askdirectory(

@@ -295,6 +295,9 @@ catalog. Search and text controls keep their own editing keys.
 - Review statistics and normalized title/year duplicate groups.
   **Statistics** opens with the totals, or with the last chart you used. Choose a
   field under **Count by** to see a chart and its numbers. Custom fields and Extra fields are at the end of the list.
+  Choose **Star Vintage (IMDb rating by year)** and **Automatic** for a
+  heat map of release years and scores. Clear **Group values** for exact
+  decimals. This uses the catalog Rating, separate from User Rating.
   Choose all, selected, checked or visible movies. **Group values** counts numbers in
   ranges and merges rare values into **Others**. Dates count by month, or by year when
   they cover more than ten years. **Save As** writes PNG, SVG or CSV. **Copy** copies

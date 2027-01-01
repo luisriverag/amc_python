@@ -160,6 +160,9 @@ class DisplayPage(Page):
         )
         self.inline_edit = self.check("Edit in the details pane", self.options.inline_edit)
         self.details_background = _background(self, "Background", self.options.details_background)
+        self.expand_grid = self.check(
+            "Stretch the list in Classic grid view", self.options.classic_expand_grid
+        )
         self.heading("Thumbnails")
         self.expand = self.check(
             "Stretch the list in thumbnail view", self.options.expand_thumbnails
@@ -184,6 +187,7 @@ class DisplayPage(Page):
                 icon_folder=self.icon_folder.get().strip(),
                 toolbar_bitmap=self.bitmap.get().strip(),
                 expand_thumbnails=self.expand.get(),
+                classic_expand_grid=self.expand_grid.get(),
                 classic_amc=self.classic.get(),
                 side_by_side=self.side_by_side.get(),
                 inline_edit=self.inline_edit.get(),
@@ -1027,6 +1031,13 @@ class PreferencesWindow:
             and old.options.expand_thumbnails != preferences.options.expand_thumbnails
         ):
             window.stretched.set(preferences.options.expand_thumbnails)
+            window.apply_layout()
+        if (
+            window.classic
+            and window.layout.get() == "Table"
+            and old.options.classic_expand_grid != preferences.options.classic_expand_grid
+        ):
+            window.stretched.set(preferences.options.classic_expand_grid)
             window.apply_layout()
         if (
             preferences.hidden_movie_columns != old.hidden_movie_columns

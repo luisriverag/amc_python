@@ -354,8 +354,10 @@ the list** to keep manual order. **Edit as text** accepts one value per
 line. **Complete while typing** selects the suggested suffix so your next
 keystroke can replace it. Save the list to apply your changes.
 
-**Statistics** shows totals, ratings, and the most common directors, categories,
-and countries. It also draws a chart. Choose a field, the movies and the kind of
+**Statistics** has two tabs above the chart. Switch between **Catalog statistics**
+and **Star Vintage** without losing the current filters, scope or selected movie
+numbers. **Catalog statistics** shows totals, rating distribution and the most
+common directors, categories and countries. Choose a field, the movies and the kind of
 chart, then select **Show**. Custom fields and Extra fields are in the list too.
 **Filtered** uses the search that was active in the catalog. Download the chart
 as SVG, PNG, BMP or WMF, or the numbers as CSV. For a pie chart choose
@@ -372,9 +374,8 @@ its count. The number at the end of each bar is the total for that year.
 
 The bars open by default when year and rating data are available. An older
 chart preference cannot replace them on reload. Bookmark a specific chart
-after selecting **Show** to reopen that view. From another chart, follow the
-**Star Vintage** link above the controls. Expand **Options** below the bars
-to change the selection, download the chart or see the tables. Choose
+after selecting **Show** to reopen that view. Expand **Options** below the bars
+to change the selection, download the chart or see the year and rating counts. Choose
 **Automatic** and **Show** for a heat map. **Show every value** gives
 individual decimal scores. Movies missing a year or a
 valid score from 1 through 10 appear under **No value**. The chart uses

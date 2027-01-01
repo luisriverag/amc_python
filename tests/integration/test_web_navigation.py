@@ -423,8 +423,8 @@ def test_touch_star_vintage_and_classic_selection(tmp_path):
         page.locator(".chart-data summary").tap()
         assert "2001 · 8–8.9" in page.locator("body").inner_text()
         page.goto(base + "/statistics?by=category&chart=pie&scope=Selected&numbers=8")
-        page.get_by_role("link", name="Star Vintage (IMDb rating by year)", exact=True).tap()
-        page.wait_for_url("**#statistics-chart")
+        page.get_by_role("link", name="Star Vintage", exact=True).tap()
+        page.wait_for_url("**by=star_vintage&chart=bars")
         assert page.locator("[name=numbers]").input_value() == "8"
         assert page.locator("[name=chart]").input_value() == "bars"
         assert "Star Vintage" in page.locator("svg title").first.text_content()
@@ -433,6 +433,17 @@ def test_touch_star_vintage_and_classic_selection(tmp_path):
         assert "chart=bars" in page.locator("a[href^='/statistics.svg']").get_attribute("href")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         assert page.locator("a[href^='/statistics.csv']").count()
+        page.get_by_role("link", name="Catalog statistics", exact=True).tap()
+        page.wait_for_url("**by=category&chart=auto")
+        assert page.locator("[name=numbers]").input_value() == "8"
+        assert page.locator("[name=scope]").input_value() == "Selected"
+        assert page.locator("[name=by]").is_visible()
+        assert page.locator(".stat-summary").is_visible()
+        assert page.get_by_role("heading", name="Rating distribution").is_visible()
+        page.locator("[name=by]").select_option("year")
+        page.locator("form[action='/statistics'] button").tap()
+        page.wait_for_url("**by=year**")
+        assert "Year" in page.locator("svg title").first.text_content()
         page.goto(base + "/login")
         page.locator("[name=secret]").fill(EDITOR)
         page.locator("[name=secret]").press("Enter")

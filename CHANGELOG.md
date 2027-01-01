@@ -8,8 +8,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 ### Desktop and web
 
 - Show one horizontal bar per release year, newest first, in Star Vintage
-  on desktop and web. Each color counts movies in one rating band. The web view keeps
-  controls, downloads and tables under Options. Saved chart preferences
+  on desktop and web. Each color counts movies in one rating band.
+- Switch between Catalog statistics and Star Vintage using tabs above
+  the web chart. Both keep the current movie selection. Saved preferences
   no longer redirect away from Star Vintage after the page loads.
 
 - Move Play beside Next Movie in browser details. Editors can stream a

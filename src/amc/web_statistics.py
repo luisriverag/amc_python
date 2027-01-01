@@ -132,6 +132,26 @@ def extra_figures(catalog: Catalog) -> str:
     )
 
 
+def statistics_tabs(
+    form: Mapping[str, str], catalog_query: Mapping[str, str], vintage: bool
+) -> str:
+    """Switch views without dropping the active movie selection or filter."""
+    scope = {**catalog_query, **{key: form[key] for key in ("scope", "numbers") if form.get(key)}}
+
+    def tab(label: str, field: str, chart: str, current: bool) -> str:
+        if current:
+            return f"<span aria-current='page'>{label}</span>"
+        link = html.escape(urlencode({**scope, "by": field, "chart": chart}), quote=True)
+        return f"<a href='/statistics?{link}'>{label}</a>"
+
+    return (
+        "<nav class='statistics-tabs' aria-label='Statistics'>"
+        + tab("Catalog statistics", "category", "auto", not vintage)
+        + tab("Star Vintage", "star_vintage", "bars", vintage)
+        + "</nav>"
+    )
+
+
 def statistics_form(
     catalog: Catalog, form: Mapping[str, str], catalog_query: Mapping[str, str]
 ) -> str:
@@ -141,24 +161,13 @@ def statistics_form(
         for key, field in stat_fields(catalog.metadata).items()
     }
     chosen = find_field(catalog.metadata, statistics_field(catalog, form)).key
-    shortcut = ""
-    if chosen != "star_vintage":
-        vintage = {
-            **catalog_query,
-            **{k: form[k] for k in ("scope", "numbers") if form.get(k)},
-            "by": "star_vintage",
-            "chart": "bars",
-        }
-        link = html.escape(urlencode(vintage), quote=True)
-        shortcut = f"<p><a href='/statistics?{link}#statistics-chart'>Star Vintage (IMDb rating by year)</a></p>"
     hidden = "".join(
         f"<input type='hidden' name='{html.escape(key, quote=True)}' "
         f"value='{html.escape(value, quote=True)}'>"
         for key, value in catalog_query.items()
     )
     return (
-        shortcut
-        + f"<form action='/statistics' class='workflow-form' style='margin-bottom:1rem'>{hidden}"
+        f"<form action='/statistics' class='workflow-form' style='margin-bottom:1rem'>{hidden}"
         + _choice("by", "Count by", fields, chosen)
         + _choice("scope", "Movies", SCOPES, form.get("scope", "All"))
         + selected_input(form.get("numbers", ""))
@@ -179,7 +188,6 @@ def statistics_chart(
     source: str,
     *,
     options: str = "",
-    summary: str = "",
 ) -> str:
     """Return the chart, its downloads and its numbers."""
     breakdown = _count(catalog, form)
@@ -214,7 +222,9 @@ def statistics_chart(
     heading = f"<h2>{title}</h2>"
     if options:
         heading = ""
-        extras = f"<details class='chart-data'><summary>Options</summary>{options}{extras}{summary}</details>"
+        extras = (
+            f"<details class='chart-data'><summary>Options</summary>{options}{extras}</details>"
+        )
     return (
         f"<section id='statistics-chart' style='margin-bottom:1rem;scroll-margin-top:5rem'>{heading}{missing}"
         "<div class='table-scroll' style='background:#fff;max-height:68vh' tabindex='0' role='region' "

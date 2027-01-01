@@ -269,6 +269,7 @@ from .web_statistics import (
     statistics_download,
     statistics_field,
     statistics_form,
+    statistics_tabs,
 )
 from .web_sync import comparison_form, review_choices, sync_archive, upload_form, uploaded_review
 from .web_template import preview_template
@@ -2093,6 +2094,21 @@ def render_statistics(
     vintage = statistics_field(catalog, form) == "star_vintage"
     if vintage and not form.get("chart"):
         form = {**form, "by": "star_vintage", "chart": "bars"}
+    options = statistics_form(catalog, form, query_values)
+    tabs = statistics_tabs(form, query_values, vintage)
+    if vintage:
+        content = statistics_chart(catalog, form, query_values, source, options=options)
+    else:
+        totals, tables = _statistics_summary(catalog)
+        content = options + totals + statistics_chart(catalog, form, query_values, source) + tables
+    return _page(
+        "Statistics",
+        f"{app_header}<header><a href='{_catalog_back_link(catalog_query)}'>← Catalog</a><h1>Catalog statistics</h1></header><main>{_reload_notice(reload_error)}"
+        f"{tabs}{content}</main>",
+    )
+
+
+def _statistics_summary(catalog: Catalog) -> tuple[str, str]:
     stats = _catalog_statistics(catalog)
     labels = (
         ("Movies", "movies"),
@@ -2134,18 +2150,7 @@ def render_statistics(
         "<p>The tables below count the whole text of each field.</p>"
         f"<div class='stat-tables'>{''.join(sections)}</div>"
     )
-    options = statistics_form(catalog, form, query_values)
-    if vintage:
-        content = statistics_chart(
-            catalog, form, query_values, source, options=options, summary=totals + tables
-        )
-    else:
-        content = options + totals + statistics_chart(catalog, form, query_values, source) + tables
-    return _page(
-        "Statistics",
-        f"{app_header}<header><a href='{_catalog_back_link(catalog_query)}'>← Catalog</a><h1>Catalog statistics</h1></header><main>{_reload_notice(reload_error)}"
-        f"{content}</main>",
-    )
+    return totals, tables
 
 
 def render_loan_history(
@@ -2273,6 +2278,9 @@ def _movie_detail(movie: Movie) -> dict[str, object]:
 def _page(title: str, body: str) -> str:
     return html.finish(f"""<!doctype html><html lang='{html.language()}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' type='image/png' href='/favicon.png'><title>AMC Python - {html.shown(title)}</title><style>
 :root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#48586a}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#48586a}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,main:focus-visible{{outline:3px solid #234f78;outline-offset:2px}}header a:focus-visible,header button:focus-visible{{outline-color:white}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
+main nav.statistics-tabs{{display:flex;justify-content:flex-start;align-items:stretch;gap:0;flex-wrap:nowrap;padding:0;margin:0 0 .75rem;border-bottom:1px solid var(--line);font-size:.95rem}}
+.statistics-tabs :is(a,span){{padding:.7rem .85rem;text-align:center;align-content:center;color:var(--accent);font-weight:600}}
+.statistics-tabs [aria-current]{{background:var(--soft);box-shadow:inset 0 -3px var(--accent)}}
 #statistics-chart:has(.chart-data) svg{{display:block;width:100%;height:auto;min-width:540px}}
 .chart-data summary{{cursor:pointer;padding:.6rem;font-weight:600;background:var(--soft);color:var(--accent)}}
 .catalog-links{{justify-content:flex-start;flex-wrap:wrap;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}

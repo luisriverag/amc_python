@@ -68,6 +68,30 @@ operation. The edit includes its own safety copy. Rotation is timed
 separately. This workload needs the backup API available in RC 2.
 Keep the older 0.8.1 comparison for the original five measurements.
 
+### RC 3 performance investigation
+
+On 1 January 2027 the [hosted benchmark](https://github.com/luisriverag/amc_python/actions/runs/53106884773)
+at `3740a8e` stayed within the 10% limit against 0.8.1. The separate
+workflow test below ran on Linux, AMD EPYC 9V74, Python 3.12.14 and
+a virtual display. These are three-run medians in seconds for the
+second pass, measuring the development build before RC 2 at each size.
+
+| Movies | Revision | Refresh | 12 posters | Filtered edit | Rotate |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 10,000 | RC 2 | 0.156 | 0.211 | 1.547 | 0.585 |
+| 10,000 | 3740a8e | 0.048 | 0.283 | 1.587 | 0.451 |
+| 50,000 | RC 2 | 0.867 | 0.203 | 6.333 | 2.307 |
+| 50,000 | 3740a8e | 0.214 | 0.219 | 7.090 | 2.553 |
+| 100,000 | RC 2 | 1.852 | 0.213 | 16.518 | 4.957 |
+| 100,000 | 3740a8e | 0.439 | 0.268 | 13.691 | 5.545 |
+
+The first pass ran alongside other checks. Only browsing 100,000 movies
+exceeded the threshold on both passes. Profiling showed most preview time
+went into resizing. The subsequent change lets the JPEG decoder reduce
+large images before the final Lanczos resize. In a separate 1,000-movie
+check, the median for 12 covers over ten passes fell from 0.279 to 0.112
+seconds. These synthetic timings depend on image size and machine load.
+
 ## Work that can proceed unattended
 
 The [1.0 work register](V1_PLAN.md#work-register) tracks the full acceptance plan.

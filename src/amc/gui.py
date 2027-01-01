@@ -1552,7 +1552,13 @@ class CatalogWindow(ttk.Frame):
                     else source[1]
                 )
                 with Image.open(raw) as opened:
-                    opened.thumbnail((320, 420), Image.Resampling.LANCZOS)
+                    # Let libjpeg decode at the closest scale above the preview size.
+                    # Pillow keeps the original aspect ratio for odd dimensions.
+                    opened.thumbnail(
+                        (320, 420),
+                        Image.Resampling.LANCZOS,
+                        reducing_gap=1.0 if opened.format == "JPEG" else 2.0,
+                    )
                     thumbnail = opened.copy()
                     image = _tk_photo(thumbnail, master=self)
             except (OSError, ValueError, UnidentifiedImageError, tk.TclError) as error:

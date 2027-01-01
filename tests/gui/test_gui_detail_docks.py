@@ -93,3 +93,28 @@ def test_inline_reflows_without_recreating_draft(real_root, tmp_path):
     assert title.winfo_rooty() == rating.winfo_rooty()
     editor.save()
     assert w.service.catalog.get(1).year == 1980
+
+
+def test_jpeg_preview_preserves_odd_aspect_and_original_on_resize(real_root, tmp_path):
+    w = _classic(real_root, tmp_path)
+    path = tmp_path / "large.jpg"
+    original = Image.new("RGB", (1283, 1925), "#335577")
+    original.paste("#ccaa44", (642, 0, 1283, 1925))
+    original.save(path)
+    before = path.read_bytes()
+    w.service.set_picture(1, path, embed=False)
+    w.show_selected()
+    real_root.update()
+    preview = w.poster.source
+    assert preview.size == (280, 420)
+    for x, expected in ((50, (51, 85, 119)), (230, (204, 170, 68))):
+        assert all(
+            abs(a - b) <= 3 for a, b in zip(preview.getpixel((x, 210)), expected, strict=True)
+        )
+    for width in (210, 350):
+        w.catalog_panes.sashpos(0, width)
+        real_root.update()
+        fitted = w.poster.fitted
+        assert fitted.width() <= w.poster.winfo_width()
+        assert abs(fitted.width() - fitted.height() * 1283 / 1925) <= 1
+    assert path.read_bytes() == before

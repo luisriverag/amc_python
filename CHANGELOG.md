@@ -7,6 +7,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Speed up browsing large JPEG covers by decoding closer to the size
+  of the desktop preview. Full-size artwork stays unchanged.
+
 - Underline desktop rows on hover with Hot track and cycle movie tags
   by right-clicking colored checkboxes in the table or thumbnail view.
 - Navigate Classic browser menus by initial and keep command search in

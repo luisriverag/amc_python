@@ -486,8 +486,8 @@ function setupMediaTools(root) {
         if (error.name!=="AbortError" && panel.open && !url) failed();
       });
     };
-    close.onclick=()=>panel.close();
-    panel.onclose=release;
+    close.onclick=()=>{ release(); panel.close(); };
+    panel.oncancel=release;
   } else {
     close.onclick = () => { release(); file.focus(); };
     panel.ontoggle = () => { if (!panel.open) release(); };

@@ -422,3 +422,82 @@ def test_a_slow_live_reply_ends(monkeypatch):
     monkeypatch.setattr(web.opener, "open", lambda *args, **kwargs: reply)
     with pytest.raises(ValueError, match="took too long"):
         web.request("GET", "https://one.test/", "", "")
+
+
+def test_field_captions_and_tags_follow_main_form_and_fields_unit(tmp_path):
+    # main.dfm and fields.pas have separate display names and stable tags.
+    for prefix, labels in [
+        (
+            "",
+            (
+                "Number|Checked|Color Tag|Media Label|Media Type|Source|Date Added|Borrower|"
+                "Date Watched|My Rating|Rating|Original Title|Translated Title|Formatted Title|"
+                "Director|Producer|Writer|Composer|Actors|Country|Year|Length|Category|Certification|"
+                "URL|Description|Comments|File Path|Video Format|Video Bitrate|Audio Format|"
+                "Audio Bitrate|Resolution|Frame Rate|Languages|Subtitles|Files Sizes|"
+                "Number of disks|Picture status|Number of extras|"
+            ),
+        ),
+        (
+            "Extra",
+            "Number|Checked|Tag|Title|Category|URL|Description|Comments|Created by|Picture status|",
+        ),
+    ]:
+        setup = (
+            f"s := Get{prefix}FieldName(-1); "
+            f"for i := 0 to Get{prefix}FieldCount - 1 do "
+            f"s := s + Get{prefix}FieldName(i) + '|'; "
+        )
+        assert result(tmp_path, f"s + Get{prefix}FieldName(Get{prefix}FieldCount)", setup) == labels
+    assert result(
+        tmp_path,
+        "GetFieldTag(fDate) + GetFieldTag(fUserRating) + "
+        "GetFieldTag(fPictureStatus) + GetFieldTag(fNbExtras) + GetExtraFieldTag(eCreatedBy)",
+    ) == ("DateUserRatingPictureStatusNbExtrasECreatedBy")
+    movie = run(
+        tmp_path,
+        "begin SetField(fComments, GetField(fRating) + '/' + GetFieldLS(fUserRating)); end.",
+        movie=Movie(number=1, rating=9, user_rating=6.5),
+    )
+    assert movie.comments == "9.0/6.5"
+
+
+def test_static_empty_assignment_releases_key_and_batch_selection_resets(tmp_path):
+    from amc.script_runtime import ScriptSession
+
+    program = """begin
+      if IsSelected then SetField(fComments, GetStatic('seen') + IntToStr(GetIteration));
+      SetSelected(False);
+      SetStatic('SEEN', '');
+      SetStatic('Other', 'keep');
+    end."""
+    state = {"Seen": "before"}
+    session = ScriptSession()
+    for i, expected in enumerate(("before0", "1")):
+        movie = run(
+            tmp_path, program, session=session, iteration=i, iteration_count=2, batch_static=state
+        )
+        assert movie.comments == expected
+        assert state == {"other": "keep"}
+
+
+def test_load_media_only_reads_approved_virtual_file_info(tmp_path):
+    real = tmp_path / "host.mkv"
+    real.write_bytes(b"not selected")
+    program = r"""var s: string; begin
+      s := GetMediaInfo(mediaName);
+      if LoadMedia('C:\Films\Example.2020.MKV') then
+        s := s + GetMediaInfo(mediaPathNameExt) + '|' + GetMediaInfoLS(mediaFolderFiltered)
+         + '|' + GetMediaInfo(mediaName) + '|' + GetMediaInfo(mediaExtWithoutDot)
+         + '|' + GetMediaInfo(mediaSize) + '|' + GetMediaInfo(mediaDisks)
+         + GetMediaInfo(mediaVolumeLabel) + GetMediaInfo(mediaVideoCodec) + GetMediaInfo(28);
+      if not LoadMedia(GetField(fFilePath)) then
+        SetField(fComments, s + GetMediaInfo(mediaName));
+    end."""
+    movie = run(
+        tmp_path,
+        program,
+        movie=Movie(number=1, file_path=str(real)),
+        file_inputs={"c:/films/example.2020.mkv": b"x" * (1024 * 1024 + 8)},
+    )
+    assert movie.comments == r"C:\Films\Example.2020.mkv|Films|Example.2020|mkv|1|1"

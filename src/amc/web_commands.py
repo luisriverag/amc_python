@@ -163,6 +163,7 @@ COMMAND_TEXTS = (
     "More filters",
     "Table columns",
     "No matching commands",
+    "Matching commands: {count}",
     "Search commands • ↑ ↓ to choose • Enter to run",
 )
 
@@ -203,11 +204,19 @@ COMMAND_CSS = """
 .movie-popup button:hover {background:#dce7f1}
 .command-bar details button,.command-picker div button,.movie-popup button {display:block;width:100%}
 .command-picker {border:1px solid var(--line);border-radius:.8rem;color:inherit;width:min(34rem,95vw);max-height:85vh}
+.command-picker[open] {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr);
+  align-items:center;top:var(--picker-top,50%);bottom:auto;transform:translateY(-50%);
+  max-height:var(--picker-height,85dvh);padding:clamp(.4rem,2vh,1rem)
+}
 .command-picker::backdrop {background:#10233470}
-.command-picker input {width:100%;margin-bottom:.5rem}
-.command-picker>button {float:right}
-.command-picker h2 {margin:.3rem 0 .7rem;font-size:1.2rem}
-.command-picker div {max-height:55vh;overflow:auto}
+.command-picker input {width:100%;min-width:0;margin:.3rem 0;grid-column:1/-1}
+.command-picker>button {grid-column:2;grid-row:1}
+.command-picker h2 {grid-column:1;grid-row:1;margin:0;font-size:1.2rem;overflow-wrap:anywhere}
+.command-picker div,.command-picker p {grid-column:1/-1;grid-row:3;overflow:auto;overscroll-behavior:contain}
+.command-picker div {max-height:55vh;scroll-padding:.4rem;padding:.3rem}
+.command-picker p {margin:.4rem}
+.command-picker div button {overflow-wrap:anywhere}
 .table-scroll tr.active-movie,.poster-grid article.active-movie {box-shadow:inset 4px 0 #167368;background:#e8f4f2}
 @media(max-width:650px) {
   .command-bar details,.command-bar kbd {display:none}
@@ -687,6 +696,13 @@ function setupCommands(bar) {
   document.querySelector(".workspace-options").append(desktopButton(say("Customize commands"),bindings));
   const menus = [];
   let menuOrigin;
+  function focusMenu(menu,open) {
+    closeMenus();
+    menu.open=open;
+    const target=open ? menu.querySelector(":scope > div > button,:scope > div > details > summary")
+      : menu.firstElementChild;
+    target?.focus();
+  }
   function leaveMenus() {
     closeMenus();
     const target = menuOrigin?.getClientRects().length ? menuOrigin :
@@ -842,10 +858,13 @@ function setupCommands(bar) {
   query.placeholder = say("Search commands • ↑ ↓ to choose • Enter to run");
   query.setAttribute("aria-label", say("Commands"));
   const list = document.createElement("div");
-  const empty = document.createElement("p");
-  empty.setAttribute("role","status");
-  empty.textContent = say("No matching commands");
-  picker.append(button(say("Close"), () => picker.close()), title, query, list, empty);
+  const resultCount = document.createElement("p");
+  resultCount.setAttribute("role","status");
+  resultCount.id = "command-count";
+  query.setAttribute("aria-describedby",resultCount.id);
+  query.setAttribute("aria-controls","command-results");
+  list.id = "command-results";
+  picker.append(button(say("Close"), () => picker.close()), title, query, list, resultCount);
   document.body.append(picker);
   const items = [];
   const keyHints = new Map([
@@ -976,10 +995,22 @@ function setupCommands(bar) {
     menu.addEventListener("keydown", event => {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey ||
           event.metaKey || event.shiftKey) return;
+      // AMC marks the initial of each Classic menu heading as its mnemonic.
+      // After F10, accept the displayed initial without stealing browser Alt shortcuts.
+      if (classic && event.target===summary && event.key.length===1 && !event.repeat) {
+        const first=menus.indexOf(menu)+1;
+        const target=[...menus.slice(first),...menus.slice(0,first)].find(node=>
+          node.firstElementChild.textContent.toLocaleLowerCase().startsWith(event.key.toLocaleLowerCase()));
+        if (target) {
+          event.preventDefault();
+          focusMenu(target,true);
+          return;
+        }
+      }
       if (branches.size) {
         const branch=event.target.closest("details");
         const label=event.target.tagName==="SUMMARY";
-        if (event.key==="ArrowRight" && label && branch!==menu) {
+        if (["ArrowRight","Enter"].includes(event.key) && label && branch!==menu) {
           event.preventDefault();
           branch.open=true;
           branch.querySelector(":scope > button,:scope > details > summary")?.focus();
@@ -995,9 +1026,11 @@ function setupCommands(bar) {
         if (["ArrowDown","ArrowUp","Home","End"].includes(event.key)) {
           event.preventDefault();
           menu.open=true;
-          const rows=[...panel.querySelectorAll("summary,button:enabled")].filter(
-            node=>!(node.tagName==="SUMMARY" ? node.parentElement : node)
-              .parentElement.closest("details:not([open])"));
+          // A branch summary belongs to its parent's list. Wrap within the
+          // current submenu until Left or Escape explicitly leaves it.
+          const level=label ? branch.parentElement.closest("details") : branch;
+          const rows=[...(level && level!==menu ? level : panel).querySelectorAll(
+            ":scope > details > summary,:scope > button:enabled")];
           const at=rows.indexOf(event.target);
           const index=event.key==="Home"?0:event.key==="End"?-1:
             event.key==="ArrowDown"?at+1:at<0?-1:at-1;
@@ -1009,10 +1042,7 @@ function setupCommands(bar) {
         event.preventDefault();
         const step = event.key === "ArrowRight" ? 1 : -1;
         const next = menus[(menus.indexOf(menu) + step + menus.length) % menus.length];
-        const opened = menu.open;
-        closeMenus();
-        next.open = opened;
-        next.querySelector(opened ? "div button,div summary" : "summary").focus();
+        focusMenu(next,menu.open);
       }
       if (event.key === "Escape") {
         event.preventDefault();
@@ -1048,11 +1078,15 @@ function setupCommands(bar) {
       const label = item.textContent.toLocaleLowerCase();
       item.hidden = !words.every(word => label.includes(word));
     }
-    empty.hidden = items.some(item => !item.hidden);
+    const count = items.filter(item => !item.hidden).length;
+    list.hidden = !count;
+    resultCount.classList.toggle("sr-only",!!count);
+    resultCount.textContent = count ? say("Matching commands: {count}",{count}) : say("No matching commands");
     list.scrollTop = 0;
   }
   query.oninput = filter;
   picker.addEventListener("keydown", event => {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const matches = items.filter(item => !item.hidden);
     if (event.key === "Enter" && event.target === query) {
       event.preventDefault();
@@ -1060,8 +1094,20 @@ function setupCommands(bar) {
     }
     if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();
-    const next = matches.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1);
+    const next = event.target===query && event.key==="ArrowUp" ? matches.length-1 :
+      matches.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1);
     (matches[next] || query).focus();
+  });
+  // A phone keyboard can shrink the visible area without resizing the layout.
+  const viewport=window.visualViewport;
+  function fitPicker() {
+    if (!viewport) return;
+    picker.style.setProperty("--picker-top",viewport.offsetTop+viewport.height/2+"px");
+    picker.style.setProperty("--picker-height",Math.max(1,Math.min(innerHeight*.85,viewport.height-12))+"px");
+  }
+  picker.addEventListener("close",()=>{
+    viewport?.removeEventListener("resize",fitPicker);
+    viewport?.removeEventListener("scroll",fitPicker);
   });
   function open() {
     // Restore a visible focus target before the modal records its invoker.
@@ -1069,6 +1115,9 @@ function setupCommands(bar) {
     else closeMenus();
     query.value = "";
     filter();
+    fitPicker();
+    viewport?.addEventListener("resize",fitPicker);
+    viewport?.addEventListener("scroll",fitPicker);
     picker.showModal();
     query.focus();
   }

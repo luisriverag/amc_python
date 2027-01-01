@@ -82,7 +82,7 @@ from .gui_common import (
 from .gui_extra_view import ExtraTiles
 from .gui_folders import pick
 from .gui_layout import _wrap_toolbar
-from .gui_movie_table import Heading, MovieTable
+from .gui_movie_table import Heading, MovieTable, track_rows
 from .html_template import _read_template, render_individual_template, render_movie_card
 from .library_tools import (
     media_file,
@@ -727,6 +727,7 @@ class CatalogWindow(ttk.Frame):
             show="headings",
             selectmode="extended",
         )
+        track_rows(self.table, self)
         saved_widths = dict(self._preferences.movie_column_widths)
         heading_font = tkfont.nametofont("TkHeadingFont", root=self)
         for key, label, width in MOVIE_TABLE_COLUMNS:
@@ -1386,13 +1387,21 @@ class CatalogWindow(ttk.Frame):
         else:
             self.table.focus_set()
 
+    def cycle_checkbox_color(self, number: int) -> str:
+        """AMC's right-click color picker changes only the movie under the pointer."""
+        if self._preferences.tag_checkboxes and self.service.is_writable:
+            movie = self.service.catalog.get(number)
+            self._set_color_tags([movie], ((movie.color_tag or 0) + 1) % len(_COLOR_TAGS))
+        return "break"
+
     def set_selection_color_tag(self, value: int) -> None:
+        self._set_color_tags(self.selected_movies(), value)
+
+    def _set_color_tags(self, movies: list[Movie], value: int) -> None:
         if not self.service.is_writable:
             return
         replacements = [
-            replace(movie, color_tag=value)
-            for movie in self.selected_movies()
-            if (movie.color_tag or 0) != value
+            replace(movie, color_tag=value) for movie in movies if (movie.color_tag or 0) != value
         ]
         if not replacements:
             return

@@ -76,6 +76,16 @@ flags in the catalog. Click a single checkbox to change just that movie.
 The status bar counts selected matches and checked movies in the entire
 catalog. Search and text controls keep their own editing keys.
 
+In **Preferences → Movie list**, enable **Hot track** to underline the
+row under the pointer in the movie list and Loans. This leaves the current
+selection and keyboard focus alone. The setting is off by default.
+
+Enable **Preferences → Drag and drop → Color checkboxes by movie tag**
+to right-click a checkbox in the table or thumbnail view and cycle that
+movie’s color. After gray, the next right-click clears the tag. This keeps
+the check mark and any other selected movies unchanged. Undo reverses each
+step. In the table, right-click another column for the movie menu.
+
 - Ctrl+C, X and V copy, cut and paste movies using a private clipboard in
   the current window. Cut asks before removing rows. Paste and Ctrl+D create
   new movie numbers. Undo reverses each change separately. Paste before

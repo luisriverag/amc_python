@@ -70,6 +70,77 @@ def measure(size: int, repeats: int) -> dict[str, object]:
     return result
 
 
+def measure_workflows(size: int, repeats: int) -> dict[str, object]:
+    """Exercise the actual desktop and writes on a disposable collection."""
+    from tkinter import Tk
+
+    from PIL import Image
+
+    from amc.backups import automatic_copies, keep_snapshot
+    from amc.gui import CatalogWindow
+
+    samples: list[dict[str, float]] = []
+    with tempfile.TemporaryDirectory() as directory:
+        folder = Path(directory)
+        path = folder / "movies.json"
+        posters = min(12, size)
+        for i in range(posters):
+            Image.new("RGB", (640, 960), (i * 20, 40, 80)).save(folder / f"{i}.jpg")
+        save(
+            Catalog(
+                Movie(
+                    number=i + 1,
+                    title=f"Movie {i + 1}",
+                    year=2000 + i % 100,
+                    picture=f"{i % posters}.jpg",
+                )
+                for i in range(size)
+            ),
+            path,
+        )
+        for _ in range(5):
+            keep_snapshot(path, size, 5)
+        root = Tk()
+        try:
+            window = CatalogWindow(root, path, preferences_path=folder / "prefs.json")
+            root.update()
+            service = window.service
+            service.backup_limit = 0
+            for run in range(repeats):
+                gc.collect()
+                start = perf_counter()
+                window.refresh()
+                root.update()
+                refreshed = perf_counter()
+                for number in range(1, posters + 1):
+                    window._show_poster(service.catalog.get(number))
+                    root.update()
+                    assert window.poster_image is not None
+                browsed = perf_counter()
+                selected = [m.number for m in service.catalog if m.year == 2000]
+                changed = service.set_checked_many(selected, run % 2 == 0)
+                edited = perf_counter()
+                keep_snapshot(path, size, 5)
+                rotated = perf_counter()
+                assert len(changed) == len(selected) == (size + 99) // 100
+                assert len(automatic_copies(path)) == 5
+                samples.append(
+                    dict(
+                        refresh_s=refreshed - start,
+                        browse_s=browsed - refreshed,
+                        filtered_edit_s=edited - browsed,
+                        rotate_s=rotated - edited,
+                    )
+                )
+        finally:
+            root.destroy()
+    return {
+        "movies": size,
+        "runs": repeats,
+        "medians": {k: round(median(r[k] for r in samples), 4) for k in samples[0]},
+    }
+
+
 def measure_web(path: Path, repeats: int) -> dict[str, object]:
     """Time one load and repeated page renders. Never submit a form or write the catalog."""
     from amc.application import CatalogService
@@ -153,7 +224,9 @@ def regressions(baseline: Path, candidate: Path) -> list[str]:
             raise ValueError("Benchmark conditions differ")
         if ("peak_mib" in before) != ("peak_mib" in after):
             raise ValueError("Benchmark memory measurements differ")
-        metrics: tuple[str, ...] = ("open_s", "search_s", "save_s", "populate_s", "scroll_s")
+        if not before["medians"] or before["medians"].keys() != after["medians"].keys():
+            raise ValueError("Benchmark metrics differ or are missing")
+        metrics = tuple(before["medians"])
         if "peak_mib" in before:
             metrics += ("peak_mib",)
         for key in metrics:
@@ -168,7 +241,13 @@ def regressions(baseline: Path, candidate: Path) -> list[str]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("size", type=int, nargs="?", help="number of synthetic movies")
-    parser.add_argument("--web", action="store_true", help="time HTML generation without Tk")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--workflows",
+        action="store_true",
+        help="time desktop refresh, posters, filtered edits and backup rotation",
+    )
+    mode.add_argument("--web", action="store_true", help="time HTML generation without Tk")
     parser.add_argument("--catalog", type=Path, help="existing catalog for read-only --web runs")
     parser.add_argument("--runs", type=int, default=3)
     args = parser.parse_args()
@@ -181,7 +260,10 @@ if __name__ == "__main__":
     else:
         if args.size is None or args.size < 1:
             parser.error("size must be positive")
-        result = (synthetic_web if args.web else measure)(args.size, args.runs)
+        measure_synthetic = (
+            synthetic_web if args.web else measure_workflows if args.workflows else measure
+        )
+        result = measure_synthetic(args.size, args.runs)
     print(
         json.dumps(
             {

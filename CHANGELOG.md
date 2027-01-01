@@ -7,6 +7,15 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Underline desktop rows on hover with Hot track and cycle movie tags
+  by right-clicking colored checkboxes in the table or thumbnail view.
+- Navigate Classic browser menus by initial and keep command search in
+  reach when the phone keyboard opens.
+- Align script field captions, rating text and batch values with AMC.
+  Read file properties from the files offered to a script.
+- Reject portable script names that exceed 255 UTF-8 bytes or use
+  reserved Windows device names followed by spaces.
+
 - Sort standalone script choices alongside headings, including empty groups.
   Script string lists now support `Assign` and honor case-sensitive sorting
   when inserting new values.

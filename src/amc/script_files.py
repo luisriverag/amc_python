@@ -221,6 +221,34 @@ class ScriptFiles:
             if fnmatchcase(child.casefold(), mask)
         )
 
+    def media_info(self, name: str) -> dict[str, str]:
+        """GetInfoFromMedia file properties for one virtual file, without probing the host."""
+        size = self.file_size(name)
+        if size < 0:
+            return {}
+        filename = ntpath.basename(name)
+        path = name[: len(name) - len(filename)]
+        folder = ntpath.basename(ntpath.dirname(name))
+        stem, extension = ntpath.splitext(filename)
+        extension = extension.lower()
+        # AMC's default SizeUnit is fsuMB. No filename filters run in the script host.
+        megabytes = str(size // (1024 * 1024))
+        return {
+            "Path": path,
+            "PathName": path + stem,
+            "PathNameExt": path + stem + extension,
+            "Name": stem,
+            "NameFiltered": stem,
+            "NameExt": stem + extension,
+            "Folder": folder,
+            "FolderFiltered": folder,
+            "Ext": extension,
+            "ExtWithoutDot": extension.removeprefix("."),
+            "SizeStr": megabytes,
+            "Size": megabytes,
+            "Disks": "1",
+        }
+
     def file_size(self, name: str) -> int:
         return len(self.read(name)) if self.exists(name) else -1
 

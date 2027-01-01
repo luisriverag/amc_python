@@ -241,3 +241,49 @@ def test_desktop_reads_downloaded_report(catalog_browser, tmp_path):
     values = read_layout(target, ["country"])
     assert values["report_field1"] == values["report_group"] == "country"
     assert values["layout"] == "cards" and values["group_pages"] == "1"
+
+
+def test_selected_cards_print_in_grayscale_with_long_fields_and_missing_cover(
+    catalog_browser, tmp_path
+):
+    import io
+
+    from PIL import Image
+
+    browser, base = catalog_browser
+    service = CatalogService(tmp_path / "movies.json")
+    title = "Long" * 60
+    service.add_many(
+        [
+            Movie(title=title, country="Canada", picture="missing.jpg"),
+            Movie(title="Second", country="France"),
+        ]
+    )
+    service.add_custom_field_definition(
+        namespace="native", tag="Shelf", label="Shelf", field_type="ftString"
+    )
+    for number in (2, 3):
+        service.replace(
+            number,
+            with_custom_values(
+                service.catalog.get(number), service.catalog.metadata, {"Shelf": f"Rack {number}"}
+            ),
+        )
+    before = service.path.read_bytes()
+    page = browser.new_page(viewport={"width": 560, "height": 800})
+    page.emulate_media(media="print")
+    page.goto(
+        base + "/print?scope=Selected&numbers=2,3&layout=cards&paper=A5&covers=1"
+        "&report_field1=custom:Shelf&report_group=country&group_pages=1"
+    )
+    page.locator(".sheet").first.wait_for(timeout=8000)
+    assert page.locator(".sheet").count() == 2
+    assert page.locator("article h2").all_text_contents() == [f"#2 {title}", "#3 Second"]
+    assert page.locator("article dd").all_text_contents() == ["Rack 2", "Rack 3"]
+    assert page.locator("article img").count() == 0
+    assert page.locator("article h2").first.evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.add_style_tag(content="body { filter: grayscale(1) }")
+    image = Image.open(io.BytesIO(page.locator("article").first.screenshot())).convert("RGB")
+    assert len(set(image.getextrema())) == 1 and image.getextrema()[0][0] < 128
+    assert page.pdf(prefer_css_page_size=True).startswith(b"%PDF-")
+    assert service.path.read_bytes() == before

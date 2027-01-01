@@ -149,6 +149,7 @@ class DisplayPage(Page):
         self.checked = self.check(
             "Show checkboxes", "checked" not in self.preferences.hidden_movie_columns
         )
+        self.hot_track = self.check("Hot track", self.options.hot_track)
         self.stretch = self.check("Stretch columns to fill the list", self.options.stretch_columns)
         self.limit = self.number(
             "Text limit per cell (0 for all)", self.options.cell_text_limit, 0, 10000
@@ -183,6 +184,7 @@ class DisplayPage(Page):
             options=replace(
                 preferences.options,
                 stretch_columns=self.stretch.get(),
+                hot_track=self.hot_track.get(),
                 live_movie_row=self.live.get(),
                 icon_folder=self.icon_folder.get().strip(),
                 toolbar_bitmap=self.bitmap.get().strip(),

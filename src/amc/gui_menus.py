@@ -561,10 +561,18 @@ def _build_context_menu(self: CatalogWindow) -> None:
     self.table.bind("<Menu>", popup)
 
 
-def _show_context_menu(self: CatalogWindow, event: tk.Event) -> None:
+def _show_context_menu(self: CatalogWindow, event: tk.Event) -> str | None:
     """Select the right-clicked row (if it isn't already selected) and
     pop up the context menu there, matching common file-manager UX."""
     row = self.table.identify_row(event.y)
+    if (
+        row
+        and self.table.tag_checkboxes
+        and self.service.is_writable
+        and self.table.identify_region(event.x, event.y) == "cell"
+        and self._column_at(event.x) == "checked"
+    ):
+        return self.cycle_checkbox_color(int(row))
     if row and row not in self.table.selection():
         self.table.selection_set(row)
         self.table.focus(row)
@@ -573,6 +581,7 @@ def _show_context_menu(self: CatalogWindow, event: tk.Event) -> None:
         self.context_menu.tk_popup(event.x_root, event.y_root)
     finally:
         self.context_menu.grab_release()
+    return None
 
 
 def invoke_action(self: CatalogWindow, name: str) -> str:

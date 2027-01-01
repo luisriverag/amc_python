@@ -8,6 +8,27 @@ offer stable releases only.
 
 The [release notes](../CHANGELOG.md) list every change since 0.9.3.
 
+## RC 3 development checks
+
+The working tree reports `0.9.5rc3`. RC 2 is the published preview.
+Use a disposable catalog with artwork and a custom field for these checks.
+
+1. Open the HTML Template Editor and the Print Preview page viewer on
+   Windows. Test initial focus, keyboard navigation, closing and reopening.
+2. In [Classic AMC](gui.md), enable Hot track, then right-click a colored
+   checkbox. Check the movie tag and Undo. Repeat in thumbnail view.
+3. In the [browser](web.md), use F10 to open the Classic menu and navigate
+   to a nested command. Check command search with a phone keyboard open.
+4. Compare the Star Vintage totals with the selected movies by release year
+   and Rating. Check the exact values view before exporting.
+5. For [SFTP](deployment.md#sftp-backups), verify a remote upload and
+   confirm the local backup remains usable when the destination is offline.
+
+Before publishing, check CI, the portable exchange and the installed
+upgrade and rollback results for the same commit. Record first launch on
+Windows and macOS separately. Windows builds are unsigned. The macOS
+apps use ad hoc signatures without Developer ID or notarization.
+
 ## Web servers
 
 In 0.9.3 and older, a visitor of the web server could open pictures outside the

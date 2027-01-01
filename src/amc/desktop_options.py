@@ -70,6 +70,7 @@ class DesktopOptions:
     fit_picture: bool = True
     stretch_thumbnails: bool = False
     stretch_columns: bool = False
+    hot_track: bool = False
     cell_text_limit: int = 0
     confirm_undo: bool = False
     double_click: str = "edit"

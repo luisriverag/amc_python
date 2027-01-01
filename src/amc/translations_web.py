@@ -405,6 +405,7 @@ WEB_TEXTS = {
     "Open preview": ("Abrir vista previa", "Ouvrir l’aperçu"),
     "Toggle selection": ("Alternar selección", "Inverser la sélection"),
     "Open movie": ("Abrir película", "Ouvrir le film"),
+    "Matching commands: {count}": ("Comandos encontrados: {count}", "Commandes trouvées : {count}"),
     "No matching commands": ("Ningún comando coincide", "Aucune commande correspondante"),
     "Catalog tools": ("Herramientas del catálogo", "Outils du catalogue"),
     "More tools": ("Más herramientas", "Autres outils"),

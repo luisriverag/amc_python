@@ -84,6 +84,30 @@ restored the original catalog byte for byte before reopening it on the earlier
 release. All three paths passed again with the picture-link cache rebuild.
 The Linux and macOS package upgrade workflow remains open for this candidate.
 
+## Script fields, batches and selected files
+
+The [script host comparisons](../tests/compatibility/test_script_original_behaviour.py)
+check all 40 English movie captions and 10 Extra captions from AMC’s
+`main.dfm`. Scripts get captions such as `Date Added` and `My Rating` from
+`GetFieldName`, while `GetFieldTag` returns the stable `Date` and `UserRating`
+from `fields.pas`. The two short constants `fPictureStatus` and `fNbExtras`
+work alongside the long names. Ratings have one decimal place by default.
+
+Iteration starts at zero as in `getscript.pas`. Each selected movie starts
+with `IsSelected` true. During the batch, static keys ignore case and
+assigning an empty value removes a key. Original AMC can save script values
+in an INI file. Python keeps them within a run unless the caller explicitly
+supplies them. Installed AMC, localized captions and persistent script
+settings still need comparison.
+
+`LoadMedia` uses only selected virtual inputs and staged outputs within
+the existing file limits. `GetMediaInfo` and `GetMediaInfoLS` report the path,
+file and folder names, lowercase extension, whole MiB and one disk as in
+the file information portion of `getmedia.pas`. A missing input returns
+false and clears the previous values. Filtered names use the unfiltered
+name. Volume labels, stream metadata and artwork stay blank. No program
+runs or opens a catalog path on the host.
+
 ## Installer script audit
 
 The December 25, 2026 Linux sweep covered all 242 upstream entries. It returned
@@ -138,9 +162,11 @@ The MyAnimeList replay explicitly selects `Reviews=0` because the installer
 source's value of 2 is absent from its own option list. The TMDb replay uses a
 dummy token and synthetic credits and image responses. It verifies a main
 poster and two artwork Extras. Filmweb's existing-URL replay verified title,
-year, rating, runtime and poster through a page with no descriptions. The regex
-operations its description formatter needs are now available, but no page with
-descriptions has been tested.
+year, rating, runtime and poster through a page with no descriptions. A separate
+simulated replay of temporary copies uses StringUtils1 and omits
+ScorEpioNCommonScript. It verifies a description, cast and one gallery
+picture through a failed write, retry, JSON reopen and Undo. Repeat with
+the complete original shared units before claiming full support.
 The Cineguide and DVD Empire replays require the original installer’s
 `StringUtils1.pas`. Their version checks stop if the packaged archive is the
 only source of units.
@@ -154,8 +180,10 @@ python -m pytest -q tests/compatibility/test_installer_script_workflows.py tests
 ```
 
 Without the installer directory, the focused suite uses the retained package
-archive. It passed 94 cases and skipped 80 that require files outside the
-archive. The ledger lists the 112 original
+archive. The five retained license prompts also have simulated acceptance
+checks that stop at the first request without contacting a server. Adult Video
+Universe, Filmstarts.de, OFDb and UPDATE_SCRIPTS reach a GET request. OFDb -
+IMDb reaches a POST request. Other cases still require files outside the archive. The ledger lists the 112 original
 entries from the retained archive and the separately bundled OMDb revision.
 The Windows x64 development executable also passed package smoke testing,
 including the 114-script inventory and Script Manager discovery. Its smoke

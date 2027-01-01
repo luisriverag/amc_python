@@ -339,3 +339,30 @@ def test_offline_audit_replays_matching_tapes(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", [*args, "--parse-only"])
     with pytest.raises(SystemExit):
         runpy.run_path("tools/audit_scripts.py", run_name="__main__")
+
+
+def test_desktop_workflow_benchmark(monkeypatch, capsys, tmp_path):
+    import os
+    import runpy
+
+    if not os.environ.get("DISPLAY"):
+        pytest.skip("requires a display")
+    monkeypatch.setattr(sys, "argv", ["benchmark_catalog.py", "101", "--workflows", "--runs", "2"])
+    runpy.run_path("tools/benchmark_catalog.py", run_name="__main__")
+    report = json.loads(capsys.readouterr().out)
+    assert report["movies"] == 101 and report["runs"] == 2
+    assert set(report["medians"]) == {"refresh_s", "browse_s", "filtered_edit_s", "rotate_s"}
+    monkeypatch.syspath_prepend(str(Path("tools").resolve()))
+    from benchmark_catalog import regressions
+
+    before, after = tmp_path / "before", tmp_path / "after"
+    report["medians"]["rotate_s"] = 1
+    before.write_text(json.dumps(report))
+    report["medians"]["rotate_s"] = 1.2
+    after.write_text(json.dumps(report))
+    (warning,) = regressions(before, after)
+    assert "rotate_s" in warning
+    del report["medians"]["rotate_s"]
+    after.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="metrics differ"):
+        regressions(before, after)

@@ -11,6 +11,7 @@ from tkinter import messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Any
 
 from .gui_common import _SERVICE_ERRORS, loan_event_row, make_modal, show_context_help
+from .gui_movie_table import track_rows
 from .model import Movie
 from .texts import local_error
 from .title_display import shown_title
@@ -283,6 +284,7 @@ class LoanManager:
         table = ttk.Treeview(
             frame, columns=[name for name, _, _ in columns], show="headings", **options
         )
+        track_rows(table, self.window)
         heading_font = tk_font.nametofont("TkHeadingFont", root=table)
         for name, label, width in columns:
             table.heading(

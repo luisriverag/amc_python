@@ -195,3 +195,59 @@ def test_custom_poster_and_details_colors(real_root, tmp_path):
     assert w.details.cget("background") == "#121b25"
     assert str(w.poster.cget("background")) != "#fef0ce"
     assert not stored_options({"details_background": "#x4z567"}).details_background
+
+
+def test_hot_track_movie_and_loan_rows_preserves_selection(real_root, tmp_path):
+    from amc.gui_loan_manager import LoanManager
+
+    w = _open_window(real_root, tmp_path)
+
+    def point(table, enabled):
+        row = table.get_children()[0]
+        before = table.selection(), table.focus(), table.item(row, "tags")
+        x, y, _, height = table.bbox(row)
+        table.event_generate("<Motion>", x=x + 5, y=y + height // 2)
+        assert bool(table.tag_has("hot-track", row)) == enabled
+        table.event_generate("<Leave>")
+        assert (table.selection(), table.focus(), table.item(row, "tags")) == before
+
+    point(w.table, False)
+    prefs = PreferencesWindow(w)
+    _page(prefs, "Movie list").hot_track.set(True)
+    prefs.accept()
+    real_root.update()
+    assert load_preferences(w.preferences_path).options.hot_track
+    w.table.tag_configure("existing", background="#123456")
+    w.table.item("1", tags=("existing",))
+    point(w.table, True)
+    loans = LoanManager(w)
+    real_root.update()
+    point(loans.movies, True)
+    loans.dialog.destroy()
+
+
+def test_color_pick_on_checkbox_is_local_and_undoable(real_root, tmp_path):
+    from dataclasses import replace
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(2, title="Aliens", color_tag=12))
+    w._preferences = replace(w._preferences, tag_checkboxes=True)
+    w.table.configure(displaycolumns=("checked", "title"))
+    w.refresh()
+    w.table.selection_set("1", "2")
+    real_root.update()
+    with patch.object(w.context_menu, "tk_popup") as popup:
+        w.table.markers[0].event_generate("<ButtonPress-3>", x=5, y=5)
+        real_root.update()
+        assert not w.service.catalog.get(2).color_tag
+        x, y, _, height = w.table.bbox("2", "checked")
+        w.table.event_generate("<ButtonPress-3>", x=x + 5, y=y + height // 2)
+        real_root.update()
+        popup.assert_not_called()
+        assert w.service.catalog.get(2).color_tag == 1
+        assert not w.service.catalog.get(1).color_tag
+        assert not w.service.catalog.get(2).checked
+        assert set(w.table.selection()) == {"1", "2"}
+        w.undo()
+        w.undo()
+        assert load(w.path).get(2).color_tag == 12

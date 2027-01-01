@@ -423,3 +423,27 @@ def test_touch_star_vintage_and_classic_selection(tmp_path):
         page.locator(".selection-toggle").tap()
         assert page.locator("#selection-tools").is_visible()
         browser.close()
+
+
+def test_classic_initials_and_local_submenu_wrap(workspace):
+    page, _ = workspace
+    page.get_by_role("button", name="Workspace", exact=True).click()
+    page.locator(".workspace-options").get_by_role("button", name="Classic AMC").click()
+    page.wait_for_selector(".classic-amc .catalog-split")
+    page.locator("#movie-1").press("F10")
+    page.keyboard.press("d")
+    assert page.locator(".command-bar summary:focus").inner_text() == "Sort by"
+    page.keyboard.press("Enter")
+    first = page.locator(".command-bar details details[open] > button").first
+    last = page.locator(".command-bar details details[open] > button").last
+    assert first.evaluate("b=>b===document.activeElement")
+    page.keyboard.press("ArrowUp")
+    assert last.evaluate("b=>b===document.activeElement")
+    page.keyboard.press("ArrowDown")
+    assert first.evaluate("b=>b===document.activeElement")
+    page.keyboard.press("ArrowLeft")
+    assert page.locator(".command-bar summary:focus").inner_text() == "Sort by"
+    page.keyboard.press("Escape")
+    assert page.locator(".command-bar summary:focus").inner_text() == "Display"
+    page.keyboard.press("Escape")
+    assert page.locator("#movie-1:focus").count()

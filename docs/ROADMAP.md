@@ -35,6 +35,39 @@ remaining [collector tasks](familiarity.md#release-regression-checklist)
 with real participants. See the [offline replay instructions](verification-0.9.2.md#additional-offline-replays)
 for the script sample.
 
+## RC 3 verification
+
+Use [the RC 3 checklist](rc-0.9.5.md#rc-3-development-checks) on a copy.
+The [script comparison](v1-native-and-scripts.md#script-fields-batches-and-selected-files)
+covers the English captions, field aliases, ratings, batch selection, static
+values and file properties. Five retained installers now exercise acceptance
+up to a simulated request. Compare localized captions and settings across
+runs with installed AMC. Stream metadata remains open.
+
+The desktop can underline the row under the pointer and cycle tags from
+checkboxes. The browser has keyboard access to nested Classic menus and
+keeps command search visible as the viewport shrinks. The Chromium print
+check renders two selected A5 cards with a long title, missing poster,
+custom fields and separate groups in grayscale, exports PDF and checks
+that the catalog bytes stay unchanged. Archive checks cover reserved
+Windows names with spaces and filenames over 255 UTF-8 bytes.
+
+### Repeatable workflow timings
+
+Run `python tools/benchmark_catalog.py 10000 --workflows --runs 3` on a
+desktop or virtual display. Repeat at 50000 and 100000. Use the same tool,
+Python, machine and display for both revisions, varying only the source
+directory in `PYTHONPATH`. Compare the JSON lines with `regressions` in
+[benchmark_catalog.py](../tools/benchmark_catalog.py). Repeat increases
+above 10% before attributing them to a code change.
+
+The tool opens a temporary JSON catalog, refreshes the actual desktop,
+displays 12 linked JPEGs, toggles Checked for one release year out of 100
+and rotates a full set of five backups. Values are median seconds per
+operation. The edit includes its own safety copy. Rotation is timed
+separately. This workload needs the backup API available in RC 2.
+Keep the older 0.8.1 comparison for the original five measurements.
+
 ## Work that can proceed unattended
 
 The [1.0 work register](V1_PLAN.md#work-register) tracks the full acceptance plan.

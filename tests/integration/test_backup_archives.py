@@ -87,6 +87,8 @@ HOSTILE = [
     "scripts/C:outside.ifs",
     "scripts/CON.ifs",
     "scripts/nul.pas",
+    "scripts/aux .ifs",
+    "scripts/" + "映" * 84 + ".ifs",
     "scripts/COM¹.ifs",
     "scripts/aux .ifs.",
     "scripts/.hidden.ifs",

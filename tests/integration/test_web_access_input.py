@@ -87,3 +87,35 @@ def test_tablet_sidebar_and_touch(catalog_browser):
     action.tap()
     assert page.locator("input[name=select_1]").is_checked()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_command_finder_with_little_phone_keyboard_space(catalog_browser):
+    browser, base = catalog_browser
+    page = signed_in(
+        browser, base, is_mobile=True, has_touch=True, viewport={"width": 320, "height": 720}
+    )
+    page.locator(".command-open").tap()
+    query = page.locator(".command-picker input")
+    query.fill("movie")
+    page.set_viewport_size({"width": 320, "height": 290})
+    page.wait_for_function(
+        """() => document.querySelector('.command-picker').getBoundingClientRect().bottom
+            <= visualViewport.height"""
+    )
+    matches = page.locator("#command-results button:visible")
+    assert matches.count() > 2
+    assert page.locator("#command-count").text_content() == f"Matching commands: {matches.count()}"
+    query.press("ArrowUp")
+    assert matches.last.evaluate("b=>b===document.activeElement")
+    assert page.locator(".command-picker").evaluate(
+        """picker => picker.scrollTop === 0 && picker.scrollWidth === picker.clientWidth &&
+            picker.querySelector('input').getBoundingClientRect().top >= 0 &&
+            document.activeElement.getBoundingClientRect().bottom <= visualViewport.height"""
+    )
+    page.keyboard.press("ArrowDown")
+    assert query.evaluate("e=>e===document.activeElement")
+    query.fill("not-a-command")
+    assert page.locator("#command-count").inner_text() == "No matching commands"
+    assert not page.locator("#command-results").is_visible()
+    page.locator(".command-picker > button").tap()
+    assert page.locator(".command-open:focus").count()

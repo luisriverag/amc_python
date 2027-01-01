@@ -190,7 +190,7 @@ and [distribution notices](THIRD_PARTY_NOTICES.md) for what ships.
 
 ## Download packages
 
-For testing on copies, see the [0.9.5 RC 2 guide](docs/rc-0.9.5.md).
+For testing on copies, see the [0.9.5 RC 2 guide](docs/rc-0.9.5.md) and [RC 3 development checks](docs/rc-0.9.5.md#rc-3-development-checks).
 
 Before upgrading, back up your catalog and pictures. The [upgrade and rollback steps](docs/rc-0.9.3.md#upgrade-and-rollback) show how.
 

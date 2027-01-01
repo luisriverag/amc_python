@@ -870,6 +870,36 @@ def test_original_script_declines_license_or_confirmation_without_changes(instal
     assert proposal.movie == original and not proposal.changes and not proposal.exports
 
 
+@pytest.mark.parametrize(
+    ("name", "method"),
+    [
+        ("Adult Video Universe.ifs", "GET"),
+        ("Filmstarts.de.ifs", "GET"),
+        ("OFDb (DE).ifs", "GET"),
+        ("OFDb - IMDb (DE).ifs", "POST"),
+        ("UPDATE_SCRIPTS.ifs", "GET"),
+    ],
+)
+def test_bundled_script_simulated_license_acceptance_reaches_offline_request(
+    installer_scripts, name, method
+):
+    """Stop at the first missing replay. No provider or updater is contacted."""
+    script = original_script(installer_scripts, name)
+    prompts = []
+
+    def accept(title, message):
+        prompts.append(title)
+        return True
+
+    movie = Movie(number=1, original_title="Example")
+    with pytest.raises(ValueError, match=f"no recorded script response for {method} request"):
+        preview_catalog_script(
+            script, movie, inputs=("Example",), confirm=accept, notify=lambda *_: None
+        )
+    assert len(prompts) == 1 and prompts[0].startswith("Accept license for ")
+    assert movie == Movie(number=1, original_title="Example")
+
+
 def test_original_xbmc_nfo_stages_plain_text_fields(installer_scripts):
     script = original_script(installer_scripts, "XBMC-nfo.ifs")
     movie = Movie(

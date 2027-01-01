@@ -41,7 +41,7 @@ STAMP = re.compile(r"amc-[0-9]{8}T[0-9]{12}Z\.zip")
 # Facts about the archive inside its catalog, where older versions ignore them.
 KEY = "amc_python_archive"
 NOT_INCLUDED = "not-in-archive.txt"
-_RESERVED = re.compile(r"(?i)(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)")
+_RESERVED = re.compile(r"(?i)(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$)")
 _UNREADABLE = (
     zipfile.BadZipFile,
     RuntimeError,
@@ -62,6 +62,7 @@ def _safe_member(name: str) -> bool:
     return (
         folder == "scripts"
         and 0 < len(script) <= 100
+        and len(script.encode("utf-8")) <= 255
         and unicodedata.normalize("NFC", script) == script
         and not re.search(r'[\x00-\x1f\x7f<>:"/\\|?*]', script)
         and script[0] not in ". "

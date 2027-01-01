@@ -6,7 +6,42 @@ import tkinter as tk
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from tkinter import ttk
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .gui import CatalogWindow
+
+
+def track_rows(table: ttk.Treeview, window: CatalogWindow) -> None:
+    """Underline the row under the pointer without changing focus or selection."""
+    underlined = None
+    source = None
+    current = ""
+
+    def move(event: tk.Event) -> None:
+        nonlocal current, underlined, source
+        row = ""
+        if event.type == tk.EventType.Motion and window._preferences.options.hot_track:
+            # Work with the actual Tk rows, including separate copies in different groups.
+            row = ttk.Treeview.identify_row(table, event.y)
+        if current == row and (not row or table.tag_has("hot-track", row)):
+            return
+        if current and table.exists(current):
+            tags = ttk.Treeview.item(table, current, "tags")
+            ttk.Treeview.item(table, current, tags=tuple(t for t in tags if t != "hot-track"))
+        current = row
+        if row:
+            if source is not window._grid_font:
+                source = window._grid_font
+                underlined = source.copy()
+                underlined.configure(underline=True)
+                table.tag_configure("hot-track", font=underlined)
+            tags = ttk.Treeview.item(table, row, "tags")
+            ttk.Treeview.item(table, row, tags=(*tags, "hot-track"))
+
+    table.bind("<Motion>", move, add="+")
+    table.bind("<Leave>", move, add="+")
+    table.bind("<Unmap>", move, add="+")
 
 
 @dataclass(frozen=True)
@@ -83,6 +118,7 @@ class MovieTable(ttk.Treeview):
             if used == len(self.markers):
                 mark = tk.Label(self, foreground="#17212b", anchor="w", padx=2, cursor="hand2")
                 mark.bind("<Button-1>", self.forward_click)
+                mark.bind("<Button-3>", self.forward_click)
                 mark.bind("<MouseWheel>", self.forward_wheel)
                 if self.tk.call("tk", "windowingsystem") == "x11":
                     mark.bind("<Button-4>", lambda _: self.yview_scroll(-1, "units"))
@@ -97,7 +133,7 @@ class MovieTable(ttk.Treeview):
 
     def forward_click(self, event: tk.Event) -> None:
         self.event_generate(
-            "<ButtonPress-1>",
+            f"<ButtonPress-{event.num}>",
             x=event.x_root - self.winfo_rootx(),
             y=event.y_root - self.winfo_rooty(),
         )

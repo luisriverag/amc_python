@@ -23,6 +23,7 @@ from PIL import Image
 
 from .application import CatalogService
 from .custom_fields import CustomField, editable_custom_fields, with_custom_values
+from .field_options import MEDIA_PROPERTIES
 from .model import Movie
 from .presentation import PICTURE_STATUS, picture_status
 from .script_files import MAX_FILE_BYTES, ScriptFiles
@@ -154,47 +155,48 @@ _FIELDS = {
     36: "file_size",
     37: "media_count",
 }
-_FIELD_TAGS = (
-    "Number",
-    "Checked",
-    "ColorTag",
-    "MediaLabel",
-    "MediaType",
-    "Source",
-    "Date",
-    "Borrower",
-    "DateWatched",
-    "UserRating",
-    "Rating",
-    "OriginalTitle",
-    "TranslatedTitle",
-    "FormattedTitle",
-    "Director",
-    "Producer",
-    "Writer",
-    "Composer",
-    "Actors",
-    "Country",
-    "Year",
-    "Length",
-    "Category",
-    "Certification",
-    "URL",
-    "Description",
-    "Comments",
-    "FilePath",
-    "VideoFormat",
-    "VideoBitrate",
-    "AudioFormat",
-    "AudioBitrate",
-    "Resolution",
-    "Framerate",
-    "Languages",
-    "Subtitles",
-    "Size",
-    "Disks",
-    "PictureStatus",
-    "NbExtras",
+# Tags come from fields.pas. Scripts see the English captions from main.dfm.
+_MOVIE_SCRIPT_FIELDS = (
+    ("Number", "Number"),
+    ("Checked", "Checked"),
+    ("ColorTag", "Color Tag"),
+    ("MediaLabel", "Media Label"),
+    ("MediaType", "Media Type"),
+    ("Source", "Source"),
+    ("Date", "Date Added"),
+    ("Borrower", "Borrower"),
+    ("DateWatched", "Date Watched"),
+    ("UserRating", "My Rating"),
+    ("Rating", "Rating"),
+    ("OriginalTitle", "Original Title"),
+    ("TranslatedTitle", "Translated Title"),
+    ("FormattedTitle", "Formatted Title"),
+    ("Director", "Director"),
+    ("Producer", "Producer"),
+    ("Writer", "Writer"),
+    ("Composer", "Composer"),
+    ("Actors", "Actors"),
+    ("Country", "Country"),
+    ("Year", "Year"),
+    ("Length", "Length"),
+    ("Category", "Category"),
+    ("Certification", "Certification"),
+    ("URL", "URL"),
+    ("Description", "Description"),
+    ("Comments", "Comments"),
+    ("FilePath", "File Path"),
+    ("VideoFormat", "Video Format"),
+    ("VideoBitrate", "Video Bitrate"),
+    ("AudioFormat", "Audio Format"),
+    ("AudioBitrate", "Audio Bitrate"),
+    ("Resolution", "Resolution"),
+    ("Framerate", "Frame Rate"),
+    ("Languages", "Languages"),
+    ("Subtitles", "Subtitles"),
+    ("Size", "Files Sizes"),
+    ("Disks", "Number of disks"),
+    ("PictureStatus", "Picture status"),
+    ("NbExtras", "Number of extras"),
 )
 _FIELD_IDS = {field: index for index, field in _FIELDS.items()}
 _CONSTANTS = {
@@ -206,7 +208,9 @@ _CONSTANTS.update(
     fieldchecked=1,
     fchecked=1,
     fieldpicturestatus=38,
+    fpicturestatus=38,
     fieldnbextras=39,
+    fnbextras=39,
     fieldformattedtitle=13,
     fformattedtitle=13,
     fieldnumber=0,
@@ -219,6 +223,11 @@ _CONSTANTS.update(
     fdisks=37,
     fieldsize=36,
     fsize=36,
+)
+# AMC's getmedia.pas numbers the file properties from VolumeLabel (0).
+_MEDIA_NAMES = tuple(name for name in MEDIA_PROPERTIES if name)
+_CONSTANTS.update(
+    {"media" + name.lower(): i for i, name in enumerate(_MEDIA_NAMES) if name != "SizeStr"}
 )
 _EXTRA_FIELDS = (
     "number",
@@ -254,17 +263,17 @@ _CONSTANTS.update(
     picimportlinkabs=4,
     picimportcopyinpicdir=5,
 )
-_EXTRA_TAGS = (
-    "ENumber",
-    "EChecked",
-    "ETag",
-    "ETitle",
-    "ECategory",
-    "EURL",
-    "EDescription",
-    "EComments",
-    "ECreatedBy",
-    "EPictureStatus",
+_EXTRA_SCRIPT_FIELDS = (
+    ("ENumber", "Number"),
+    ("EChecked", "Checked"),
+    ("ETag", "Tag"),
+    ("ETitle", "Title"),
+    ("ECategory", "Category"),
+    ("EURL", "URL"),
+    ("EDescription", "Description"),
+    ("EComments", "Comments"),
+    ("ECreatedBy", "Created by"),
+    ("EPictureStatus", "Picture status"),
 )
 _COLOR_TAGS = 13
 _FIELD_TYPES = {
@@ -996,6 +1005,7 @@ class _Host:
         self.selected = True
         self.use_web(web)
         self.static: dict[str, str] = {}
+        self.media_info: dict[str, str] = {}
         self.iteration = 0
         self.iteration_count = 1
         self.regex = ScriptRegex(_MAX_VALUE)
@@ -1363,7 +1373,7 @@ class _Host:
             "candeleteextras": self.script.delete_extras,
             "canmodifyextras": self.script.modify_extras,
             "cansetextrapicture": self.script.extra_picture,
-            "getextrafieldcount": len(_EXTRA_TAGS),
+            "getextrafieldcount": len(_EXTRA_SCRIPT_FIELDS),
         }
         if name in simple and not values:
             return simple[name]
@@ -1404,7 +1414,7 @@ class _Host:
             "getextrafieldtype",
         }:
             field_index = values[0]
-            valid = type(field_index) is int and 0 <= field_index < len(_EXTRA_TAGS)
+            valid = type(field_index) is int and 0 <= field_index < len(_EXTRA_SCRIPT_FIELDS)
             if name == "cansetextrafield":
                 return (
                     valid and field_index != 9 and self._can_set_extra(_EXTRA_FIELDS[field_index])
@@ -1413,10 +1423,8 @@ class _Host:
                 return ""
             if name == "getextrafieldtype":
                 return _EXTRA_TYPES.get(field_index, "ftString")
-            tag = _EXTRA_TAGS[field_index]
-            return (
-                tag if name == "getextrafieldtag" else re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tag[1:])
-            )
+            tag, caption = _EXTRA_SCRIPT_FIELDS[field_index]
+            return tag if name == "getextrafieldtag" else caption
         if (name, len(values)) in _EXTRA_RECORD_CALLS:
             index = values[0]
             if type(index) is not int or not 0 <= index < len(self.extras):
@@ -1571,11 +1579,19 @@ class _Host:
 
     def file_call(self, name: str, values: list[Any]) -> Any:
         """Run file functions against approved inputs and staged outputs only."""
+        if name in {"getmediainfo", "getmediainfols"} and len(values) == 1:
+            index = values[0]
+            if type(index) is int and 0 <= index < len(_MEDIA_NAMES):
+                return self.media_info.get(_MEDIA_NAMES[index], "")
+            return ""
         if name == "getcurrentdir" and not values:
             return self.files.current_dir
         if values and isinstance(values[0], str):
             path = values[0]
             if len(values) == 1:
+                if name == "loadmedia":
+                    self.media_info = self.files.media_info(path)
+                    return bool(self.media_info)
                 if name == "setcurrentdir":
                     return self.files.change_folder(path)
                 if name == "expandfilename":
@@ -2071,6 +2087,10 @@ class _Host:
             return None
         if name == "setstatic" and len(values) == 2:
             key, value = str(values[0]).casefold(), str(values[1])
+            # Delphi TStringList.Values removes the entry when assigned an empty value.
+            if not value:
+                self.static.pop(key, None)
+                return None
             if (
                 len(self.static) >= 1024
                 and key not in self.static
@@ -2197,16 +2217,16 @@ class _Host:
                 return custom_field.kind
             return self.custom_values.get(custom_field.tag, custom_field.value)
         if name == "getfieldcount" and not values:
-            return len(_FIELD_TAGS)
+            return len(_MOVIE_SCRIPT_FIELDS)
         if name in {"getfieldtag", "getfieldname"} and len(values) == 1:
             idx = values[0]
-            if type(idx) is not int or not 0 <= idx < len(_FIELD_TAGS):
+            if type(idx) is not int or not 0 <= idx < len(_MOVIE_SCRIPT_FIELDS):
                 return ""
-            tag = _FIELD_TAGS[idx]
-            return tag if name == "getfieldtag" else re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tag)
+            tag, caption = _MOVIE_SCRIPT_FIELDS[idx]
+            return tag if name == "getfieldtag" else caption
         if name == "getfieldtype" and len(values) == 1:
             index = values[0]
-            valid = type(index) is int and 0 <= index < len(_FIELD_TAGS)
+            valid = type(index) is int and 0 <= index < len(_MOVIE_SCRIPT_FIELDS)
             return _FIELD_TYPES.get(index, "ftString") if valid else ""
         if name == "getfieldls":
             name = "getfield"
@@ -2221,6 +2241,8 @@ class _Host:
                 return str(self.fields.get("color_tag", self.movie.color_tag) or 0)
             field = self.field(values[0])
             stored_value = self.fields.get(field, getattr(self.movie, field))
+            if field in {"rating", "user_rating"} and isinstance(stored_value, (int, float)):
+                return f"{stored_value:.1f}"
             return "" if stored_value is None else str(stored_value)
         if name == "setfield" and len(values) == 2:
             field = self.field(values[0])
@@ -2800,7 +2822,7 @@ def preview_catalog_script(
         host.iteration = iteration
         host.iteration_count = iteration_count
         if batch_static is not None:
-            host.static = batch_static.copy()
+            host.static = {key.casefold(): value for key, value in batch_static.items() if value}
         with host.files.preview_movie():
             try:
                 host.run()

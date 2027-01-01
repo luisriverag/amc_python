@@ -41,7 +41,16 @@ Classic groups commands under **File**, **Movie**, **Display**, **Tools**
 and **Help**. Use **Display → Sort by** or **Display → Group by** to
 choose a field. **Display → Groups formatting → Kind of rounding** changes
 the rounding choice. Available actions depend on catalog permissions.
-On phones, tap **Select movies** to expand selection tools.
+With the Classic menu bar visible, press **F10** and the first letter
+of a heading to open it. For example, **F10** then **D** opens **Display**
+in English. **Enter** or **Right** enters a submenu. **Up** and **Down**
+wrap within it. **Left** or **Escape** goes back one level.
+
+On phones, tap **Select movies** to expand selection tools. **Commands**
+opens a searchable list sized to the space above the on-screen keyboard.
+The list scrolls separately so the search box stays in reach. The search
+announces the result count to assistive technology. From the search box,
+press **Down** for the first result or **Up** for the last.
 
 Choose **Workspace → Restore previous workspace** to recover the prior layout,
 columns, widths and affected switches. This one-step restore uses local

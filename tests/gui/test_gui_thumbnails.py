@@ -291,3 +291,30 @@ def test_checking_a_movie_shown_twice_keeps_its_tile(real_root, tmp_path):
     checks = window._thumbnail_state.checks
     assert [checks[row].get() for row in copies] == [True, True]
     assert load(window.path).get(2).checked
+
+
+def test_right_click_thumbnail_checkbox_changes_only_the_color_tag(real_root, tmp_path):
+    from dataclasses import replace
+
+    window = _window(
+        real_root, tmp_path, [Movie(1, title="Alien", checked=True)], thumbnail_checks=True
+    )
+    window._preferences = replace(window._preferences, tag_checkboxes=True, show_color_tags=False)
+    window._render_thumbnails()
+    real_root.update()
+
+    def checkbox():
+        return next(
+            item
+            for item in _descendants(window.thumbnail_tiles)
+            if isinstance(item, tk.Checkbutton)
+        )
+
+    checkbox().event_generate("<ButtonPress-3>", x=5, y=5)
+    real_root.update()
+    movie = load(window.path).get(1)
+    assert movie.color_tag == 1 and movie.checked
+    assert checkbox().cget("selectcolor") == window.table.check_colors[1]
+    with patch.object(type(window.service), "is_writable", False):
+        checkbox().event_generate("<ButtonPress-3>", x=5, y=5)
+    assert load(window.path).get(1) == movie

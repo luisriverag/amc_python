@@ -521,6 +521,7 @@ DESKTOP_TEXTS = {
     "AMC Python Updates": ("Actualizaciones de AMC Python", "Mises à jour d’AMC Python"),
     "Removing movies": ("Eliminar películas", "Supprimer des films"),
     "Removing Extras": ("Eliminar extras", "Supprimer des suppléments"),
+    "Hot track": ("Resaltar al pasar el puntero", "Surligner au survol"),
     "Show checkboxes": ("Mostrar casillas", "Afficher les cases à cocher"),
     "Stretch columns to fill the list": (
         "Ajustar columnas a la lista",

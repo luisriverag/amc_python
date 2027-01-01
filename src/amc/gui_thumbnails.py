@@ -332,6 +332,10 @@ def _add_tile(self: CatalogWindow, entry: str, selection: Sequence[str]) -> None
         )
         if frame.cget("background") != self.thumbnail_canvas.cget("background"):
             box.configure(foreground="#17212b", selectcolor="white")
+        if self._preferences.tag_checkboxes:
+            if 0 < color < len(COLOR_TAGS):
+                box.configure(selectcolor=self._color_tag_tint(COLOR_TAGS[color][1]))
+            box.bind("<Button-3>", lambda _: self.cycle_checkbox_color(int(number)))
         box.pack(anchor="w")
         _bind_scrolling(self, box)
     self._thumbnail_buttons[entry] = state.targets[entry] = button

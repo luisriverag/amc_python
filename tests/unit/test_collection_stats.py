@@ -295,14 +295,14 @@ def test_star_vintage():
     assert [(r.name(), r.count) for r in exact.rows[:2]] == [("1999 · 8.1", 2), ("1999 · 8.4", 1)]
     drawing = draw_chart(exact)
     bars = draw_chart(exact, "bars", legend=False)
-    first, second, third = bars.shapes
+    newest, first, second = bars.shapes
     assert first.box[2] == second.box[0]
-    assert first.box[1] == second.box[1] < third.box[1]
-    assert second.box[2] - second.box[0] == pytest.approx(third.box[2] - third.box[0])
+    assert newest.box[1] < first.box[1] == second.box[1]
+    assert second.box[2] - second.box[0] == pytest.approx(newest.box[2] - newest.box[0])
     assert first.box[2] - first.box[0] == pytest.approx(2 * (second.box[2] - second.box[0]))
-    assert first.hint == "1999 · 8.1: 2" and third.hint == "2001 · 10: 1"
-    assert first.color == second.color != third.color  # Both decimal scores belong to band 8.
-    assert "1999 · 8.1" in hint_at(bars, 80, 87)
+    assert first.hint == "1999 · 8.1: 2" and newest.hint == "2001 · 10: 1"
+    assert first.color == second.color != newest.color  # Both decimal scores belong to band 8.
+    assert "2001 · 10" in hint_at(bars, 80, 87)
     assert len(drawing.shapes) == 6
     assert "1999 · 8.1" in hint_at(drawing, 80, 87)
     for ext in (".svg", ".png", ".csv"):
@@ -317,6 +317,8 @@ def test_vintage_bars_show_a_century_of_distributions():
     drawing = draw_chart(data, "bars")
     bars = [shape for shape in drawing.shapes if shape.hint]
     assert len(bars) == 1000
+    assert bars[0].hint == "2024 · 1–1.9: 1"
+    assert bars[-1].hint == "1925 · 10: 1"
     assert len({bar.box[1] for bar in bars}) == 100
     assert len({bar.color for bar in bars}) == 10
     assert all(bar.hint.endswith(": 1") for bar in bars)

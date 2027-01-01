@@ -152,7 +152,7 @@ grouping, label and copy commands follow the graph as you resize the panes.
 **General information** hides that toolbar and keeps the selected scope.
 
 Choose **Star Vintage (IMDb rating by year)** and **Bars** for a stacked bar
-per release year. The bar length shows the number of rated movies. Each
+per release year, newest first. The bar length shows the number of rated movies. Each
 color represents one rating band. Turn off grouping for exact ratings. Hover over a segment to read its count or
 choose **Automatic** to return to the heat map.
 

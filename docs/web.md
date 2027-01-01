@@ -363,7 +363,7 @@ appears in the chart and its image downloads. This needs no account and no JavaS
 The **Back to catalog** link restores your browsing state.
 
 **Star Vintage (IMDb rating by year)** shows one horizontal stacked bar per
-release year. A longer bar means more rated movies. Each color counts one
+release year, newest first. A longer bar means more rated movies. Each color counts one
 rating band, from 1–1.9 through 9–9.9 and 10. Hover over a segment to read
 its count. The number at the end of each bar is the total for that year.
 

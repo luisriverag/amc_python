@@ -276,7 +276,8 @@ def _vintage_bars(
                 )
             )
         top += 30
-    for year, group in groups.items():
+    for year in sorted(groups, reverse=True):
+        group = groups[year]
         words.append(Words(_EDGE, top + 14, str(year), _INK))
         start = float(left)
         accumulated = 0
